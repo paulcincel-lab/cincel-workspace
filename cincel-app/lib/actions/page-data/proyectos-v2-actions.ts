@@ -30,11 +30,13 @@ const EmptyInput = z.object({});
 const ProspectosInput = z.object({
   q: z.string().max(200),
   stage: z.enum(["en_revision", "propuesta_enviada", "seguimiento"]).nullable(),
+  responsable: UuidSchema.nullable().optional(),
 });
 const TerminadosInput = z.object({
   q: z.string().max(200),
   responsable: UuidSchema.nullable(),
   incluirCancelados: z.boolean(),
+  cursor: z.string().max(200).nullable().optional(),
 });
 const FotosInput = z.object({ id: UuidSchema });
 

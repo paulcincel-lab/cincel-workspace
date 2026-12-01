@@ -9,7 +9,10 @@ import { ResumenEsencialLayout } from "@/components/widgets/ResumenEsencialLayou
 import { ResumenVisualLayout } from "@/components/widgets/ResumenVisualLayout";
 import { ErrorState } from "@/components/shell/ErrorState";
 import { useQuickAddCreate } from "@/components/tareas/quick-add-create";
-import { resolveActivitiesCapabilities } from "@/lib/auth/permissions";
+import { resolveActivitiesCapabilities, resolveProjectsCapabilities } from "@/lib/auth/permissions";
+import { setTaskStatusAction } from "@/lib/actions/tasks-actions";
+import { useActionMutation } from "@/lib/query/mutation";
+import { qk } from "@/lib/query/keys";
 import type { ProjectSummaryInput } from "@/lib/proyectos/project-summary";
 import { proyectoHistoryOptions, proyectoResumenOptions, proyectoResumenSummaryOptions } from "@/lib/query/options/proyectos";
 import { EMPTY_RESUMEN_SUMMARY } from "@/lib/proyectos/resumen-summary";
@@ -76,6 +79,13 @@ function ResumenVisual({ data }: ProjectSummaryContentProps) {
   const user = useSessionStore(selectAuthenticatedUser);
   // No signed-in user (not yet seeded) means no create permission.
   const canCreate = useMemo(() => (user ? resolveActivitiesCapabilities(user).canCreateActivity : false), [user]);
+  const canChangeStatus = useMemo(() => (user ? resolveActivitiesCapabilities(user).statusScope !== "none" : false), [user]);
+  const canUploadPhotos = useMemo(() => (user ? resolveProjectsCapabilities(user).canEditProjectGeneral : false), [user]);
+  // "Lo que sigue" check boxes (#1213): complete a task or put it back; the project's queries refresh.
+  const setStatus = useActionMutation<{ id: string; done: boolean }, unknown>(
+    ({ id, done }) => setTaskStatusAction(id, done ? "completado" : "pendiente"),
+    { invalidate: () => [qk.proyectos.detail(projectId), qk.proyectos.list()] },
+  );
   const { create } = useQuickAddCreate();
   const recentIds = useQuickAddRecent((state) => state.recent);
   const openNewTask = useNewTaskUi((state) => state.openNewTask);
@@ -93,6 +103,8 @@ function ResumenVisual({ data }: ProjectSummaryContentProps) {
       onQuickAdd={create}
       onNewTask={() => openNewTask({ projectId }, "proyecto")}
       recentIds={recentIds}
+      canUploadPhotos={canUploadPhotos}
+      onToggleTask={canChangeStatus ? (id, done) => setStatus.mutate({ id, done }) : undefined}
     />
   );
 }

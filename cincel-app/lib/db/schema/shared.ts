@@ -56,10 +56,17 @@ export const driveFiles = core.table(
     /** Bytes reported by Drive (`size`); null for Google-native documents and folders. */
     sizeBytes: bigint("size_bytes", { mode: "number" }),
     syncedAt: timestamp("synced_at", { withTimezone: true }),
+    /** Drive id of the folder the file sits in, when known (the "Fotos de obra" listing reads it, plan P7). */
+    parentFolderId: text("parent_folder_id"),
+    /** Drive `createdTime`, when known; orders "the latest photos". */
+    driveCreatedAt: timestamp("drive_created_at", { withTimezone: true }),
     ...stamps,
   },
   // Workspace search compares the folded file name (lib/search/search.ts).
-  (t) => [index("idx_drive_files_file_name_folded_trgm").using("gin", foldedTrgm(t.fileName))]
+  (t) => [
+    index("idx_drive_files_file_name_folded_trgm").using("gin", foldedTrgm(t.fileName)),
+    index("idx_drive_files_parent_folder").on(t.parentFolderId, t.driveCreatedAt),
+  ]
 );
 
 /** Recursos sections. */

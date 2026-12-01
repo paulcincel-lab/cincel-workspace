@@ -21,6 +21,7 @@ import type { PortfolioRow } from "@/lib/types/redesign";
 import type { PaymentRow, ScheduleTask } from "@/lib/types/schedule";
 import type { EntityCard, KpiDatum, ProgressItem, RecordTableData } from "@/lib/types/widgets";
 import type { StaffFileItem } from "@/lib/types/workspace-access";
+import type { ActivityEntry, ProjectClientCard, ProjectInfo, TeamLoadLevel } from "@/lib/types/proyectos-v2";
 import type { Group } from "@/components/widgets/GroupedTable";
 import type { KpiStripItem } from "@/components/widgets/KpiStrip";
 import { taskStatusLabel } from "@/lib/tasks/status-options";
@@ -71,6 +72,14 @@ export type ProjectSummaryInput = {
   driveFolderUrl?: string | null;
   /** By staff id, only the project's team: open tasks across all projects against capacity. */
   teamLoad: TeamLoad;
+  /** Proyectos v2 (#1212): the key facts of "Información general". Absent: derived from `project`. */
+  info?: ProjectInfo | null;
+  /** Proyectos v2 (#1212): the Cliente card; null without a client or without `showClientContacts`. */
+  clientCard?: ProjectClientCard | null;
+  /** Proyectos v2 (#1212, P11): the newest 3 merged activity lines. Absent: derived from the bitácora. */
+  activity?: ActivityEntry[];
+  /** Proyectos v2 (#1212, P10): null hides the badge. Absent: derived from `teamLoad`. */
+  teamLoadLevel?: TeamLoadLevel | null;
 };
 
 export type ProjectSummaryData = {

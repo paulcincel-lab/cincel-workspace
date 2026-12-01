@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { db } from "@/lib/db/client";
-import { portalFileEvents, staff } from "@/lib/db/schema";
+import { historyEvents, portalFileEvents, staff } from "@/lib/db/schema";
 import { isAdministratorRole } from "@/lib/data/roles";
 import { sendMail } from "@/lib/email";
 import { archivoRecibidoEmail } from "@/lib/email/templates";
@@ -42,16 +42,29 @@ export type PortalUploadEventInput = {
 export async function recordPortalUploadEvent(
   event: PortalUploadEventInput
 ): Promise<{ id: string; fileName: string; sizeBytes: number | null; at: Date }> {
-  const [row] = await db
-    .insert(portalFileEvents)
-    .values({ ...event, action: "upload" })
-    .returning({
-      id: portalFileEvents.id,
-      fileName: portalFileEvents.fileName,
-      sizeBytes: portalFileEvents.sizeBytes,
-      at: portalFileEvents.at,
+  // The upload also reaches the project's Actividad reciente (plan P11): a
+  // `cambio` of field `archivo`; a client has no staff id, so there is no actor.
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(portalFileEvents)
+      .values({ ...event, action: "upload" })
+      .returning({
+        id: portalFileEvents.id,
+        fileName: portalFileEvents.fileName,
+        sizeBytes: portalFileEvents.sizeBytes,
+        at: portalFileEvents.at,
+      });
+    await tx.insert(historyEvents).values({
+      entity: "project",
+      entityId: event.projectId,
+      kind: "cambio",
+      actorId: null,
+      field: "archivo",
+      beforeValue: null,
+      afterValue: event.fileName,
     });
-  return row;
+    return row;
+  });
 }
 
 type StaffEmailRow = { email: string | null; role?: string | null };

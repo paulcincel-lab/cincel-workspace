@@ -10,6 +10,9 @@ import {
   ProjectSectionNav,
   projectSectionLinks,
 } from "@/components/proyectos/ProjectSectionNav";
+import { Badge } from "@/components/ui/shadcn/badge";
+import { RESUMEN_V2_ENABLED } from "@/lib/proyectos-v2/flags";
+import { headerSubtitle, projectStatusBadge } from "@/lib/proyectos/resumen-v2";
 import { EstiloSwitch } from "@/components/shell/EstiloSwitch";
 import { Button, buttonVariants } from "@/components/ui/shadcn/button";
 import {
@@ -24,7 +27,7 @@ import { useDeleteProject } from "@/components/proyectos/use-delete-project";
 import { resolveActivitiesCapabilities, resolveProjectsCapabilities } from "@/lib/auth/permissions";
 import { useNewTaskUi } from "@/lib/stores/new-task-store";
 import { selectAuthenticatedUser, useSessionStore } from "@/lib/stores/session-store";
-import type { StaffRef, WorkflowRef } from "@/lib/types/core";
+import type { ProjectStatus, StaffRef, WorkflowRef } from "@/lib/types/core";
 import type { ProjectRef } from "@/lib/types/redesign";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +44,8 @@ export type ProjectTabsProps = {
     manager?: StaffRef | null;
     clientName?: string | null;
     endDate?: string | null;
+    /** Shows the status Badge next to the title (the Resumen of the proposal, #1213). */
+    status?: ProjectStatus | null;
   };
   active: "resumen" | "tareas" | "cronograma" | "archivos" | "clientes" | "ficha";
   counts: { tareas: number; archivos: number; clientes: number };
@@ -137,6 +142,9 @@ function ProjectDeleteMenu({ project, children }: { project: { id: string; name:
  */
 export function ProjectTabs({ project, active, counts, canManagePortal, showEstilo = false }: ProjectTabsProps) {
   const description = projectDescription(project);
+  // The proposal's header (#1213): the status Badge and "Cliente · Entrega final: <fecha>".
+  const statusBadge = RESUMEN_V2_ENABLED ? projectStatusBadge(project.status) : null;
+  const subtitle = RESUMEN_V2_ENABLED ? headerSubtitle(project) : "";
   const user = useSessionStore(selectAuthenticatedUser);
   // No signed-in user (not yet seeded) means no create permission.
   const canCreate = useMemo(() => (user ? resolveActivitiesCapabilities(user).canCreateActivity : false), [user]);
@@ -187,10 +195,17 @@ export function ProjectTabs({ project, active, counts, canManagePortal, showEsti
             <ChevronLeft aria-hidden="true" />
           </Link>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h1 className="truncate text-[22px] font-semibold tracking-[-0.02em] text-foreground md:text-[32px]">
-              {project.name}
-            </h1>
-            {description.length > 0 ? (
+            <div className="flex min-w-0 items-center gap-3">
+              <h1 className="truncate text-[22px] font-semibold tracking-[-0.02em] text-foreground md:text-[32px]">
+                {project.name}
+              </h1>
+              {statusBadge ? <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge> : null}
+            </div>
+            {RESUMEN_V2_ENABLED ? (
+              subtitle ? (
+                <p className="text-[15px] text-muted-foreground">{subtitle}</p>
+              ) : null
+            ) : description.length > 0 ? (
               <p className="text-[15px] text-muted-foreground">
                 {description.map((part, index) => (
                   <span key={part.key}>

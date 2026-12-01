@@ -378,6 +378,8 @@ export type EsencialProjectRow = {
   overdue: number;
   status: "vencidas" | "al-dia";
   nextDelivery: { title: string; date: string } | null;
+  /** The cover thumbnail route URL; absent shows the initials. */
+  coverUrl?: string;
 };
 
 /**
@@ -405,6 +407,7 @@ export function esencialProjectRows(
       overdue,
       status: overdue > 0 ? "vencidas" : "al-dia",
       nextDelivery: row?.nextDelivery ?? null,
+      ...(project.coverUrl ? { coverUrl: project.coverUrl } : {}),
     };
   });
   return rows.sort((a, b) => {
@@ -429,7 +432,15 @@ export function esencialDescription(count: number): string {
 
 /** `?mostrar=`: every project, those with overdue tasks, or those behind plan. */
 export type PortfolioMostrar = "todos" | "vencidas" | "atrasados";
-export type PortfolioFilters = { mostrar: PortfolioMostrar; etapas: string[]; mios: boolean; pausados: boolean; q: string };
+export type PortfolioFilters = {
+  mostrar: PortfolioMostrar;
+  etapas: string[];
+  mios: boolean;
+  pausados: boolean;
+  q: string;
+  /** Responsable filter (a staff id, the project's manager); absent = everyone. */
+  responsable?: string;
+};
 
 /** "Atrasados vs plan": deviation at or below this many points. */
 export const PORTFOLIO_BEHIND_PLAN_PTS = -3;
@@ -443,7 +454,14 @@ export const PORTFOLIO_MOSTRAR: readonly PortfolioMostrar[] = ["todos", "vencida
 export const DEFAULT_PORTFOLIO_FILTERS: PortfolioFilters = { mostrar: "todos", etapas: [], mios: false, pausados: false, q: "" };
 
 /** URL params of the Analítico filters (defaults are left out of the URL). */
-export const PORTFOLIO_FILTER_PARAMS = { mostrar: "mostrar", etapa: "etapa", mios: "mios", pausados: "pausados", q: "q" } as const;
+export const PORTFOLIO_FILTER_PARAMS = {
+  mostrar: "mostrar",
+  etapa: "etapa",
+  mios: "mios",
+  pausados: "pausados",
+  q: "q",
+  responsable: "responsable",
+} as const;
 
 export const PORTFOLIO_ANALITICO_DESCRIPTION = "Portafolio por proyecto: avance contra plan, carga y retrasos.";
 export const PORTFOLIO_NO_MATCH = "Ningún proyecto coincide con los filtros.";
@@ -456,11 +474,13 @@ const MOSTRAR_LABELS: Record<PortfolioMostrar, string> = {
 };
 
 const ETAPA_KEY_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
+const STAFF_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MINUS = "−";
 
 /** The Analítico filters of a URL; unknown values fall back to the defaults. */
 export function parsePortfolioFilters(params: URLSearchParams): PortfolioFilters {
   const mostrar = params.get(PORTFOLIO_FILTER_PARAMS.mostrar);
+  const responsable = params.get(PORTFOLIO_FILTER_PARAMS.responsable);
   const etapas = (readEtapaParam(params) ?? "")
     .split(",")
     .map((key) => key.trim())
@@ -471,6 +491,7 @@ export function parsePortfolioFilters(params: URLSearchParams): PortfolioFilters
     mios: params.get(PORTFOLIO_FILTER_PARAMS.mios) === "1",
     pausados: params.get(PORTFOLIO_FILTER_PARAMS.pausados) === "1",
     q: (params.get(PORTFOLIO_FILTER_PARAMS.q) ?? "").trim(),
+    ...(responsable && STAFF_ID_PATTERN.test(responsable) ? { responsable } : {}),
   };
 }
 
@@ -489,12 +510,13 @@ export function portfolioFiltersSearch(filters: PortfolioFilters, params: URLSea
   put(PORTFOLIO_FILTER_PARAMS.mios, filters.mios ? "1" : null);
   put(PORTFOLIO_FILTER_PARAMS.pausados, filters.pausados ? "1" : null);
   put(PORTFOLIO_FILTER_PARAMS.q, filters.q.trim() || null);
+  put(PORTFOLIO_FILTER_PARAMS.responsable, filters.responsable ?? null);
   return next.toString();
 }
 
 /** True when any Analítico filter differs from its default. */
 export function hasPortfolioFilters(filters: PortfolioFilters): boolean {
-  return filters.mostrar !== "todos" || filters.etapas.length > 0 || filters.mios || filters.pausados || filters.q.trim() !== "";
+  return filters.mostrar !== "todos" || filters.etapas.length > 0 || filters.mios || filters.pausados || filters.q.trim() !== "" || Boolean(filters.responsable);
 }
 
 /** The viewer is the project's manager, coordinator or one of its members. */
@@ -519,7 +541,7 @@ function matchesMostrar(mostrar: PortfolioMostrar, row: PortfolioRow | undefined
   return true;
 }
 
-type Facet = "mostrar" | "etapas" | "mios" | "pausados";
+type Facet = "mostrar" | "etapas" | "mios" | "pausados" | "responsable";
 
 /** The listed projects that pass every filter except `skip` (faceted counts). */
 function filterExcept(
@@ -536,6 +558,7 @@ function filterExcept(
     if (skip !== "mostrar" && !matchesMostrar(filters.mostrar, row)) return false;
     if (skip !== "etapas" && filters.etapas.length > 0 && !filters.etapas.includes(etapaKeyOf(project))) return false;
     if (skip !== "mios" && filters.mios && !isMine(project, viewerStaffId)) return false;
+    if (skip !== "responsable" && filters.responsable && (project.manager?.id ?? project.managerId) !== filters.responsable) return false;
     return true;
   });
 }
@@ -1207,6 +1230,8 @@ export type AttentionProject = {
   /** The "+n" after the avatars. */
   teamOverflow: number;
   nextDelivery: { title: string; date: string } | null;
+  /** The cover thumbnail route URL; absent shows the initials band. */
+  coverUrl?: string;
 };
 
 /**
@@ -1259,6 +1284,7 @@ function projectCardOf(project: ProjectListItem, row: PortfolioRow | undefined, 
     team: team.slice(0, ATTENTION_TEAM_MAX).map((p) => ({ ...p, initials: initialsOf(p.name), etapaKey })),
     teamOverflow: Math.max(0, team.length - ATTENTION_TEAM_MAX),
     nextDelivery: row?.nextDelivery ?? null,
+    ...(project.coverUrl ? { coverUrl: project.coverUrl } : {}),
   };
 }
 

@@ -57,6 +57,8 @@ import {
 import type { AssigneeSuggestion } from "@/lib/proyectos/assignee-suggestion";
 import { qk, type TareasListFilters } from "@/lib/query/keys";
 import { useActionMutation } from "@/lib/query/mutation";
+import { ClienteCard, InformacionGeneralCard } from "@/components/widgets/ResumenV2Cards";
+import { RESUMEN_V2_ENABLED } from "@/lib/proyectos-v2/flags";
 import { proyectoAssigneeSuggestionOptions, proyectoResumenSummaryOptions } from "@/lib/query/options/proyectos";
 import { fetchAllTareasListRows, tareasListInfiniteOptions, taskPhasesKey } from "@/lib/query/options/tareas";
 import { parseQuickAdd, type QuickAddPerson, type QuickAddEtapa } from "@/lib/quick-add/parse";
@@ -85,7 +87,11 @@ import { cn } from "@/lib/utils";
  * (#1026), patching the loaded pages. "Etapas y fases" is calculated from
  * the tasks (a fase has no schedule row of its own), so it stays inert.
  */
-export type ResumenAnaliticoLayoutProps = { data: ProjectSummaryInput };
+export type ResumenAnaliticoLayoutProps = {
+  data: ProjectSummaryInput;
+  /** Adds the Información general and Cliente cards (#1213); defaults to `RESUMEN_V2_ENABLED`. */
+  v2?: boolean;
+};
 
 export const SECTION_ERROR_TITLE = "No se pudo cargar esta sección";
 export const NO_SCHEDULE_TEXT = "Sin cronograma: el plan aparece al importar uno.";
@@ -241,7 +247,7 @@ function withHiddenCompleted(line: ReactNode, quickAdd: ReactNode): ReactNode {
   );
 }
 
-export function ResumenAnaliticoLayout({ data }: ResumenAnaliticoLayoutProps): ReactNode {
+export function ResumenAnaliticoLayout({ data, v2 = RESUMEN_V2_ENABLED }: ResumenAnaliticoLayoutProps): ReactNode {
   const projectId = data.project.id;
   const user = useSessionStore(selectAuthenticatedUser);
   const caps = useMemo(() => resolveActivitiesCapabilities(user), [user]);
@@ -555,6 +561,13 @@ export function ResumenAnaliticoLayout({ data }: ResumenAnaliticoLayoutProps): R
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <KpiStrip items={kpis} loading={tasksLoading} />
+
+      {v2 ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <InformacionGeneralCard data={data} />
+          <ClienteCard data={data} />
+        </div>
+      ) : null}
 
       <nav aria-label="Ir a sección" className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-[11px] uppercase tracking-[.08em] text-muted-foreground">Ir a</span>

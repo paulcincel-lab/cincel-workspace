@@ -19,23 +19,27 @@ export const PROJECT_SECTION_LABEL: Record<ProjectSection, string> = {
 };
 
 /**
- * The count of each tab (`qk.proyectos.counts()`). `prospectos` is 0 for a
- * viewer without `canManageProspects` (the tab is hidden then).
+ * The count of each tab (`qk.proyectos.counts()`, one `count(*) filter`
+ * statement). `prospectos` is 0 for a viewer without `canManageProspects` (the
+ * tab is hidden then). `en_pausa` counts `pausado` projects, which stay inside
+ * "En proceso" as a filter; `total` is every live project that is not a
+ * prospect nor cancelled (en proceso + en pausa + terminados).
  */
-export type SectionCounts = Record<ProjectSection, number>;
+export type SectionCounts = Record<ProjectSection, number> & { en_pausa: number; total: number };
 
 /**
- * The portfolio trend card (`qk.proyectos.trend()`): the sum of the visible
- * projects' value over time, as a sparkline with a change against the
- * previous period. Admin data: `total` and `points` are empty for a viewer
- * without `canSeeAdminData`.
+ * The portfolio trend card (`qk.proyectos.trend()`, one statement): the
+ * average progress of the active projects at each of the last 6 month-ends
+ * (the current month ends today), from `project_progress_snapshots`. `total`
+ * is the latest average in percent and `changePct` its change against the
+ * previous point in percentage points; both null without snapshots.
  */
 export type PortfolioTrend = {
-  unit: "MXN";
+  unit: "pct";
   total: number | null;
-  /** Percent change against the previous period; null when there is none. */
+  /** Percentage points against the previous month-end; null when there is none. */
   changePct: number | null;
-  /** One value per day or week, oldest first. */
+  /** One average per month-end, oldest first; months without snapshots are left out. */
   points: Array<{ on: string; value: number }>;
   from: string | null;
   to: string | null;
@@ -91,9 +95,15 @@ export type ProspectRow = {
   nextStepNote: string | null;
   projectKind: ProjectKind | null;
   scope: ProjectScope | null;
+  clientId: string | null;
   clientName: string | null;
+  /** The cover route URL (`/api/proyectos/[id]/cover`); null shows the initials. */
+  coverUrl: string | null;
   managerId: string | null;
   managerName: string | null;
+  /** When the latest `history_events` row of the prospect happened (ISO), and its short text. */
+  lastActivityAt: string | null;
+  lastActivityText: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -119,12 +129,17 @@ export type ProspectKpis = {
   byStage: Record<ProspectStage, number>;
   /** Prospects whose next step is today or earlier. */
   followUpsDue: number;
+  /** Potential value at the end of each of the last 4 weeks, oldest first (the sparkline). */
+  weeklyValueMxn: number[];
 };
 
 /** Filters of the Prospectos list (part of `qk.proyectos.prospectos(f)`). */
 export type ProspectosFilters = {
   q: string;
+  /** Estado. */
   stage: ProspectStage | null;
+  /** Responsable (staff id); absent or null shows every responsable. */
+  responsable?: string | null;
 };
 
 export type ProspectosPageData = {
@@ -140,6 +155,8 @@ export type TerminadosFilters = {
   responsable: string | null;
   /** "Incluir cancelados": `cancelado` rows appear next to the `completado` ones. */
   incluirCancelados: boolean;
+  /** Cursor paging: `nextCursor` of the previous page; absent or null for the first page. */
+  cursor?: string | null;
 };
 
 export type TerminadoRow = {
@@ -147,16 +164,36 @@ export type TerminadoRow = {
   name: string;
   status: "completado" | "cancelado";
   closedAt: string | null;
+  /** Progress at the time of the query (a closed project no longer moves), 0 to 100. */
+  finalProgress: number;
   /** The cover route URL (`/api/proyectos/[id]/cover`); null shows the initials. */
   coverUrl: string | null;
   managerId: string | null;
   managerName: string | null;
   clientName: string | null;
   projectKind: ProjectKind | null;
+  /** Progress when the project closed, 0 to 100; null when it never had tasks. */
+  finalProgressPct: number | null;
+  /** Closed on or before its end date; null with no end date or for a cancelled project. */
+  deliveredOnTime: boolean | null;
 };
+
+/** The KPI row of Terminados: counts over every completed project, not only the loaded page. */
+export type TerminadosKpis = {
+  total: number;
+  thisYear: number;
+  onTime: number;
+  late: number;
+};
+
+/** Rows per Terminados page. */
+export const TERMINADOS_PAGE_SIZE = 50;
 
 export type TerminadosPageData = {
   rows: TerminadoRow[];
+  kpis: TerminadosKpis;
+  /** Cursor of the next page; null on the last one. */
+  nextCursor: string | null;
 };
 
 // ── Resumen del proyecto (P6, P7, P10, P11) ────────────────────────────────

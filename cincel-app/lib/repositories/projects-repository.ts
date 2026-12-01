@@ -18,7 +18,8 @@ import {
   workflows,
   flows,
 } from "@/lib/db/schema";
-import { listHistory, recordChanges, recordComment } from "@/lib/repositories/history-repository";
+import { projectCoverUrl } from "@/lib/proyectos-v2/cover-url";
+import { listHistory, recordChange, recordChanges, recordComment } from "@/lib/repositories/history-repository";
 import type {
   ContactRef,
   ContactType,
@@ -74,6 +75,10 @@ export function toProject(row: ProjectRow, viewer: ViewerScope): Project {
     status: row.status,
     currentWorkflowId: row.currentWorkflowId,
     projectType: row.projectType,
+    projectKind: row.projectKind,
+    surfaceM2: row.surfaceM2,
+    scope: row.scope,
+    description: row.description,
     addressStreet: row.addressStreet,
     addressCity: row.addressCity,
     addressState: row.addressState,
@@ -257,7 +262,19 @@ export async function listProjects(filters: ProjectFilters, viewer: ViewerScope)
     coordinator: r.coordinatorId ? { id: r.coordinatorId, name: r.coordinatorName! } : null,
     members: membersByProject.get(r.project.id) ?? [],
     taskCounts: { total: r.totalTasks, open: r.openTasks, blocked: r.blockedTasks },
+    openTasks: r.openTasks,
+    coverUrl: r.project.coverDriveFileId || r.project.coverUpdatedAt || r.project.photosFolderId
+      ? projectCoverUrl(r.project.id, r.project.coverUpdatedAt, 128)
+      : null,
+    supportTeam: supportTeamOf(membersByProject.get(r.project.id) ?? [], r.managerId),
   }));
+}
+
+/** The members other than the Responsable: the first `SUPPORT_TEAM_SHOWN` and how many there are. */
+const SUPPORT_TEAM_SHOWN = 4;
+function supportTeamOf(members: StaffRef[], managerId: string | null): { members: StaffRef[]; count: number } {
+  const others = members.filter((m) => m.id !== managerId);
+  return { members: others.slice(0, SUPPORT_TEAM_SHOWN), count: others.length };
 }
 
 /**
@@ -544,6 +561,57 @@ export async function updateProject(
     throw err;
   }
   return (await getProject(id, viewer))!;
+}
+
+/**
+ * Pausar, reanudar, terminar and reabrir (Proyectos v2, P5). `pausar` needs
+ * `activo`, `reanudar` needs `pausado`, `terminar` takes `activo` or `pausado`
+ * to `completado` and sets `closed_at`, `reabrir` takes `completado` or
+ * `cancelado` back to `activo` and clears it. One transaction with the row
+ * locked; a `cambio` history event for `status` and one for `closedAt` when it
+ * moves. Errors: NOT_FOUND, INVALID (the change does not apply to the current
+ * status), NAME_TAKEN (reopening onto a name an active project now holds).
+ */
+export async function setProjectStatus(
+  id: string,
+  change: "pausar" | "reanudar" | "terminar" | "reabrir",
+  actorId: string,
+  now: Date = new Date()
+): Promise<{ id: string; status: ProjectStatus }> {
+  const rule: Record<typeof change, { from: ProjectStatus[]; to: ProjectStatus }> = {
+    pausar: { from: ["activo"], to: "pausado" },
+    reanudar: { from: ["pausado"], to: "activo" },
+    terminar: { from: ["activo", "pausado"], to: "completado" },
+    reabrir: { from: ["completado", "cancelado"], to: "activo" },
+  };
+  const { from, to } = rule[change];
+  try {
+    await db.transaction(async (tx) => {
+      const [before] = await tx
+        .select()
+        .from(projects)
+        .where(and(eq(projects.id, id), isNull(projects.deletedAt)))
+        .limit(1)
+        .for("update");
+      if (!before) throw flowError(FLOW_ERROR.NOT_FOUND);
+      if (!from.includes(before.status)) throw flowError(FLOW_ERROR.INVALID, "status");
+      if (!NAME_UNIQUE_STATUSES.includes(before.status) && NAME_UNIQUE_STATUSES.includes(to)) {
+        await assertProjectNameFree(tx, before.name, id);
+      }
+      const closedAt = to === "completado" ? now : to === "activo" && change === "reabrir" ? null : before.closedAt;
+      await tx.update(projects).set({ status: to, closedAt }).where(eq(projects.id, id));
+      await recordChange({ entity: "project", entityId: id, actorId, field: "status", before: before.status, after: to }, tx);
+      const beforeClosed = before.closedAt ? before.closedAt.toISOString() : null;
+      const afterClosed = closedAt ? closedAt.toISOString() : null;
+      if (beforeClosed !== afterClosed) {
+        await recordChange({ entity: "project", entityId: id, actorId, field: "closedAt", before: beforeClosed, after: afterClosed }, tx);
+      }
+    });
+  } catch (err) {
+    if (isProjectNameTaken(err)) throw flowError(FLOW_ERROR.NAME_TAKEN);
+    throw err;
+  }
+  return { id, status: to };
 }
 
 /** The live project's current etapa and whether `workflowId` has a stage row on it. */
@@ -924,6 +992,8 @@ export async function upsertDriveFile(input: DriveFileInput): Promise<string> {
     webViewLink: input.webViewLink,
     // A caller that doesn't know the size leaves the stored one as is.
     ...(input.sizeBytes !== undefined ? { sizeBytes: input.sizeBytes } : {}),
+    ...(input.parentFolderId !== undefined ? { parentFolderId: input.parentFolderId } : {}),
+    ...(input.driveCreatedAt !== undefined ? { driveCreatedAt: input.driveCreatedAt ? new Date(input.driveCreatedAt) : null } : {}),
     syncedAt: input.syncedAt ? new Date(input.syncedAt) : new Date(),
   };
   const [row] = await db

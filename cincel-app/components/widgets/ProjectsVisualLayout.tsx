@@ -37,6 +37,10 @@ import { PageHeader } from "@/components/widgets/PageHeader";
 import { RowActionsMenu } from "@/components/widgets/RowActionsMenu";
 import type { TableRowAction } from "@/components/widgets/table-rows";
 import { useDeleteProject } from "@/components/proyectos/use-delete-project";
+import { useProjectStatusActions } from "@/components/proyectos/use-project-status";
+import { coverSrcSet, coverUrlAtWidth } from "@/lib/proyectos-v2/cover-width";
+import { PROYECTOS_SECCIONES_ENABLED } from "@/lib/proyectos-v2/flags";
+import { PROYECTOS_PAGE_DESCRIPTION } from "@/lib/proyectos-v2/sections";
 import type { ProyectosPageData } from "@/lib/loaders/proyectos";
 import { proyectosPageOptions } from "@/lib/query/options/proyectos";
 import { staggerStyle } from "@/lib/ui/motion";
@@ -237,17 +241,32 @@ function ProjectCard({
       style={staggerStyle(index, 80)}
     >
       <div
-        className="flex h-28 items-end justify-between gap-3 px-[18px] py-4"
+        className="relative flex h-28 items-end justify-between gap-3 overflow-hidden px-[18px] py-4"
         style={{
           backgroundColor: tone.soft,
           backgroundImage: `repeating-linear-gradient(135deg, color-mix(in oklab, ${tone.color} 11%, transparent) 0 2px, transparent 2px 14px)`,
         }}
       >
-        <span aria-hidden="true" className="text-[40px] font-semibold leading-none" style={{ color: tone.ink }}>
-          {project.initials}
-        </span>
+        {project.coverUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- the cached cover route, sized by `w`
+          <img
+            src={coverUrlAtWidth(project.coverUrl, 256)}
+            srcSet={coverSrcSet(project.coverUrl)}
+            sizes="(min-width: 640px) 320px, 100vw"
+            width={320}
+            height={112}
+            loading="lazy"
+            alt={`Foto de ${project.name}`}
+            data-slot="project-cover"
+            className="absolute inset-0 size-full object-cover"
+          />
+        ) : (
+          <span aria-hidden="true" className="text-[40px] font-semibold leading-none" style={{ color: tone.ink }}>
+            {project.initials}
+          </span>
+        )}
         <span
-          className="flex min-w-0 items-center gap-1.5 rounded-full bg-card px-2.5 py-1 text-xs font-semibold"
+          className="relative flex min-w-0 items-center gap-1.5 rounded-full bg-card px-2.5 py-1 text-xs font-semibold"
           style={{ color: tone.ink }}
         >
           <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: tone.color }} />
@@ -361,6 +380,7 @@ function VisualPortfolio({ data, onNewProject }: { data: ProyectosPageData; onNe
   const toneOf = (key: string | null) => etapaTone(key, etapaOrder);
   // Card menu "Eliminar proyecto" (#1050), only with `canDeleteProject`.
   const deleteProject = useDeleteProject();
+  const statusActions = useProjectStatusActions(projects, data.canEditProjectGeneral ?? false);
 
   const newButton = canCreateProject ? (
     <Button type="button" onClick={() => onNewProject?.()}>
@@ -390,7 +410,7 @@ function VisualPortfolio({ data, onNewProject }: { data: ProyectosPageData; onNe
     <div className="flex min-w-0 flex-col gap-5" data-slot="projects-visual">
       <PageHeader
         title={PROJECTS_TITLE}
-        description={visualDescription(listed.length, timeline.items.length)}
+        description={PROYECTOS_SECCIONES_ENABLED ? PROYECTOS_PAGE_DESCRIPTION : visualDescription(listed.length, timeline.items.length)}
         actions={newButton}
       />
 
@@ -427,7 +447,7 @@ function VisualPortfolio({ data, onNewProject }: { data: ProyectosPageData; onNe
                 project={project}
                 index={index}
                 toneOf={toneOf}
-                actions={deleteProject.rowActions({ id: project.id, name: project.name })}
+                actions={[...statusActions.rowActions(project.id), ...deleteProject.rowActions({ id: project.id, name: project.name })]}
               />
             ))}
           </div>
@@ -473,7 +493,7 @@ function VisualPortfolio({ data, onNewProject }: { data: ProyectosPageData; onNe
               toneOf={toneOf}
               slot="project-card"
               steps={false}
-              actions={deleteProject.rowActions({ id: project.id, name: project.name })}
+              actions={[...statusActions.rowActions(project.id), ...deleteProject.rowActions({ id: project.id, name: project.name })]}
             />
           ))}
           {canCreateProject ? (

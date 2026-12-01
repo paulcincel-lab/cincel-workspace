@@ -16,6 +16,7 @@ import {
   NO_ETAPA_KEY,
   PORTFOLIO_HEAT,
   applyPortfolioFilters,
+  hasPortfolioFilters,
   esencialDescription,
   esencialProjectRows,
   parsePortfolioFilters,
@@ -168,6 +169,24 @@ const BOSQUE_ROW = row({
 });
 const ADMIN_PORTFOLIO = portfolioById([...PORTFOLIO.map((r) => (r.projectId === "p-lomas" ? { ...r, budgetSpentPct: 54 } : r)), BOSQUE_ROW]);
 const NOW = new Date("2026-11-10T18:00:00.000Z");
+
+describe("Responsable filter", () => {
+  const ID = "0b8a4f0e-5c2e-4c57-9d0e-3a1f2b6c7d8e";
+
+  it("round-trips through the URL and ignores values that are not a staff id", () => {
+    expect(parsePortfolioFilters(new URLSearchParams(`responsable=${ID}`)).responsable).toBe(ID);
+    expect(parsePortfolioFilters(new URLSearchParams("responsable=ana")).responsable).toBeUndefined();
+    expect(portfolioFiltersSearch(filters({ responsable: ID }), new URLSearchParams())).toBe(`responsable=${ID}`);
+    expect(portfolioFiltersSearch(filters(), new URLSearchParams(`responsable=${ID}`))).toBe("");
+  });
+
+  it("counts as an active filter and keeps only that manager's projects", () => {
+    expect(hasPortfolioFilters(filters({ responsable: ID }))).toBe(true);
+    const managed = PROJECTS.map((p, i) => (i === 0 ? { ...p, managerId: ID, manager: { id: ID, name: "Ana" } } : p));
+    const visible = applyPortfolioFilters(managed, portfolioById(PORTFOLIO), filters({ responsable: ID, pausados: true }), "");
+    expect(visible.map((p) => p.id)).toEqual([managed[0].id]);
+  });
+});
 
 describe("parsePortfolioFilters", () => {
   it("defaults and unknown values", () => {

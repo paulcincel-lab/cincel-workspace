@@ -9,13 +9,24 @@ import { ProjectNoEtapa } from "@/components/proyectos/ProjectNoEtapa";
 import { ErrorState } from "@/components/shell/ErrorState";
 import { Button } from "@/components/ui/shadcn/button";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
+import { NextUpList } from "@/components/widgets/NextUpList";
 import { ProjectProgressCard } from "@/components/widgets/ProjectProgressCard";
 import { QuickAddRow, type QuickAddCreated, type QuickAddDraft } from "@/components/widgets/QuickAddRow";
+import {
+  ActividadTimeline,
+  ClienteCard,
+  FotosDeObraCard,
+  InformacionGeneralCard,
+  ResumenTeamCard,
+} from "@/components/widgets/ResumenV2Cards";
 import { NEUTRAL_TONE, etapaTone, type EtapaTone } from "@/components/widgets/resumen-tones";
 import { SCurveWidget } from "@/components/widgets/SCurveWidget";
 import { StatusDonutWidget } from "@/components/widgets/StatusDonutWidget";
 import { TeamLoadWidget } from "@/components/widgets/TeamLoadWidget";
 import { zonedIsoDate } from "@/lib/dates/zoned-formatters";
+import { etapaColorSlot } from "@/lib/etapas/compat";
+import { RESUMEN_V2_ENABLED } from "@/lib/proyectos-v2/flags";
+import { nextLabel, resumenActivity, tareasChipHref } from "@/lib/proyectos/resumen-v2";
 import {
   activityItems,
   fileTypeLabel,
@@ -74,6 +85,12 @@ export type ResumenVisualLayoutProps = {
   recentIds?: readonly string[];
   /** Clock of the relative dates; defaults to the first render's time. */
   now?: Date;
+  /** The Resumen of the proposal (#1213); defaults to `RESUMEN_V2_ENABLED`. */
+  v2?: boolean;
+  /** Checks a "Lo que sigue" item off (completes it) or back on; without it the check boxes only show. */
+  onToggleTask?(id: string, done: boolean): void;
+  /** `canUpload` of the Fotos de obra empty state (#1214). */
+  canUploadPhotos?: boolean;
 };
 
 const RESUMEN_TIMEZONE = "America/Mexico_City";
@@ -86,6 +103,77 @@ const SECTION_STEP_MS = 60;
 const CARD = "rounded-[14px] border border-border bg-card text-card-foreground shadow-(--shadow-card)";
 const LINK = "text-[13px] font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const NEW_TAB = "(se abre en una pestaña nueva)";
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function lowerFirst(text: string): string {
+  return text ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+}
+
+function etapaLine(step: EtapaProgress): string {
+  if (step.state === "done") return `${step.pct} %${step.open > 0 ? ` · ${plural(step.open, "pendiente", "pendientes")}` : ""}`;
+  if (step.state === "current") return `${step.pct} % · en curso`;
+  return step.startsOn ? `Inicia ${shortDate(step.startsOn)}` : "Sin iniciar";
+}
+
+// ── Etapa track ─────────────────────────────────────────────────────────────
+
+/** One bar per started etapa with its percentage, and "Siguiente: …" (the hero's track, also the v2 card's footer). */
+function EtapaTrack({
+  progress,
+  data,
+  nextEtapa,
+}: {
+  progress: EtapaProgress[];
+  data: ProjectSummaryInput;
+  nextEtapa: { name: string } | null;
+}) {
+  const { etapaCatalog } = data;
+  if (progress.length === 0) return null;
+  return (
+    <ol className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      {progress.map((step) => {
+        const stepTone = etapaTone(step.key, etapaCatalog);
+        return (
+          <li key={step.etapaId} className="flex min-w-0 flex-col gap-1.5">
+            <span
+              aria-hidden="true"
+              className={cn("block h-2 overflow-hidden rounded-full", step.state === "next" && "bg-muted")}
+              style={
+                step.state === "done"
+                  ? { background: stepTone.color }
+                  : step.state === "current"
+                    ? { background: stepTone.soft }
+                    : undefined
+              }
+            >
+              {step.state === "current" ? (
+                <span
+                  className="grow-x block h-full rounded-full"
+                  style={{ width: `${step.pct}%`, background: stepTone.color, ["--anim-delay" as string]: "300ms" }}
+                />
+              ) : null}
+            </span>
+            <span
+              className="truncate text-[13px] font-semibold"
+              style={{ color: step.state === "next" ? "var(--foreground)" : stepTone.ink }}
+            >
+              {step.label}
+            </span>
+            <span className="font-mono text-xs tabular-nums text-muted-foreground">{etapaLine(step)}</span>
+          </li>
+        );
+      })}
+      {nextEtapa ? (
+        <li data-slot="etapa-next" className="flex min-w-0 flex-col justify-end gap-1.5">
+          <span className="truncate text-[13px] text-muted-foreground">Siguiente: {nextEtapa.name}</span>
+        </li>
+      ) : null}
+    </ol>
+  );
+}
 
 // ── Hero ─────────────────────────────────────────────────────────────────────
 
@@ -436,6 +524,9 @@ export function ResumenVisualLayout({
   onNewTask,
   recentIds = [],
   now: nowProp,
+  v2 = RESUMEN_V2_ENABLED,
+  onToggleTask,
+  canUploadPhotos = false,
 }: ResumenVisualLayoutProps): ReactNode {
   const [firstRender] = useState(() => new Date());
   const now = nowProp ?? firstRender;
@@ -456,6 +547,106 @@ export function ResumenVisualLayout({
 
   const projectHref = `/proyectos/${encodeURIComponent(project.id)}`;
   const hasSCurve = data.schedule !== null;
+
+  if (v2) {
+    const real = Math.max(0, Math.min(100, Math.round(data.portfolio?.real ?? project.progress)));
+    const nextEtapa = nextEtapaHint(etapaCatalog, project);
+    const lines = resumenActivity(data, history.events, now);
+    const noEtapa = progress.length === 0;
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-3">
+          <div className="min-w-0 lg:col-span-2">
+            <ProjectProgressCard
+              progress={real}
+              etapa={current ? { name: current.label, colorSlot: etapaColorSlot(current.key), fase: data.taskStats.currentPhase } : null}
+              next={nextLabel(data.portfolio?.nextDelivery ?? null)}
+              open={heroCounts.open}
+              overdue={heroCounts.overdue}
+              openHref={tareasChipHref(project.id, "abiertas")}
+              overdueHref={tareasChipHref(project.id, "vencidas")}
+              footer={
+                noEtapa ? (
+                  <ProjectNoEtapa projectId={project.id} etapas={etapaCatalog} />
+                ) : (
+                  <EtapaTrack progress={progress} data={data} nextEtapa={nextEtapa} />
+                )
+              }
+            />
+          </div>
+          <FotosDeObraCard projectId={project.id} canUpload={canUploadPhotos} />
+
+          <InformacionGeneralCard data={data} />
+          <ClienteCard data={data} />
+          <ResumenTeamCard data={data} team={team} />
+
+          <SectionCard title="Tareas por estatus" index={1}>
+            <StatusDonutWidget
+              counts={counts}
+              empty={
+                <div className="flex flex-col items-start gap-3">
+                  <p className="text-sm text-muted-foreground">Este proyecto aún no tiene tareas</p>
+                  {canCreate ? (
+                    <Button type="button" onClick={onNewTask}>
+                      Nueva tarea
+                    </Button>
+                  ) : null}
+                </div>
+              }
+            />
+          </SectionCard>
+          <SectionCard title="Avance por etapa" index={2}>
+            {progress.length > 0 ? (
+              <EtapaBars progress={progress} data={data} />
+            ) : (
+              <p className="text-sm text-muted-foreground">{RESUMEN_NO_ETAPA}</p>
+            )}
+          </SectionCard>
+          <section aria-labelledby="resumen-visual-sigue" className="flex min-w-0 flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="resumen-visual-sigue" className="text-[15px] font-semibold text-foreground">
+                Lo que sigue
+              </h2>
+              <Link href={`${projectHref}/tareas`} className={LINK}>
+                Ver tareas →
+              </Link>
+            </div>
+            <NextUpList
+              items={next.map((task) => ({ id: task.id, title: task.title, dueOn: task.dueDate, done: false }))}
+              onToggle={onToggleTask}
+              onAdd={
+                canCreate
+                  ? (title) =>
+                      void onQuickAdd({
+                        title,
+                        projectId: project.id,
+                        etapaId: null,
+                        assigneeId: null,
+                        dueDate: null,
+                        priority: "media",
+                      })
+                  : undefined
+              }
+            />
+          </section>
+
+          <ActividadTimeline
+            lines={lines}
+            status={history.status}
+            onRetry={history.onRetry}
+            historyHref={`${projectHref}/ficha`}
+            className="lg:col-span-3"
+          />
+        </div>
+
+        {hasSCurve ? (
+          <SCurveWidget schedule={data.schedule} today={today} color={tone === NEUTRAL_TONE ? "var(--primary)" : tone.color} />
+        ) : null}
+
+        <FilesSection data={data} now={now} index={7} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">

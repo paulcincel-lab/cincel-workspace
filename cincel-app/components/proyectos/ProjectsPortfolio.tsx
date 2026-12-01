@@ -10,7 +10,14 @@ import { PageStyleLayout } from "@/components/widgets/PageStyleLayout";
 import { ProjectsAnaliticoLayout } from "@/components/widgets/ProjectsAnaliticoLayout";
 import { ProjectsEsencialLayout } from "@/components/widgets/ProjectsEsencialLayout";
 import { ProjectsVisualLayout } from "@/components/widgets/ProjectsVisualLayout";
+import { ProjectsSections } from "@/components/proyectos/ProjectsSections";
+import { ProyectosTerminados } from "@/components/proyectos/ProyectosTerminados";
+import { ProspectosSection } from "@/components/proyectos/ProspectosSection";
 import { submitProjectCreateAction, updateProjectAction } from "@/lib/actions/projects-actions";
+import { resolveProspectsCapabilities } from "@/lib/auth/permissions";
+import { PROSPECTOS_ENABLED, PROYECTOS_SECCIONES_ENABLED } from "@/lib/proyectos-v2/flags";
+import { SECCION_PARAM, parseSection } from "@/lib/proyectos-v2/sections";
+import { selectAuthenticatedUser, useSessionStore } from "@/lib/stores/session-store";
 import { isStrippedActionError, useActionMutation } from "@/lib/query/mutation";
 import { qk } from "@/lib/query/keys";
 import { catalogOptions } from "@/lib/query/options/catalog";
@@ -64,6 +71,11 @@ export function ProjectsPortfolio() {
   const [dialogOpen, setDialogOpen] = useState(false);
   // Set once a create navigates away, so closing the dialog doesn't touch the URL of that navigation.
   const navigating = useRef(false);
+
+  // Section tabs (P1): `?seccion=`; Prospectos only for who can manage them.
+  const user = useSessionStore(selectAuthenticatedUser);
+  const canSeeProspectos = useMemo(() => (user ? resolveProspectsCapabilities(user).canManageProspects : false), [user]);
+  const section = PROYECTOS_SECCIONES_ENABLED ? parseSection(searchParams?.get(SECCION_PARAM), canSeeProspectos) : "en_proceso";
 
   const wantsNew = searchParams?.get(NEW_PROJECT_PARAM) === "1";
   // `?nuevo=1` opens the dialog; closing it hides it right away, before the URL drops the param.
@@ -153,11 +165,24 @@ export function ProjectsPortfolio() {
 
   return (
     <>
-      <PageStyleLayout
-        visual={() => <ProjectsVisualLayout onNewProject={openDialog} />}
-        esencial={() => <ProjectsEsencialLayout onNewProject={openDialog} />}
-        analitico={() => <ProjectsAnaliticoLayout onNewProject={openDialog} />}
-      />
+      {PROYECTOS_SECCIONES_ENABLED ? (
+        <ProjectsSections
+          section={section}
+          canSeeProspectos={canSeeProspectos}
+          pausedCount={data.projects.filter((p) => p.status === "pausado").length}
+        />
+      ) : null}
+      {section === "en_proceso" ? (
+        <PageStyleLayout
+          visual={() => <ProjectsVisualLayout onNewProject={openDialog} />}
+          esencial={() => <ProjectsEsencialLayout onNewProject={openDialog} />}
+          analitico={() => <ProjectsAnaliticoLayout onNewProject={openDialog} />}
+        />
+      ) : null}
+      {PROYECTOS_SECCIONES_ENABLED && section === "terminados" ? <ProyectosTerminados /> : null}
+      {PROYECTOS_SECCIONES_ENABLED && PROSPECTOS_ENABLED && canSeeProspectos && section === "prospectos" ? (
+        <ProspectosSection />
+      ) : null}
       {canCreateProject ? (
         <NewProjectDialog
           open={open}

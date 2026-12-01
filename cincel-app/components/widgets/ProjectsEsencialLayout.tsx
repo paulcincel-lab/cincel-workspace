@@ -34,6 +34,10 @@ import { PageHeader } from "@/components/widgets/PageHeader";
 import { RowActionsMenu } from "@/components/widgets/RowActionsMenu";
 import type { TableRowAction } from "@/components/widgets/table-rows";
 import { useDeleteProject } from "@/components/proyectos/use-delete-project";
+import { useProjectStatusActions } from "@/components/proyectos/use-project-status";
+import { ProjectThumb } from "@/components/widgets/ProjectThumb";
+import { PROYECTOS_SECCIONES_ENABLED } from "@/lib/proyectos-v2/flags";
+import { PROYECTOS_PAGE_DESCRIPTION } from "@/lib/proyectos-v2/sections";
 import type { ProyectosPageData } from "@/lib/loaders/proyectos";
 import { proyectosPageOptions } from "@/lib/query/options/proyectos";
 import { selectSelectedEtapa, useProyectosDashboard } from "@/lib/stores/proyectos-dashboard-store";
@@ -279,7 +283,16 @@ function ProjectCard({
         meta={row.subtitle ? <span className="block truncate text-[12.5px] text-muted-foreground">{row.subtitle}</span> : undefined}
       >
         <div className="flex flex-col gap-3.5" data-slot="project-card-body">
-          <EtapaLine row={row} etapaName={etapaName} />
+          {PROYECTOS_SECCIONES_ENABLED ? (
+            <div className="flex items-center gap-3">
+              <ProjectThumb name={row.name} src={row.coverUrl ?? null} />
+              <div className="min-w-0 flex-1">
+                <EtapaLine row={row} etapaName={etapaName} />
+              </div>
+            </div>
+          ) : (
+            <EtapaLine row={row} etapaName={etapaName} />
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-muted px-2.5 py-[3px] text-[12.5px] font-medium text-foreground">
               <span className="font-mono tabular-nums">{row.open}</span> {row.open === 1 ? "abierta" : "abiertas"}
@@ -340,6 +353,7 @@ function EsencialList({
   const searchId = useId();
   // Card menu "Eliminar proyecto" (#1050), only with `canDeleteProject`.
   const deleteProject = useDeleteProject();
+  const statusActions = useProjectStatusActions(projects, data.canEditProjectGeneral ?? false);
 
   useEffect(
     () => () => {
@@ -405,7 +419,7 @@ function EsencialList({
     </Button>
   ) : null;
 
-  const header = <PageHeader title={PROJECTS_TITLE} description={esencialDescription(listed.length)} actions={newButton} />;
+  const header = <PageHeader title={PROJECTS_TITLE} description={PROYECTOS_SECCIONES_ENABLED ? PROYECTOS_PAGE_DESCRIPTION : esencialDescription(listed.length)} actions={newButton} />;
 
   if (listed.length === 0) {
     return (
@@ -479,7 +493,7 @@ function EsencialList({
               row={row}
               etapaName={etapaNames.get(row.id) ?? null}
               index={index}
-              actions={deleteProject.rowActions({ id: row.id, name: row.name })}
+              actions={[...statusActions.rowActions(row.id), ...deleteProject.rowActions({ id: row.id, name: row.name })]}
             />
           ))}
         </div>

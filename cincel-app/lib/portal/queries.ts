@@ -16,6 +16,7 @@ import {
   tasks,
   workflows,
 } from "@/lib/db/schema";
+import { normalizeCoverFileId } from "@/lib/proyectos-v2/cover";
 import type { PortalProjectDTO, PortalScheduleDTO, PortalTeamMemberDTO, PortalEtapaDTO } from "@/lib/types/portal";
 
 import {
@@ -242,5 +243,5 @@ export async function getPortalProjectCoverFileId(access: PortalProjectAccess): 
     .from(projects)
     .where(eq(projects.id, access.projectId))
     .limit(1);
-  return row?.cover?.trim() ? row.cover.trim() : null;
+  return normalizeCoverFileId(row?.cover);
 }

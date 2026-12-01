@@ -6,8 +6,8 @@
 export const IMPLEMENTED = {
   fetchProjectsPortfolioAction: true,
   // Proyectos v2 (#1197): stubs until their owning issues land.
-  setProjectStatusAction: false,
-  setProjectCoverAction: false,
-  updateProjectInfoAction: false,
+  setProjectStatusAction: true,
+  setProjectCoverAction: true,
+  updateProjectInfoAction: true,
   createProjectV2Action: false,
 } as const;

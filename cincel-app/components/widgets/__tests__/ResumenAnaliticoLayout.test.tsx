@@ -105,6 +105,20 @@ vi.mock("@/lib/actions/page-data/tareas-actions", () => ({
 import { StyleProvider } from "@/components/shell/StyleProvider";
 import { ResumenAnaliticoLayout, NO_SCHEDULE_TEXT } from "@/components/widgets/ResumenAnaliticoLayout";
 import type { ProjectSummaryInput } from "@/lib/proyectos/project-summary";
+// The InfoCard body is #1201's: a stand-in that keeps the title and rows these layouts pass.
+vi.mock("@/components/widgets/InfoCard", () => ({
+  InfoCard: ({ title, rows }: { title: string; rows: Array<{ term: string }> }) => (
+    <section aria-label={title}>
+      <h2>{title}</h2>
+      <ul>
+        {rows.map((row) => (
+          <li key={row.term}>{row.term}</li>
+        ))}
+      </ul>
+    </section>
+  ),
+}));
+
 import { createTestQueryClient, renderWithQueryClient } from "@/lib/query/test-utils";
 import { TASK_ROWS, ETAPAS, fixtureProject, fixtureSummaryInput } from "@/tests/unit/fixtures/project-summary";
 import { seedResumenTasks } from "@/tests/unit/fixtures/resumen-summary";
@@ -155,6 +169,32 @@ function renderLayout(input: ProjectSummaryInput = fixtureSummaryInput(), option
 function quickAdd(etapa = "Construcción") {
   return screen.getByLabelText(`Nueva tarea en ${etapa}`) as HTMLInputElement;
 }
+
+describe("ResumenAnaliticoLayout, Resumen v2 (#1213)", () => {
+  function renderV2(v2: boolean, input: ProjectSummaryInput = fixtureSummaryInput({ showClientContacts: true })) {
+    const client = createTestQueryClient();
+    seedResumenTasks(client, input, TASK_ROWS, { includeAdmin: true });
+    return renderWithQueryClient(
+      <StyleProvider style="analitico" scope="staff">
+        <ResumenAnaliticoLayout data={input} v2={v2} />
+      </StyleProvider>,
+      { client },
+    );
+  }
+
+  it("adds Información general and Cliente and keeps the rest", () => {
+    renderV2(true);
+    expect(screen.getByRole("region", { name: "Información general" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Cliente" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Etapas y fases" })).toBeTruthy();
+  });
+
+  it("shows neither card with v2 off", () => {
+    renderV2(false);
+    expect(screen.queryByRole("region", { name: "Información general" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Cliente" })).toBeNull();
+  });
+});
 
 describe("ResumenAnaliticoLayout", () => {
   it("renders KPI strip, nav and three sections", () => {

@@ -43,6 +43,10 @@ vi.mock("@/lib/auth/permissions", () => ({
   resolveProjectsCapabilities: () => ({ canViewProjects: state.canViewProjects, canCreateProject: true }),
 }));
 vi.mock("@/lib/loaders/proyectos", () => loaders);
+vi.mock("@/lib/loaders/proyectos-v2", () => ({
+  loadProyectosCounts: vi.fn(),
+  loadPortfolioTrend: vi.fn(),
+}));
 vi.mock("@/lib/actions/page-data/proyectos-actions", () => pageDataActions);
 
 const seen = vi.hoisted(() => ({ data: undefined as ProyectosPageData | undefined }));

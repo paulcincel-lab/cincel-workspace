@@ -12,6 +12,8 @@ import { getStaffFilesProject, listStaffProjectFiles } from "@/lib/google/staff-
 import { getProjectForViewer } from "@/lib/projects/project-tab-shell";
 import { occupancyPct } from "@/lib/people/aggregates";
 import { projectTaskStats, type ProjectStaffInfo, type ProjectSummaryInput, type TeamLoad } from "@/lib/proyectos/project-summary";
+import { projectInfoOf, teamLoadLevel } from "@/lib/proyectos/resumen-extras";
+import { loadProjectActivity, loadProjectClientCard } from "@/lib/proyectos/resumen-extras-db";
 import { canSeeClientContacts, scopeProjectForResumen } from "@/lib/proyectos/resumen-visibility";
 import * as peopleRepository from "@/lib/repositories/people-repository";
 import * as projectSpacesRepository from "@/lib/repositories/project-spaces-repository";
@@ -156,7 +158,11 @@ async function projectTasks(projectId: string, user: AuthenticatedUser): Promise
  * row (`listPortfolioRows({ projectIds: [id] })`), the schedule (the
  * Cronograma's source), the slim task rows, spaces, the team's staff rows,
  * etapas, the root Drive listing and the team load (`teamLoad`: open tasks
- * across all projects against capacity, two statements).
+ * across all projects against capacity, two statements). Resumen v2 (#1212)
+ * adds two statements: the client's primary contact and the newest 3 lines of
+ * Actividad reciente; `info` rides on the project read and `teamLoadLevel`
+ * derives from `teamLoad`. The Fotos de obra are not read here
+ * (`loadProyectoFotos`, after first paint).
  */
 export async function loadProjectResumen(projectId: string, user: AuthenticatedUser): Promise<ProjectSummaryInput | null> {
   if (!resolveProjectsCapabilities(user).canViewProjects) return null;
@@ -174,7 +180,7 @@ export async function loadProjectResumen(projectId: string, user: AuthenticatedU
   const now = new Date();
   const today = zonedIsoDate(now, PROJECT_TIMEZONE);
 
-  const [tasks, portfolio, schedule, drive, spaces, team, etapas, phases, teamLoad] = await Promise.all([
+  const [tasks, portfolio, schedule, drive, spaces, team, etapas, phases, teamLoad, clientCard, activity] = await Promise.all([
     orFallback(projectTasks(detail.id, user), [], "tasks"),
     orFallback(
       listPortfolioRows({ includeAdminData: isAdmin, now, projectIds: [detail.id] }).then((rows) => rows[0] ?? null),
@@ -192,6 +198,17 @@ export async function loadProjectResumen(projectId: string, user: AuthenticatedU
     orFallback(etapaCatalog(), [], "etapas"),
     orFallback(phasesByEtapa(), {}, "fases"),
     orFallback(teamLoadOf(detail, isAdmin), {}, "team load"),
+    // The client's primary contact: one statement, none without a client or the right to see it.
+    showClientContacts ? orFallback(loadProjectClientCard(detail.id), null, "client card") : Promise.resolve(null),
+    // Actividad reciente: one statement over the history feed index.
+    orFallback(
+      loadProjectActivity(detail.id, {
+        includeTasks: resolveActivitiesCapabilities(user).canViewActivities,
+        includeAdmin: isAdmin,
+      }),
+      [],
+      "activity",
+    ),
   ]);
 
   // Subtasks live inside their parent task; "n de m tareas" counts top-level tasks.
@@ -214,5 +231,9 @@ export async function loadProjectResumen(projectId: string, user: AuthenticatedU
     today,
     phasesByEtapa: phases,
     teamLoad,
+    info: projectInfoOf(detail),
+    clientCard,
+    activity,
+    teamLoadLevel: teamLoadLevel(teamLoad),
   };
 }

@@ -9,6 +9,7 @@ import type { ProjectDetail, ProjectSpace, TaskListRow } from "@/lib/types/core"
 /** Every server action the ficha could call; none of them may run on mount. */
 const actions = vi.hoisted(() => ({
   updateProjectAction: vi.fn(),
+  updateProjectInfoAction: vi.fn(),
   setProjectMembersAction: vi.fn(),
   setProjectContactsAction: vi.fn(),
   addProjectLinkAction: vi.fn(),
@@ -212,6 +213,7 @@ function calledActions(): string[] {
 beforeEach(() => {
   vi.clearAllMocks();
   actions.updateProjectAction.mockResolvedValue({ ok: true, data: project({ projectType: "Residencial" }) });
+  actions.updateProjectInfoAction.mockResolvedValue({ ok: true, data: { id: P } });
   actions.setProjectMembersAction.mockResolvedValue({ ok: true, data: undefined });
   actions.setProjectContactsAction.mockResolvedValue({ ok: true, data: undefined });
   pageData.getProyectoFichaData.mockResolvedValue({ project: project(), hasTasksWithoutEtapa: false, spaces: SPACES, importData: null });
@@ -259,8 +261,9 @@ describe("ficha admin data", () => {
     fireEvent.click(screen.getByRole("button", { name: "Editar" }));
     expect(screen.queryByRole("button", { name: "Elegir Grupo Norte" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    await waitFor(() => expect(actions.updateProjectAction).toHaveBeenCalled());
-    const patch = actions.updateProjectAction.mock.calls[0][1] as Record<string, unknown>;
+    await waitFor(() => expect(actions.updateProjectInfoAction).toHaveBeenCalled());
+    expect(actions.updateProjectAction).not.toHaveBeenCalled();
+    const patch = (actions.updateProjectInfoAction.mock.calls[0][0] as { patch: Record<string, unknown> }).patch;
     expect(patch).not.toHaveProperty("clientId");
     expect(patch).not.toHaveProperty("origin");
     expect(patch).not.toHaveProperty("originStaffId");
@@ -326,22 +329,33 @@ describe("ficha saves", () => {
     await waitFor(() =>
       expect(invalidated()).toEqual([
         qk.proyectos.detail(P),
+        qk.proyectos.resumen(P),
+        qk.proyectos.shell(P),
         qk.proyectos.list(),
         qk.shell.projects(),
         qk.catalog.projectOptions(),
         qk.inicio(),
       ]),
     );
-    expect(actions.updateProjectAction).toHaveBeenCalledWith(P, expect.any(Object));
-    expect(
-      (client.getQueryData(qk.proyectos.tab(P, "ficha")) as { project: ProjectDetail }).project.projectType,
-    ).toBe("Residencial");
+    expect(actions.updateProjectInfoAction).toHaveBeenCalledWith({ id: P, patch: expect.any(Object) });
+    expect(client.getQueryData(qk.proyectos.tab(P, "ficha"))).toBeTruthy();
     // Edit mode closed after the save.
     await waitFor(() => expect(screen.getByRole("button", { name: "Editar" })).toBeTruthy());
   });
 
+  it("shows field errors inline and does not call the action", async () => {
+    await renderFicha();
+    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.change(screen.getByLabelText("Fecha de inicio"), { target: { value: "2026-05-10" } });
+    fireEvent.change(screen.getByLabelText("Fecha de fin"), { target: { value: "2026-05-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect(await screen.findByText("La fecha de fin no puede ser anterior al inicio.")).toBeTruthy();
+    expect(actions.updateProjectInfoAction).not.toHaveBeenCalled();
+  });
+
   it("shows a failed save's specific copy and keeps the form open", async () => {
-    actions.updateProjectAction.mockResolvedValue({ ok: false, error: "NAME_TAKEN" });
+    actions.updateProjectInfoAction.mockResolvedValue({ ok: false, error: "NAME_TAKEN" });
     await renderFicha();
     fireEvent.click(screen.getByRole("button", { name: "Editar" }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));

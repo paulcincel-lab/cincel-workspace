@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 
 import { ProgressRing } from "@/components/widgets/ProgressRing";
@@ -34,6 +35,10 @@ export type ProjectProgressCardProps = {
   noEtapa?: ReactNode;
   /** Overrides the tone derived from `etapa.colorSlot`. */
   tone?: EtapaTone;
+  /** Where the "tareas abiertas" chip goes (the project's Tareas tab with that filter); a plain chip without it. */
+  openHref?: string;
+  /** Where the "vencidas" chip goes. */
+  overdueHref?: string;
   /** Extra content under the card body. */
   footer?: ReactNode;
   className?: string;
@@ -64,6 +69,8 @@ export function ProjectProgressCard({
   next,
   open,
   overdue,
+  openHref,
+  overdueHref,
   blocked = 0,
   steps = [],
   etapaCatalog = [],
@@ -157,9 +164,15 @@ export function ProjectProgressCard({
           ) : null}
 
           <ul className="flex flex-wrap gap-2" aria-label="Indicadores">
-            {open > 0 ? <li className={cn(CHIP, "bg-muted text-foreground")}>{plural(open, "tarea abierta", "tareas abiertas")}</li> : null}
+            {open > 0 ? (
+              <li className={cn(CHIP, "bg-muted text-foreground")}>
+                {openHref ? <Link href={openHref}>{plural(open, "tarea abierta", "tareas abiertas")}</Link> : plural(open, "tarea abierta", "tareas abiertas")}
+              </li>
+            ) : null}
             {overdue > 0 ? (
-              <li className={cn(CHIP, "bg-tint-destructive text-destructive-ink")}>{plural(overdue, "vencida", "vencidas")}</li>
+              <li className={cn(CHIP, "bg-tint-destructive text-destructive-ink")}>
+                {overdueHref ? <Link href={overdueHref}>{plural(overdue, "vencida", "vencidas")}</Link> : plural(overdue, "vencida", "vencidas")}
+              </li>
             ) : null}
             {blocked > 0 ? (
               <li className={cn(CHIP, "bg-tint-warning text-warning-ink")}>{plural(blocked, "bloqueada", "bloqueadas")}</li>

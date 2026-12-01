@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import { AccordionPanels } from "@/components/ui/AccordionPanels";
@@ -11,6 +11,9 @@ import { StatusBadge } from "@/components/v2/status/StatusBadge";
 import { Button, buttonVariants } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { FormField } from "@/components/ui/shadcn/form-field";
+import { RadioGroup } from "@/components/ui/shadcn/radio-group";
+import { Textarea } from "@/components/ui/shadcn/textarea";
+import { OptionCard } from "@/components/patterns/OptionCard";
 import { Label } from "@/components/ui/shadcn/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/shadcn/select";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
@@ -50,10 +53,81 @@ import { useActionMutation } from "@/lib/query/mutation";
 import { catalogContactsOptions, catalogStaffOptions, catalogEtapasOptions } from "@/lib/query/options/catalog";
 import { proyectoFichaOptions } from "@/lib/query/options/proyectos";
 import { tareasListInfiniteOptions } from "@/lib/query/options/tareas";
-import { useUpdateProjectMutation } from "@/lib/proyectos/ficha-mutations";
+import { useUpdateProjectInfoMutation, useUpdateProjectMutation } from "@/lib/proyectos/ficha-mutations";
+import {
+  PROJECT_DESCRIPTION_MAX,
+  PROJECT_KINDS,
+  PROJECT_KIND_LABEL,
+  PROJECT_SCOPES,
+  PROJECT_SCOPE_LABEL,
+  type ProjectKind,
+  type ProjectScope,
+} from "@/lib/types/proyectos-v2";
+import { ProjectInfoPatchSchema, type ProjectInfoPatch } from "@/lib/validation/proyectos-v2";
 import type { ProjectDetail, ProjectLink, TaskLinkInput } from "@/lib/types/core";
 
 const NO_VALUE = "__none__";
+
+/** The Ficha edit form: text inputs hold strings, the patch is built on save. */
+type InfoDraft = {
+  projectKind: ProjectKind | null;
+  projectType: string;
+  addressStreet: string;
+  addressCity: string;
+  addressState: string;
+  surfaceM2: string;
+  scope: ProjectScope | null;
+  description: string;
+  startDate: string;
+  endDate: string;
+  managerId: string | null;
+  coordinatorId: string | null;
+};
+
+type InfoField = keyof InfoDraft;
+
+const INFO_FIELD_ERROR: Partial<Record<InfoField, string>> = {
+  surfaceM2: "Escribe una superficie mayor a 0.",
+  description: `La descripción admite hasta ${PROJECT_DESCRIPTION_MAX} caracteres.`,
+  endDate: "La fecha de fin no puede ser anterior al inicio.",
+};
+
+function infoDraftOf(project: ProjectDetail): InfoDraft {
+  return {
+    projectKind: project.projectKind ?? null,
+    projectType: project.projectType ?? "",
+    addressStreet: project.addressStreet ?? "",
+    addressCity: project.addressCity ?? "",
+    addressState: project.addressState ?? "",
+    surfaceM2: project.surfaceM2 ? String(project.surfaceM2) : "",
+    scope: project.scope ?? null,
+    description: project.description ?? "",
+    startDate: project.startDate ?? "",
+    endDate: project.endDate ?? "",
+    managerId: project.manager?.id ?? null,
+    coordinatorId: project.coordinator?.id ?? null,
+  };
+}
+
+/** The patch of the draft: blank text is none; the kind detail only travels with "Otro". */
+function infoPatchOf(draft: InfoDraft): Record<string, unknown> {
+  const text = (v: string) => (v.trim() === "" ? null : v.trim());
+  const surface = draft.surfaceM2.trim() === "" ? null : Number(draft.surfaceM2.trim().replace(",", "."));
+  return {
+    projectKind: draft.projectKind,
+    ...(draft.projectKind === "otro" ? { projectType: text(draft.projectType) } : {}),
+    addressStreet: text(draft.addressStreet),
+    addressCity: text(draft.addressCity),
+    addressState: text(draft.addressState),
+    surfaceM2: surface,
+    scope: draft.scope,
+    description: draft.description === "" ? null : draft.description,
+    startDate: text(draft.startDate),
+    endDate: text(draft.endDate),
+    managerId: draft.managerId,
+    coordinatorId: draft.coordinatorId,
+  };
+}
 
 /** Spanish copy for a failed link add: the action's own copy, or the copy for its code. */
 function linkErrorText(err: unknown): string {
@@ -68,6 +142,45 @@ const PROJECT_STATUS_LABEL: Record<ProjectDetail["status"], string> = {
   completado: "Completado",
   cancelado: "Cancelado",
 };
+
+/** A staff picker with a "none" option (Responsable, Coordinador). */
+function StaffSelect({
+  staff,
+  value,
+  onChange,
+}: {
+  staff: Array<{ id: string; name: string }>;
+  value: string | null;
+  onChange: (next: string | null) => void;
+}) {
+  return (
+    <Select
+      items={{ [NO_VALUE]: "Sin asignar", ...Object.fromEntries(staff.map((s) => [s.id, s.name])) }}
+      value={value ?? NO_VALUE}
+      onValueChange={(v) => onChange(v === NO_VALUE ? null : (v as string))}
+    >
+      <SelectTrigger className="mt-1 w-full">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NO_VALUE}>Sin asignar</SelectItem>
+        {staff.map((s) => (
+          <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** The admin-only patch (client, origin), or null when the draft leaves them as saved. */
+function adminPatchIfChanged(project: ProjectDetail, value: ProjectAdminValue) {
+  const patch = projectAdminPatch(value);
+  const same =
+    patch.clientId === (project.client?.id ?? null) &&
+    patch.origin === (project.origin ?? null) &&
+    patch.originStaffId === (project.originStaffId ?? null);
+  return same ? null : patch;
+}
 
 /** The page under `ProjectTabs`, inside the `AppShell` the staff layout mounts. */
 function Frame({ tabs, children }: { tabs: ReactNode; children: ReactNode }) {
@@ -105,7 +218,8 @@ export function ProjectFichaClient({ projectId, tabs }: ProjectFichaClientProps)
   const etapasQuery = useQuery({ ...catalogEtapasOptions(), enabled: caps.canChangeProjectStage || isAdmin });
 
   const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState<Partial<ProjectDetail>>({});
+  const [draft, setDraft] = useState<InfoDraft>(() => infoDraftOf({} as ProjectDetail));
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<InfoField, string>>>({});
   const [adminDraft, setAdminDraft] = useState<ProjectAdminValue>({ clientId: null, origin: null, originStaffId: null });
   const [confirmClientChange, setConfirmClientChange] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -116,6 +230,18 @@ export function ProjectFichaClient({ projectId, tabs }: ProjectFichaClientProps)
   const fichaKey = qk.proyectos.tab(projectId, "ficha");
   // Edit mode closes as soon as the saved project is in the cache, not after the refetch.
   const update = useUpdateProjectMutation(projectId, { onFormError: setSaveError, onSaved: () => setIsEditing(false) });
+  // The Ficha fields save through the validated `updateProjectInfoAction`; the admin-only ones (client, origin) through `updateProject`.
+  const pendingAdminPatch = useRef<ReturnType<typeof projectAdminPatch> | null>(null);
+  const updateInfo = useUpdateProjectInfoMutation(projectId, {
+    onFormError: setSaveError,
+    staff: staffQuery.data,
+    onSaved: () => {
+      const adminPatch = pendingAdminPatch.current;
+      pendingAdminPatch.current = null;
+      if (adminPatch) update.mutate(adminPatch);
+      else setIsEditing(false);
+    },
+  });
   const setMembers = useActionMutation<Array<{ staffId: string; role?: string | null }>, void>(
     (members) => setProjectMembersAction(projectId, members),
     { invalidate: [fichaKey, qk.proyectos.resumen(projectId), qk.proyectos.list()] },
@@ -185,17 +311,8 @@ export function ProjectFichaClient({ projectId, tabs }: ProjectFichaClientProps)
 
   function startEditing() {
     if (!project || !caps.canEditProjectGeneral) return;
-    setDraft({
-      projectType: project.projectType,
-      addressStreet: project.addressStreet,
-      addressCity: project.addressCity,
-      addressState: project.addressState,
-      startDate: project.startDate,
-      endDate: project.endDate,
-      contractAmountMxn: project.contractAmountMxn,
-      managerId: project.manager?.id ?? null,
-      coordinatorId: project.coordinator?.id ?? null,
-    });
+    setDraft(infoDraftOf(project));
+    setFieldErrors({});
     setAdminDraft({
       clientId: project.client?.id ?? null,
       origin: project.origin,
@@ -222,14 +339,31 @@ export function ProjectFichaClient({ projectId, tabs }: ProjectFichaClientProps)
   function saveEditing() {
     setConfirmClientChange(false);
     setSaveError(null);
+    const patch = infoPatchOf(draft);
+    const checked = ProjectInfoPatchSchema.safeParse(patch);
+    if (!checked.success) {
+      const errors: Partial<Record<InfoField, string>> = {};
+      for (const issue of checked.error.issues) {
+        const field = issue.path[0] as InfoField;
+        errors[field] ??= INFO_FIELD_ERROR[field] ?? "Revisa este campo.";
+      }
+      setFieldErrors(errors);
+      return;
+    }
+    setFieldErrors({});
     // Client and origin are admin-only: non-admins never send those keys (FORBIDDEN otherwise).
-    const patch = isAdmin ? { ...draft, ...projectAdminPatch(adminDraft) } : draft;
     // The backend closes "Asignar cliente y origen" when a client is set (RD-10): the
     // invalidation refetches the ficha, admin tasks included.
-    update.mutate(patch);
+    pendingAdminPatch.current = isAdmin && project ? adminPatchIfChanged(project, adminDraft) : null;
+    updateInfo.mutate(checked.data as ProjectInfoPatch);
   }
 
-  const saving = update.isPending;
+  function setDraftField<K extends InfoField>(key: K, value: InfoDraft[K]) {
+    setDraft((d) => ({ ...d, [key]: value }));
+    setFieldErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
+  }
+
+  const saving = update.isPending || updateInfo.isPending;
   const draftClientName = adminDraft.clientId ? clients.find((c) => c.id === adminDraft.clientId)?.name ?? null : null;
 
   function toggleMember(staffId: string) {
@@ -344,27 +478,101 @@ export function ProjectFichaClient({ projectId, tabs }: ProjectFichaClientProps)
                       projectHasClient={project.client !== null}
                     />
                   ) : null}
-                  <FormField>
+                  <FormField className="sm:col-span-2">
                     <Label className="block text-sm font-normal text-muted-foreground">Tipo de proyecto</Label>
-                    <Input
-                      value={draft.projectType ?? ""}
-                      onChange={(e) => setDraft((d) => ({ ...d, projectType: e.target.value }))}
+                    <RadioGroup
+                      aria-label="Tipo de proyecto"
+                      className="mt-1 grid-cols-2 sm:grid-cols-4"
+                      value={draft.projectKind ?? ""}
+                      onValueChange={(v) => setDraftField("projectKind", (v as ProjectKind) || null)}
+                    >
+                      {PROJECT_KINDS.map((kind) => (
+                        <OptionCard key={kind} value={kind} label={PROJECT_KIND_LABEL[kind]} />
+                      ))}
+                    </RadioGroup>
+                  </FormField>
+                  {draft.projectKind === "otro" ? (
+                    <FormField className="sm:col-span-2">
+                      <Label className="block text-sm font-normal text-muted-foreground">Detalle del tipo</Label>
+                      <Input
+                        value={draft.projectType}
+                        maxLength={120}
+                        onChange={(e) => setDraftField("projectType", e.target.value)}
+                        className="mt-1"
+                      />
+                    </FormField>
+                  ) : null}
+                  <FormField>
+                    <Label className="block text-sm font-normal text-muted-foreground">Superficie</Label>
+                    <div className="relative mt-1">
+                      <Input
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        step="any"
+                        value={draft.surfaceM2}
+                        aria-invalid={fieldErrors.surfaceM2 ? true : undefined}
+                        onChange={(e) => setDraftField("surfaceM2", e.target.value)}
+                        className="pr-12"
+                      />
+                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
+                        m²
+                      </span>
+                    </div>
+                    {fieldErrors.surfaceM2 ? <p className="mt-1 text-sm text-destructive">{fieldErrors.surfaceM2}</p> : null}
+                  </FormField>
+                  <FormField>
+                    <Label className="block text-sm font-normal text-muted-foreground">Alcance</Label>
+                    <Select
+                      items={{ [NO_VALUE]: "Sin alcance", ...PROJECT_SCOPE_LABEL }}
+                      value={draft.scope ?? NO_VALUE}
+                      onValueChange={(v) => setDraftField("scope", v === NO_VALUE ? null : (v as ProjectScope))}
+                    >
+                      <SelectTrigger className="mt-1 w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={NO_VALUE}>Sin alcance</SelectItem>
+                        {PROJECT_SCOPES.map((scope) => (
+                          <SelectItem key={scope} value={scope}>{PROJECT_SCOPE_LABEL[scope]}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormField>
+                  <FormField className="sm:col-span-2">
+                    <Label className="block text-sm font-normal text-muted-foreground">Descripción</Label>
+                    <Textarea
+                      value={draft.description}
+                      aria-invalid={fieldErrors.description ? true : undefined}
+                      onChange={(e) => setDraftField("description", e.target.value)}
                       className="mt-1"
                     />
+                    <p className={`mt-1 text-right text-xs ${draft.description.length > PROJECT_DESCRIPTION_MAX ? "text-destructive" : "text-muted-foreground"}`}>
+                      {draft.description.length} / {PROJECT_DESCRIPTION_MAX}
+                    </p>
+                    {fieldErrors.description ? <p className="text-sm text-destructive">{fieldErrors.description}</p> : null}
                   </FormField>
                   <FormField>
                     <Label className="block text-sm font-normal text-muted-foreground">Calle</Label>
                     <Input
-                      value={draft.addressStreet ?? ""}
-                      onChange={(e) => setDraft((d) => ({ ...d, addressStreet: e.target.value }))}
+                      value={draft.addressStreet}
+                      onChange={(e) => setDraftField("addressStreet", e.target.value)}
                       className="mt-1"
                     />
                   </FormField>
                   <FormField>
                     <Label className="block text-sm font-normal text-muted-foreground">Ciudad</Label>
                     <Input
-                      value={draft.addressCity ?? ""}
-                      onChange={(e) => setDraft((d) => ({ ...d, addressCity: e.target.value }))}
+                      value={draft.addressCity}
+                      onChange={(e) => setDraftField("addressCity", e.target.value)}
+                      className="mt-1"
+                    />
+                  </FormField>
+                  <FormField>
+                    <Label className="block text-sm font-normal text-muted-foreground">Estado</Label>
+                    <Input
+                      value={draft.addressState}
+                      onChange={(e) => setDraftField("addressState", e.target.value)}
                       className="mt-1"
                     />
                   </FormField>
@@ -372,37 +580,42 @@ export function ProjectFichaClient({ projectId, tabs }: ProjectFichaClientProps)
                     <Label className="block text-sm font-normal text-muted-foreground">Fecha de inicio</Label>
                     <Input
                       type="date"
-                      value={draft.startDate ?? ""}
-                      onChange={(e) => setDraft((d) => ({ ...d, startDate: e.target.value }))}
+                      value={draft.startDate}
+                      onChange={(e) => setDraftField("startDate", e.target.value)}
                       className="mt-1"
                     />
                   </FormField>
                   <FormField>
-                    <Label className="block text-sm font-normal text-muted-foreground">Encargado</Label>
-                    <Select
-                      items={{ [NO_VALUE]: "Sin encargado", ...Object.fromEntries(staff.map((s) => [s.id, s.name])) }}
-                      value={draft.managerId ?? NO_VALUE}
-                      onValueChange={(v) => setDraft((d) => ({ ...d, managerId: v === NO_VALUE ? null : (v as string) }))}
-                    >
-                      <SelectTrigger className="mt-1 w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={NO_VALUE}>Sin encargado</SelectItem>
-                        {staff.map((s) => (
-                          <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Label className="block text-sm font-normal text-muted-foreground">Fecha de fin</Label>
+                    <Input
+                      type="date"
+                      value={draft.endDate}
+                      aria-invalid={fieldErrors.endDate ? true : undefined}
+                      onChange={(e) => setDraftField("endDate", e.target.value)}
+                      className="mt-1"
+                    />
+                    {fieldErrors.endDate ? <p className="mt-1 text-sm text-destructive">{fieldErrors.endDate}</p> : null}
+                  </FormField>
+                  <FormField>
+                    <Label className="block text-sm font-normal text-muted-foreground">Responsable</Label>
+                    <StaffSelect staff={staff} value={draft.managerId} onChange={(v) => setDraftField("managerId", v)} />
+                  </FormField>
+                  <FormField>
+                    <Label className="block text-sm font-normal text-muted-foreground">Coordinador</Label>
+                    <StaffSelect staff={staff} value={draft.coordinatorId} onChange={(v) => setDraftField("coordinatorId", v)} />
                   </FormField>
                 </div>
               ) : (
                 <dl className="mt-4 grid gap-3 sm:grid-cols-2 text-sm">
-                  <div><dt className="text-muted-foreground">Tipo</dt><dd>{project.projectType || "—"}</dd></div>
+                  <div><dt className="text-muted-foreground">Tipo</dt><dd>{project.projectKind ? (project.projectKind === "otro" && project.projectType ? project.projectType : PROJECT_KIND_LABEL[project.projectKind]) : project.projectType || "—"}</dd></div>
+                  <div><dt className="text-muted-foreground">Superficie</dt><dd>{project.surfaceM2 ? `${project.surfaceM2} m²` : "—"}</dd></div>
+                  <div><dt className="text-muted-foreground">Alcance</dt><dd>{project.scope ? PROJECT_SCOPE_LABEL[project.scope] : "—"}</dd></div>
                   <div><dt className="text-muted-foreground">Dirección</dt><dd>{[project.addressStreet, project.addressCity, project.addressState].filter(Boolean).join(", ") || "—"}</dd></div>
                   <div><dt className="text-muted-foreground">Inicio</dt><dd>{project.startDate || "—"}</dd></div>
-                  <div><dt className="text-muted-foreground">Encargado</dt><dd>{project.manager?.name ?? "Sin encargado"}</dd></div>
-                  <div><dt className="text-muted-foreground">Coordinador</dt><dd>{project.coordinator?.name ?? "Sin encargado"}</dd></div>
+                  <div><dt className="text-muted-foreground">Fin</dt><dd>{project.endDate || "—"}</dd></div>
+                  <div><dt className="text-muted-foreground">Responsable</dt><dd>{project.manager?.name ?? "Sin responsable"}</dd></div>
+                  <div><dt className="text-muted-foreground">Coordinador</dt><dd>{project.coordinator?.name ?? "Sin coordinador"}</dd></div>
+                  <div className="sm:col-span-2"><dt className="text-muted-foreground">Descripción</dt><dd className="whitespace-pre-wrap">{project.description || "—"}</dd></div>
                   {isAdmin ? (
                     <>
                       <div><dt className="text-muted-foreground">Origen</dt><dd>{project.origin || "—"}</dd></div>

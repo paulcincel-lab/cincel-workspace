@@ -1,4 +1,4 @@
 /** Actions of `project-photos-actions.ts` and whether they are implemented. Client-safe. */
 export const IMPLEMENTED = {
-  uploadObraPhotoAction: false,
+  uploadObraPhotoAction: true,
 } as const;
