@@ -22,6 +22,7 @@ export const VACATION_STATUS_LABEL: Record<VacationStatus, string> = {
   aprobada: "Aprobada",
   rechazada: "Rechazada",
   cancelada: "Cancelada",
+  en_segunda_revision: "En segunda revisión",
 };
 
 /** Plain shadcn `Badge` variants per status (colors only from tokens). */
@@ -30,6 +31,7 @@ export const VACATION_STATUS_BADGE: Record<VacationStatus, "outline" | "secondar
   aprobada: "secondary",
   rechazada: "destructive",
   cancelada: "ghost",
+  en_segunda_revision: "outline",
 };
 
 /** The masked kind of `fetchTeamAbsencesAction` (B12) reads "Ausencia". */

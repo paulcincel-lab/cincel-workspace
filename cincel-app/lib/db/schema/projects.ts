@@ -15,7 +15,18 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { contactType, core, foldedTrgm, projectStatus, soft, stamps } from "./_schema";
+import {
+  bytea,
+  contactType,
+  core,
+  foldedTrgm,
+  projectKind,
+  projectScope,
+  projectStatus,
+  prospectStage,
+  soft,
+  stamps,
+} from "./_schema";
 import { contacts } from "./contacts";
 import { staff } from "./people";
 import { driveFiles } from "./shared";
@@ -82,6 +93,28 @@ export const projects = core.table(
     driveFolderError: text("drive_folder_error"),
     /** Drive file id of the project's cover photo, an image inside "02 Cliente" (client portal hero); null = gradient. */
     coverDriveFileId: text("cover_drive_file_id"),
+    // Proyectos v2 (all nullable; plan P2, P6, P7, P12, P13).
+    /** Only while `status = 'prospecto'`. */
+    prospectStage: prospectStage("prospect_stage"),
+    /** Potential value of a prospect; `contract_amount_mxn` stays the admin-only contract amount. */
+    estimatedValueMxn: numeric("estimated_value_mxn", { precision: 14, scale: 2 }),
+    nextStepOn: date("next_step_on"),
+    /** At most 140 characters. */
+    nextStepNote: text("next_step_note"),
+    /** Backfilled from `project_type`, which stays as free text for the "Otro" detail. */
+    projectKind: projectKind("project_kind"),
+    surfaceM2: numeric("surface_m2", { precision: 10, scale: 2 }),
+    scope: projectScope("scope"),
+    /** At most 500 characters. */
+    description: text("description"),
+    /** Set when a prospect is promoted to En proceso (same id and history). */
+    promotedAt: timestamp("promoted_at", { withTimezone: true }),
+    /** Set when the project is marked as terminado. */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    /** Versions the cover thumbnail URL (plan P6). */
+    coverUpdatedAt: timestamp("cover_updated_at", { withTimezone: true }),
+    /** Drive id of the "Fotos de obra" subfolder of the internal folder, created on demand (plan P7). */
+    photosFolderId: text("photos_folder_id"),
     ...stamps,
     ...soft,
   },
@@ -112,6 +145,12 @@ export const projects = core.table(
     index("idx_projects_origin_staff_id").on(t.originStaffId),
     index("idx_projects_manager_id").on(t.managerId),
     index("idx_projects_status").on(t.status),
+    // Proyectos v2: the section lists (Prospectos, En proceso, Terminados) read by status, newest first.
+    index("idx_projects_status_updated")
+      .on(t.status, t.updatedAt.desc())
+      .where(sql`${t.deletedAt} is null`),
+    check("projects_next_step_note_check", sql`${t.nextStepNote} is null or char_length(${t.nextStepNote}) <= 140`),
+    check("projects_description_check", sql`${t.description} is null or char_length(${t.description}) <= 500`),
     index("idx_projects_current_workflow_id").on(t.currentWorkflowId),
     index("idx_projects_flow_id").on(t.flowId),
   ]
@@ -362,3 +401,21 @@ export const projectLinksRelations = relations(projectLinks, ({ one }) => ({
   project: one(projects, { fields: [projectLinks.projectId], references: [projects.id] }),
   driveFile: one(driveFiles, { fields: [projectLinks.driveFileId], references: [driveFiles.id] }),
 }));
+
+/**
+ * Proyectos v2 (plan P6): cached Drive thumbnails served by the cover route,
+ * so no list render calls Drive. `lib/portal/cover.ts` does not cache (it
+ * streams the file per request), so this table is new.
+ */
+export const driveThumbs = core.table(
+  "drive_thumbs",
+  {
+    driveFileId: text("drive_file_id").notNull(),
+    width: integer("width").notNull(),
+    contentType: text("content_type").notNull(),
+    bytes: bytea("bytes").notNull(),
+    etag: text("etag").notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.driveFileId, t.width] }), check("drive_thumbs_width_check", sql`${t.width} > 0`)]
+);

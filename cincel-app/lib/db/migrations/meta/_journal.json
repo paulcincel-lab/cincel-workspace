@@ -302,6 +302,13 @@
       "when": 1794927869658,
       "tag": "0042_flows_and_flow_tramos",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796137478010,
+      "tag": "0043_next7_contracts",
+      "breakpoints": true
     }
   ]
 }

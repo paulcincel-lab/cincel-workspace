@@ -109,6 +109,7 @@ const KIND_CHIP: Record<NotificationKind | "gmail", { icon: LucideIcon; tint: st
   recordatorio: { icon: Bell, tint: "tint-chart-3 ink-chart-3" },
   sistema: { icon: Info, tint: "bg-muted text-muted-foreground" },
   reunion: { icon: CalendarDays, tint: "tint-chart-2 ink-chart-2" },
+  consumo_limite: { icon: Info, tint: "tint-chart-4 ink-chart-4" },
 };
 
 /**

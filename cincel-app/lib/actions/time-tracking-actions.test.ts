@@ -257,6 +257,7 @@ describe("clock writes", () => {
           endedAt: null,
           pauses: [],
           source: "sidebar",
+          locationKind: null,
           closedBy: null,
           flagged: false,
           note: null,

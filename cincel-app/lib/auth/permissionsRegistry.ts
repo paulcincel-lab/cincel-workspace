@@ -23,6 +23,8 @@ import {
   resolvePortalCapabilitiesFromDefaults,
   resolveSupportCapabilitiesFromDefaults,
   type SupportCapabilities,
+  resolveProspectsCapabilitiesFromDefaults,
+  type ProspectsCapabilities,
   type PortalCapabilities,
 } from "@/lib/auth/permissions";
 
@@ -533,5 +535,20 @@ export const PERMISSIONS_MODULES_REGISTRY = ([
       },
     ],
     isEnabled: (values) => values.canManageSupport === true,
+  },
+  {
+    id: "prospects",
+    name: "Prospectos",
+    order: 13,
+    resolver: resolveProspectsCapabilitiesFromDefaults,
+    actions: [
+      {
+        id: "canManageProspects",
+        label: "Ver y gestionar prospectos de proyectos",
+        type: "boolean",
+        getValue: (capabilities) => (capabilities as ProspectsCapabilities).canManageProspects,
+      },
+    ],
+    isEnabled: (values) => values.canManageProspects === true,
   },
 ] satisfies PermissionsModuleDefinition[]).sort((a, b) => a.order - b.order);

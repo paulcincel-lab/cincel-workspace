@@ -63,6 +63,7 @@ const PRIORITY_WEIGHTS: Record<TaskPriority, number> = {
   baja: 30,
 };
 const PROJECT_STATUS_WEIGHTS: Record<ProjectStatus, number> = {
+  prospecto: 0,
   activo: 55,
   pausado: 15,
   completado: 25,

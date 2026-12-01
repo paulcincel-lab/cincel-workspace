@@ -20,3 +20,4 @@ export * from "./vacations";
 export * from "./assistant";
 export * from "./calendar";
 export * from "./support";
+export * from "./metering";

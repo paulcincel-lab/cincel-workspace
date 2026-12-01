@@ -39,6 +39,9 @@ export const TOKEN_SECTIONS: readonly TokenSection[] = [
       { name: "secondary-foreground", label: "Texto del botón secundario" },
       { name: "border-strong", label: "Bordes de controles" },
       { name: "input", label: "Campos" },
+      { name: "secondary-border", label: "Borde del botón secundario" },
+      { name: "primary-tint", label: "Fondo de selección" },
+      { name: "primary-border", label: "Borde de selección" },
     ],
   },
   {

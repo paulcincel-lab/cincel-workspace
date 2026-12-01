@@ -263,3 +263,68 @@ export function projectDeleteInvalidations(): QueryKey[] {
     qk.shell.projects(),
   ];
 }
+
+// ── Proyectos v2 (#1197): sections, trend, Prospectos, Terminados and Fotos de obra ─────────────
+import {
+  getProspectosPage,
+  getProyectoFotos,
+  getProyectosCounts,
+  getProyectosTrend,
+  getTerminadosPage,
+} from "@/lib/actions/page-data/proyectos-v2-actions";
+import type {
+  PortfolioTrend,
+  ProspectosFilters,
+  ProspectosPageData,
+  ProyectoFotosData,
+  SectionCounts,
+  TerminadosFilters,
+  TerminadosPageData,
+} from "@/lib/types/proyectos-v2";
+
+/** The count of each section tab; a separate cached query, prefetched on hover or focus. */
+export function proyectosCountsOptions() {
+  return queryOptions<SectionCounts>({
+    queryKey: qk.proyectos.counts(),
+    queryFn: () => getProyectosCounts({}),
+    staleTime: STALE.screen,
+  });
+}
+
+/** The portfolio trend card (admin data; empty for anyone else). */
+export function proyectosTrendOptions() {
+  return queryOptions<PortfolioTrend>({
+    queryKey: qk.proyectos.trend(),
+    queryFn: () => getProyectosTrend({}),
+    staleTime: STALE.screen,
+  });
+}
+
+/** The Prospectos rows and KPIs; empty without `canManageProspects`. */
+export function prospectosOptions(f: ProspectosFilters) {
+  return queryOptions<ProspectosPageData>({
+    queryKey: qk.proyectos.prospectos(f),
+    queryFn: () => getProspectosPage(f),
+    staleTime: STALE.screen,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The Terminados rows (cancelled ones with `incluirCancelados`). */
+export function terminadosOptions(f: TerminadosFilters) {
+  return queryOptions<TerminadosPageData>({
+    queryKey: qk.proyectos.terminados(f),
+    queryFn: () => getTerminadosPage(f),
+    staleTime: STALE.screen,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The Fotos de obra of a project (the carousel and the Archivos gallery). */
+export function proyectoFotosOptions(id: string) {
+  return queryOptions<ProyectoFotosData>({
+    queryKey: qk.proyectos.fotos(id),
+    queryFn: () => getProyectoFotos({ id }),
+    staleTime: STALE.screen,
+  });
+}

@@ -22,6 +22,7 @@ const ALL_TOKENS: TokenName[] = [
   "chart-1-ink", "chart-2-ink", "chart-3-ink", "chart-4-ink", "chart-5-ink",
   "tint-primary", "tint-violet", "tint-warning", "tint-cyan", "tint-destructive", "tint-success",
   "destructive-ink", "foreground-soft",
+  "secondary-border", "primary-tint", "primary-border",
   "sidebar", "sidebar-foreground", "sidebar-primary", "sidebar-primary-foreground",
   "sidebar-accent", "sidebar-accent-foreground", "sidebar-border", "sidebar-ring",
 ];

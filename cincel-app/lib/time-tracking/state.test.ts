@@ -28,6 +28,7 @@ function entry(partial: Partial<TimeEntryRow> & { startedAt: Date }): TimeEntryR
     closedBy: null,
     flagged: false,
     note: null,
+    locationKind: null,
     createdAt: partial.startedAt,
     updatedAt: partial.startedAt,
     ...partial,

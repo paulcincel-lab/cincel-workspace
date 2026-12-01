@@ -42,6 +42,9 @@
   --color-tint-cyan: var(--tint-cyan);
   --color-tint-destructive: var(--tint-destructive);
   --color-tint-success: var(--tint-success);
+  --color-secondary-border: var(--secondary-border);
+  --color-primary-tint: var(--primary-tint);
+  --color-primary-border: var(--primary-border);
   /* Emphasized easing of the motion utilities (after `@layer base`). */
   --ease-emph: cubic-bezier(0.2, 0.8, 0.2, 1);
   --color-accent-foreground: var(--accent-foreground);
@@ -107,6 +110,9 @@
   --tint-success: #d1fae5;
   --destructive-ink: #be123c;
   --foreground-soft: #334155;
+  --secondary-border: #bfdbfe;
+  --primary-tint: #eff6ff;
+  --primary-border: #93c5fd;
   --sidebar: #f8fafc;
   --sidebar-foreground: #334155;
   --sidebar-primary: #2563eb;
@@ -161,6 +167,9 @@
   --tint-success: #26413c;
   --destructive-ink: #fda4af;
   --foreground-soft: #c3c9d2;
+  --secondary-border: #2c4059;
+  --primary-tint: #222e3e;
+  --primary-border: #395b84;
   --sidebar: #14171c;
   --sidebar-foreground: #c3c9d2;
   --sidebar-primary: #60a5fa;
@@ -213,6 +222,9 @@
     --tint-success: #26413c;
     --destructive-ink: #fda4af;
     --foreground-soft: #c3c9d2;
+    --secondary-border: #2c4059;
+    --primary-tint: #222e3e;
+    --primary-border: #395b84;
     --sidebar: #14171c;
     --sidebar-foreground: #c3c9d2;
     --sidebar-primary: #60a5fa;

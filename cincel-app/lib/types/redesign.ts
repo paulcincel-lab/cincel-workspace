@@ -58,6 +58,7 @@ export type TokenName =
   | "chart-1-ink" | "chart-2-ink" | "chart-3-ink" | "chart-4-ink" | "chart-5-ink"
   | "tint-primary" | "tint-violet" | "tint-warning" | "tint-cyan" | "tint-destructive" | "tint-success"
   | "destructive-ink" | "foreground-soft"
+  | "secondary-border" | "primary-tint" | "primary-border"
   | "sidebar" | "sidebar-foreground" | "sidebar-primary" | "sidebar-primary-foreground"
   | "sidebar-accent" | "sidebar-accent-foreground" | "sidebar-border" | "sidebar-ring";
 
@@ -106,7 +107,9 @@ export type AppearanceCookie = {
 
 // ── Notifications ───────────────────────────────────────────────────────────
 export type NotificationKind =
-  | "asignacion" | "mencion" | "vencimiento" | "comentario" | "aprobacion_cliente" | "recordatorio" | "sistema" | "reunion";
+  | "asignacion" | "mencion" | "vencimiento" | "comentario" | "aprobacion_cliente" | "recordatorio" | "sistema" | "reunion"
+  // Consumo (#1191): a monthly token limit threshold was crossed (admins). Not a row of the preferences matrix yet.
+  | "consumo_limite";
 
 export type NotificationItem = {
   id: string;
@@ -271,7 +274,7 @@ export type TeamHoursRow = {
 
 // ── Vacations ───────────────────────────────────────────────────────────────
 export type VacationKind = "vacaciones" | "personal" | "enfermedad";
-export type VacationStatus = "pendiente" | "aprobada" | "rechazada" | "cancelada";
+export type VacationStatus = "pendiente" | "aprobada" | "rechazada" | "cancelada" | "en_segunda_revision";
 
 export type VacationRequest = {
   id: string;

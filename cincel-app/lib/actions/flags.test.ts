@@ -91,7 +91,22 @@ const REDESIGN_ACTIONS: Record<string, readonly string[]> = {
   ],
   people: ["fetchPersonaDetailAction", "fetchPeopleOverviewAction"],
   dashboard: ["fetchInicioAction"],
-  projects: ["fetchProjectsPortfolioAction"],
+  projects: [
+    "fetchProjectsPortfolioAction",
+    "setProjectStatusAction",
+    "setProjectCoverAction",
+    "updateProjectInfoAction",
+    "createProjectV2Action",
+  ],
+  // Proyectos v2 (#1197)
+  prospects: [
+    "createProspectAction",
+    "updateProspectAction",
+    "deleteProspectAction",
+    "restoreProspectAction",
+    "promoteProspectAction",
+  ],
+  "project-photos": ["uploadObraPhotoAction"],
 };
 
 /** Existing actions files extended by the redesign: their flags list only the redesign actions. */
@@ -111,8 +126,8 @@ function exportedNames(mod: Module): string[] {
 }
 
 describe("redesign action flags", () => {
-  it("lists the 66 actions of the contract", () => {
-    expect(Object.values(REDESIGN_ACTIONS).flat()).toHaveLength(66);
+  it("lists the 76 actions of the contract", () => {
+    expect(Object.values(REDESIGN_ACTIONS).flat()).toHaveLength(76);
   });
 
   for (const [domain, names] of Object.entries(REDESIGN_ACTIONS)) {

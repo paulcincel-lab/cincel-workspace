@@ -47,6 +47,7 @@ export const NOTIFICATION_KIND_LABELS: Readonly<Record<NotificationKind, string>
   recordatorio: "Recordatorio",
   sistema: "Sistema",
   reunion: "Reuniones",
+  consumo_limite: "Consumo del asistente",
 };
 
 type Channel = NotificationChannel;
@@ -61,6 +62,7 @@ export const NOTIFICATION_KIND_DESCRIPTIONS: Readonly<Record<NotificationKind, s
   recordatorio: "Recordatorios que creaste en Mi espacio",
   sistema: "Importaciones, accesos y avisos del despacho",
   reunion: "Te invitan a una reunión o cambia una reunión tuya",
+  consumo_limite: "El consumo mensual del asistente llega a un límite",
 };
 
 /** Matrix columns (FE §3.8). There is no Cutto column (RD-9). */

@@ -146,6 +146,17 @@ export type SupportCapabilities = {
 };
 
 /**
+ * Proyectos v2 (P3): the Prospectos section, the potential value and the
+ * prospect writes. Stored under module id "prospects"
+ * (`prospects.canManageProspects`). Administrador and Dirección by default; a
+ * puesto can be granted it in Ajustes › Permisos. Without it the tab is hidden
+ * and the loader returns nothing.
+ */
+export type ProspectsCapabilities = {
+  canManageProspects: boolean;
+};
+
+/**
  * Client portal access (BE §B.5). Stored under module id "portal", so the keys
  * read as `portal.manageAccess` / `portal.disableUsers`. Defaults per BE §0.3,
  * still pending client confirmation.
@@ -811,6 +822,10 @@ const SUPPORT_CAPABILITIES_BY_ROLE: Record<SystemAccessRole, SupportCapabilities
   SYSTEM_ACCESS_ROLES.map((role) => [role, { canManageSupport: role === "Administrador" }])
 ) as Record<SystemAccessRole, SupportCapabilities>;
 
+const PROSPECTS_CAPABILITIES_BY_ROLE: Record<SystemAccessRole, ProspectsCapabilities> = Object.fromEntries(
+  SYSTEM_ACCESS_ROLES.map((role) => [role, { canManageProspects: canManageCompanyStructureByRole(role) }])
+) as Record<SystemAccessRole, ProspectsCapabilities>;
+
 const PORTAL_MANAGE_ACCESS_ROLES: readonly SystemAccessRole[] = [
   "Administrador",
   "Dirección",
@@ -1039,6 +1054,19 @@ export function resolveSupportCapabilities(user: AuthenticatedUser | null): Supp
 /** Whether the user can triage solicitudes in Mejoras (Administrador by default, grantable to a puesto). */
 export function canManageSupport(user: AuthenticatedUser | null): boolean {
   return resolveSupportCapabilities(user).canManageSupport;
+}
+
+export function resolveProspectsCapabilitiesFromDefaults(user: AuthenticatedUser | null): ProspectsCapabilities {
+  return PROSPECTS_CAPABILITIES_BY_ROLE[resolveAccess(user)];
+}
+
+export function resolveProspectsCapabilities(user: AuthenticatedUser | null): ProspectsCapabilities {
+  return withOverrides(resolveProspectsCapabilitiesFromDefaults(user), user, ["prospects"]);
+}
+
+/** Whether the user sees and manages Prospectos (Administrador and Dirección by default, grantable to a puesto). */
+export function canManageProspects(user: AuthenticatedUser | null): boolean {
+  return resolveProspectsCapabilities(user).canManageProspects;
 }
 
 export function resolvePortalCapabilitiesFromDefaults(user: AuthenticatedUser | null): PortalCapabilities {

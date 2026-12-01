@@ -109,6 +109,7 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
   recordatorio: "Recordatorio",
   sistema: "Sistema",
   reunion: "Reunión",
+  consumo_limite: "Consumo",
 };
 
 /** "Origen" of a row (Analítico column and the source chip). */
