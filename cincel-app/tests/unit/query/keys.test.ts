@@ -61,6 +61,11 @@ function shapes() {
     "proyectos.list": qk.proyectos.list(),
     "proyectos.deleted": qk.proyectos.deleted(),
     "proyectos.createStart": qk.proyectos.createStart(),
+    "proyectos.counts": qk.proyectos.counts(),
+    "proyectos.trend": qk.proyectos.trend(),
+    "proyectos.terminados": qk.proyectos.terminados({ q: "", responsable: null, incluirCancelados: false }),
+    "proyectos.prospectos": qk.proyectos.prospectos({ q: "", stage: null }),
+    "proyectos.fotos": qk.proyectos.fotos("p1"),
     "proyectos.detail": qk.proyectos.detail("p1"),
     "proyectos.shell": qk.proyectos.shell("p1"),
     "proyectos.resumen": qk.proyectos.resumen("p1"),
@@ -133,6 +138,24 @@ function shapes() {
     "mejoras.all": qk.mejoras.all,
     "mejoras.list": qk.mejoras.list({ kind: "error", unassigned: true }),
     "mejoras.counts": qk.mejoras.counts(),
+    "vacations.types": qk.vacations.types(),
+    "vacations.holidays": qk.vacations.holidays(2026),
+    "vacations.policy": qk.vacations.policy(),
+    "vacations.balance": qk.vacations.balance("s1"),
+    "vacations.ledger": qk.vacations.ledger("s1"),
+    "consumo.all": qk.consumo.all,
+    "consumo.billing": qk.consumo.billing({ from: "2026-12-01", to: "2026-12-31" }),
+    "consumo.invoices": qk.consumo.invoices(),
+    "consumo.usage": qk.consumo.usage({ from: "2026-12-01", to: "2026-12-31", groupBy: ["day"] }),
+    "consumo.visibility": qk.consumo.visibility(),
+    "consumo.limits": qk.consumo.limits(),
+    "consumo.mine": qk.consumo.mine({ from: "2026-12-01", to: "2026-12-31" }),
+    "horario.all": qk.horario.all,
+    "horario.segments": qk.horario.segments("2026-12-01"),
+    "horario.locationReport": qk.horario.locationReport({ from: "2026-12-01", to: "2026-12-31", staffId: null, areaId: null, kind: null }),
+    "horario.sites": qk.horario.sites(),
+    "horario.policy": qk.horario.policy(),
+    "horario.defaults": qk.horario.defaults(),
     "portal.projects": qk.portal.projects(),
     "portal.project": qk.portal.project("p1", "resumen"),
     "portal.files": qk.portal.files("p1", null),
@@ -175,6 +198,7 @@ describe("qk", () => {
   it("nests sub-resources under their parent key", () => {
     expect(qk.tasks.subtasks("k1").slice(0, 2)).toEqual(qk.tasks.detail("k1"));
     expect(qk.proyectos.cronograma("p1").slice(0, 2)).toEqual(qk.proyectos.detail("p1"));
+    expect(qk.proyectos.fotos("p1").slice(0, 2)).toEqual(qk.proyectos.detail("p1"));
     expect(qk.me.gmail.thread("t1").slice(0, 2)).toEqual(qk.me.gmail.all);
     expect(qk.me.weekHours("2026-11-02").slice(0, 2)).toEqual(qk.me.weekHours());
     expect(qk.contacts.history("c1").slice(0, 2)).toEqual(qk.contacts.detail("c1"));

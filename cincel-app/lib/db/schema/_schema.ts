@@ -36,6 +36,19 @@ export const projectStatus = core.enum("project_status", [
   "pausado",
   "completado",
   "cancelado",
+  // Proyectos v2 (P2): a prospect is a project row with no folders, etapa or tasks until it is promoted.
+  "prospecto",
+]);
+/** Proyectos v2 (P2): where a prospecto stands. */
+export const prospectStage = core.enum("prospect_stage", ["en_revision", "propuesta_enviada", "seguimiento"]);
+/** Proyectos v2 (P12): backfilled from the free-text `project_type`, which stays for the "Otro" detail. */
+export const projectKind = core.enum("project_kind", ["residencial", "comercial", "oficinas", "otro"]);
+/** Proyectos v2: what the firm does on the project. */
+export const projectScope = core.enum("project_scope", [
+  "diseno",
+  "construccion",
+  "diseno_construccion",
+  "decoracion",
 ]);
 /** `admin`: admin-only task with no etapa, fase or espacio (project flow, BE §3.5). */
 export const taskKind = core.enum("task_kind", ["workflow", "usuario", "admin"]);
@@ -79,6 +92,8 @@ export const notificationKind = core.enum("notification_kind", [
   "sistema",
   // Calendario (BE §3.1): an invitation to a meeting or a change to one.
   "reunion",
+  // Consumo (#1191): a monthly token limit threshold was crossed (sent to admins).
+  "consumo_limite",
 ]);
 // Soporte (plan soporte-milestones): solicitudes and their events.
 export const supportTicketKind = core.enum("support_ticket_kind", ["error", "mejora", "pregunta"]);
@@ -107,7 +122,32 @@ export const noteColor = core.enum("note_color", ["neutral", "blue", "amber", "v
 export const reminderRepeat = core.enum("reminder_repeat", ["none", "daily", "weekly", "monthly"]);
 export const timeEntrySource = core.enum("time_entry_source", ["sidebar", "login", "assistant", "auto_close"]);
 export const vacationKind = core.enum("vacation_kind", ["vacaciones", "personal", "enfermedad"]);
-export const vacationStatus = core.enum("vacation_status", ["pendiente", "aprobada", "rechazada", "cancelada"]);
+export const vacationStatus = core.enum("vacation_status", [
+  "pendiente",
+  "aprobada",
+  "rechazada",
+  "cancelada",
+  // Vacaciones (#1192): waiting for the second approver above the configured number of days.
+  "en_segunda_revision",
+]);
+/** Vacaciones (#1192): how much of a day a request takes. */
+export const vacationDuration = core.enum("vacation_duration", ["dia", "medio_dia", "horas"]);
+/** Vacaciones (#1192): which half of the day a `medio_dia` request covers. */
+export const vacationHalf = core.enum("vacation_half", ["am", "pm"]);
+/** Vacaciones (#1192): what a ledger row records. */
+export const vacationLedgerKind = core.enum("vacation_ledger_kind", ["otorgado", "tomado", "ajuste", "arrastre", "vence"]);
+/** Vacaciones (#1192): a statutory (LFT) or a company holiday. */
+export const holidayKind = core.enum("holiday_kind", ["ley", "empresa"]);
+/** Horario (#1193): where a jornada or a segment of it takes place. */
+export const workLocationKind = core.enum("work_location_kind", ["oficina", "home_office", "obra", "otro"]);
+/** Horario (#1193): the kind of a registered work site. */
+export const workSiteKind = core.enum("work_site_kind", ["oficina", "obra"]);
+/** Horario (#1193): the optional browser check against a site's radius; the person's coordinates are never stored. */
+export const locationVerification = core.enum("location_verification", ["sin_verificar", "dentro", "fuera"]);
+/** Consumo (#1187): state of a cached answer of the billing service. */
+export const billingSnapshotStatus = core.enum("billing_snapshot_status", ["ok", "stale", "error"]);
+/** Consumo (#1190): a per-person override of the usage visibility policy ("Hereda del rol" is no row). */
+export const usageVisibilityOverride = core.enum("usage_visibility_override", ["siempre", "nunca"]);
 export const assistantRole = core.enum("assistant_role", ["user", "assistant", "system", "tool"]);
 export const assistantActionStatus = core.enum("assistant_action_status", [
   "proposed",

@@ -33,6 +33,14 @@ import type { ProjectFilters } from "@/lib/repositories/projects-repository";
 import { OrderedIdsSchema, ProjectSpaceNameSchema, UuidSchema, parseInput } from "@/lib/validation/project-flow";
 import { portfolioFor } from "@/lib/projects/portfolio";
 import type { ProjectDeleteResult, ProjectRestoreResult } from "@/lib/types/project-delete";
+import { notImplementedResult } from "@/lib/stubs";
+import type { z } from "zod";
+import type {
+  NewProjectDraftSchema,
+  SetProjectCoverInputSchema,
+  SetProjectStatusInputSchema,
+  UpdateProjectInfoInputSchema,
+} from "@/lib/validation/proyectos-v2";
 import type { PortfolioRow } from "@/lib/types/redesign";
 
 async function requireProjectsCapabilities() {
@@ -457,4 +465,34 @@ export async function fetchProjectsPortfolioAction(): Promise<PortfolioRow[]> {
   const user = await requireCapabilityUser();
   if (!resolveProjectsCapabilities(user).canViewProjects) return [];
   return portfolioFor(user);
+}
+
+// ── Proyectos v2 (#1197): stubs. Each answers `NOT_IMPLEMENTED` until its owning issue implements it. ──
+
+/** Pausar, reanudar, terminar and reabrir a project (plan P5); history events for every change (#1206). */
+export async function setProjectStatusAction(
+  input: z.input<typeof SetProjectStatusInputSchema>,
+): Promise<ActionResult<{ id: string }>> {
+  return notImplementedResult(input);
+}
+
+/** Sets or removes the cover photo of a project (plan P6); bumps `cover_updated_at` (#1207). */
+export async function setProjectCoverAction(
+  input: z.input<typeof SetProjectCoverInputSchema>,
+): Promise<ActionResult<{ id: string }>> {
+  return notImplementedResult(input);
+}
+
+/** The validated update of the new Ficha fields: type, surface, scope, description (#1215). */
+export async function updateProjectInfoAction(
+  input: z.input<typeof UpdateProjectInfoInputSchema>,
+): Promise<ActionResult<{ id: string }>> {
+  return notImplementedResult(input);
+}
+
+/** Creates a project from the four-step Nuevo proyecto draft: one validated action for every field (#1216). */
+export async function createProjectV2Action(
+  input: z.input<typeof NewProjectDraftSchema>,
+): Promise<ActionResult<{ id: string }>> {
+  return notImplementedResult(input);
 }

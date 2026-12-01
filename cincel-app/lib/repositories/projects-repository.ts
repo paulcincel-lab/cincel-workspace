@@ -221,7 +221,8 @@ export async function listProjects(filters: ProjectFilters, viewer: ViewerScope)
     .where(
       and(
         isNull(projects.deletedAt),
-        statuses && statuses.length > 0 ? inArray(projects.status, statuses) : undefined,
+        // Prospectos (Proyectos v2, plan P2) are not projects in process: lists leave them out unless asked for.
+        statuses && statuses.length > 0 ? inArray(projects.status, statuses) : ne(projects.status, "prospecto"),
         filters.clientId && viewer.isAdmin ? eq(projects.clientId, filters.clientId) : undefined,
         filters.managerId ? eq(projects.managerId, filters.managerId) : undefined,
         // A project is "in" every one of its stages, not only its primary one.

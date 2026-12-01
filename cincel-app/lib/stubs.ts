@@ -29,3 +29,12 @@ export function notImplemented(name: string, ...args: unknown[]): never {
   void args;
   throw new Error(`not implemented: ${name}`);
 }
+
+/** Result of a stubbed write that returns instead of throwing (next7 contracts): `{ ok: false, error: "NOT_IMPLEMENTED" }`. */
+export type NotImplementedResult = { ok: false; error: typeof NOT_IMPLEMENTED };
+
+/** Body of a stubbed write (repository, library or action): the `ActionResult`-shaped failure `NOT_IMPLEMENTED`. */
+export function notImplementedResult(...args: unknown[]): NotImplementedResult {
+  void args;
+  return { ok: false, error: NOT_IMPLEMENTED };
+}

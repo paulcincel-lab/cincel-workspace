@@ -183,6 +183,48 @@ exports[`qk > builds every key shape 1`] = `
     "catalog",
     "workflows",
   ],
+  "consumo.all": [
+    "consumo",
+  ],
+  "consumo.billing": [
+    "consumo",
+    "billing",
+    {
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+    },
+  ],
+  "consumo.invoices": [
+    "consumo",
+    "invoices",
+  ],
+  "consumo.limits": [
+    "consumo",
+    "limits",
+  ],
+  "consumo.mine": [
+    "consumo",
+    "mine",
+    {
+      "from": "2026-12-01",
+      "to": "2026-12-31",
+    },
+  ],
+  "consumo.usage": [
+    "consumo",
+    "usage",
+    {
+      "from": "2026-12-01",
+      "groupBy": [
+        "day",
+      ],
+      "to": "2026-12-31",
+    },
+  ],
+  "consumo.visibility": [
+    "consumo",
+    "visibility",
+  ],
   "contacts.detail": [
     "contacts",
     "c1",
@@ -201,6 +243,37 @@ exports[`qk > builds every key shape 1`] = `
   "google.driveStatus": [
     "google",
     "drive-status",
+  ],
+  "horario.all": [
+    "horario",
+  ],
+  "horario.defaults": [
+    "horario",
+    "defaults",
+  ],
+  "horario.locationReport": [
+    "horario",
+    "location-report",
+    {
+      "areaId": null,
+      "from": "2026-12-01",
+      "kind": null,
+      "staffId": null,
+      "to": "2026-12-31",
+    },
+  ],
+  "horario.policy": [
+    "horario",
+    "policy",
+  ],
+  "horario.segments": [
+    "horario",
+    "segments",
+    "2026-12-01",
+  ],
+  "horario.sites": [
+    "horario",
+    "sites",
   ],
   "importData": [
     "import-data",
@@ -455,6 +528,10 @@ exports[`qk > builds every key shape 1`] = `
     "clientes",
     "activity",
   ],
+  "proyectos.counts": [
+    "proyectos",
+    "counts",
+  ],
   "proyectos.createStart": [
     "proyectos",
     "create-start",
@@ -477,6 +554,11 @@ exports[`qk > builds every key shape 1`] = `
     "proyectos",
     "p1",
   ],
+  "proyectos.fotos": [
+    "proyectos",
+    "p1",
+    "fotos",
+  ],
   "proyectos.history": [
     "proyectos",
     "p1",
@@ -485,6 +567,14 @@ exports[`qk > builds every key shape 1`] = `
   "proyectos.list": [
     "proyectos",
     "list",
+  ],
+  "proyectos.prospectos": [
+    "proyectos",
+    "prospectos",
+    {
+      "q": "",
+      "stage": null,
+    },
   ],
   "proyectos.remap": [
     "proyectos",
@@ -521,6 +611,19 @@ exports[`qk > builds every key shape 1`] = `
       "q": "",
       "responsable": null,
     },
+  ],
+  "proyectos.terminados": [
+    "proyectos",
+    "terminados",
+    {
+      "incluirCancelados": false,
+      "q": "",
+      "responsable": null,
+    },
+  ],
+  "proyectos.trend": [
+    "proyectos",
+    "trend",
   ],
   "search()": [
     "search",
@@ -698,13 +801,36 @@ exports[`qk > builds every key shape 1`] = `
     "absences",
     "2026-11",
   ],
+  "vacations.balance": [
+    "vacations",
+    "balance",
+    "s1",
+  ],
+  "vacations.holidays": [
+    "vacations",
+    "holidays",
+    2026,
+  ],
+  "vacations.ledger": [
+    "vacations",
+    "ledger",
+    "s1",
+  ],
   "vacations.pending": [
     "vacations",
     "pending",
   ],
+  "vacations.policy": [
+    "vacations",
+    "policy",
+  ],
   "vacations.settings": [
     "vacations",
     "settings",
+  ],
+  "vacations.types": [
+    "vacations",
+    "types",
   ],
 }
 `;
@@ -756,6 +882,11 @@ exports[`qk > covers every key of the factory 1`] = `
   "proyectos.list",
   "proyectos.deleted",
   "proyectos.createStart",
+  "proyectos.counts",
+  "proyectos.trend",
+  "proyectos.terminados",
+  "proyectos.prospectos",
+  "proyectos.fotos",
   "proyectos.detail",
   "proyectos.shell",
   "proyectos.resumen",
@@ -780,6 +911,24 @@ exports[`qk > covers every key of the factory 1`] = `
   "vacations.absences",
   "vacations.pending",
   "vacations.settings",
+  "vacations.types",
+  "vacations.holidays",
+  "vacations.policy",
+  "vacations.balance",
+  "vacations.ledger",
+  "consumo.all",
+  "consumo.billing",
+  "consumo.invoices",
+  "consumo.usage",
+  "consumo.visibility",
+  "consumo.limits",
+  "consumo.mine",
+  "horario.all",
+  "horario.segments",
+  "horario.locationReport",
+  "horario.sites",
+  "horario.policy",
+  "horario.defaults",
   "asistente.threads",
   "asistente.thread",
   "asistente.context",

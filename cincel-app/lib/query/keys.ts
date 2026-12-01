@@ -21,6 +21,9 @@ import type { TaskSortColumn, TaskSortDir } from "@/lib/tareas/sort";
 import type { CalView, CalendarioFilters } from "@/lib/types/calendario";
 import type { TaskStatus } from "@/lib/types/core";
 import type { TicketFilters } from "@/lib/types/soporte";
+import type { MeteringPeriod, UsageGroupBy } from "@/lib/metering/types";
+import type { ProspectosFilters, TerminadosFilters } from "@/lib/types/proyectos-v2";
+import type { LocationReportFilters } from "@/lib/types/work-location";
 import type { PresentationStyle } from "@/lib/types/redesign";
 
 /** The filters every Tareas view shares (the URL filters). */
@@ -141,6 +144,16 @@ export const qk = {
     deleted: () => ["proyectos", "deleted"] as const,
     /** The create dialog's "Etapa inicial" options (#1034). */
     createStart: () => ["proyectos", "create-start"] as const,
+    /** Proyectos v2: the count of each section tab (Prospectos, En proceso, Terminados). */
+    counts: () => ["proyectos", "counts"] as const,
+    /** Proyectos v2: the portfolio trend card (admin data). */
+    trend: () => ["proyectos", "trend"] as const,
+    /** Proyectos v2: the Terminados list for `f`. */
+    terminados: (f: TerminadosFilters) => ["proyectos", "terminados", f] as const,
+    /** Proyectos v2: the Prospectos list and KPIs for `f` (needs `canManageProspects`). */
+    prospectos: (f: ProspectosFilters) => ["proyectos", "prospectos", f] as const,
+    /** Proyectos v2: the Fotos de obra of a project, under `detail(id)`. */
+    fotos: (id: string) => ["proyectos", id, "fotos"] as const,
     detail: (id: string) => ["proyectos", id] as const,
     shell: (id: string) => ["proyectos", id, "shell"] as const,
     resumen: (id: string) => ["proyectos", id, "resumen"] as const,
@@ -187,6 +200,41 @@ export const qk = {
     absences: (month: string) => ["vacations", "absences", month] as const,
     pending: () => ["vacations", "pending"] as const,
     settings: () => ["vacations", "settings"] as const,
+    // Vacaciones robustas (#1192).
+    /** The absence types catalog (Ajustes and the request form). */
+    types: () => ["vacations", "types"] as const,
+    /** Holidays of a calendar year. */
+    holidays: (year: number) => ["vacations", "holidays", year] as const,
+    /** `app_settings('vacation_policy')`. */
+    policy: () => ["vacations", "policy"] as const,
+    /** A person's ledger-based balance ("Mi tiempo libre" cards). */
+    balance: (staffId: string) => ["vacations", "balance", staffId] as const,
+    /** A person's ledger rows. */
+    ledger: (staffId: string) => ["vacations", "ledger", staffId] as const,
+  },
+  /** Consumo (#1187, #1190, #1191): admin screens and Mi consumo. */
+  consumo: {
+    all: ["consumo"] as const,
+    billing: (period: MeteringPeriod) => ["consumo", "billing", period] as const,
+    invoices: () => ["consumo", "invoices"] as const,
+    usage: (i: MeteringPeriod & { groupBy: UsageGroupBy[] }) => ["consumo", "usage", i] as const,
+    /** The visibility policy plus the per-person overrides (Ajustes › Consumo). */
+    visibility: () => ["consumo", "visibility"] as const,
+    limits: () => ["consumo", "limits"] as const,
+    /** The signed-in person's own usage (Mi consumo): never takes a staff id. */
+    mine: (period: MeteringPeriod) => ["consumo", "mine", period] as const,
+  },
+  /** Ubicación de la jornada (#1193). */
+  horario: {
+    all: ["horario"] as const,
+    /** The segments of the signed-in person's jornada of a day. */
+    segments: (date: string) => ["horario", "segments", date] as const,
+    /** The "Ubicaciones" report. */
+    locationReport: (f: LocationReportFilters) => ["horario", "location-report", f] as const,
+    sites: () => ["horario", "sites"] as const,
+    /** `app_settings('work_location')`. */
+    policy: () => ["horario", "policy"] as const,
+    defaults: () => ["horario", "defaults"] as const,
   },
   asistente: {
     threads: () => ["asistente", "threads"] as const,

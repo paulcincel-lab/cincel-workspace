@@ -145,7 +145,7 @@ describe("ThemeEditor layout", () => {
     renderEditor();
     expect(screen.getByRole("heading", { name: /Tema de la organización/ })).toBeTruthy();
     for (const [title, count] of [
-      ["Interfaz", "19 COLORES"],
+      ["Interfaz", "22 COLORES"],
       ["Navegación", "8 COLORES"],
       ["Etapas y estatus", "21 COLORES"],
     ] as const) {
@@ -154,15 +154,15 @@ describe("ThemeEditor layout", () => {
     expect(within(screen.getByRole("complementary", { name: "Vista previa" })).getByText("VISTA PREVIA")).toBeTruthy();
   });
 
-  it("shows 9 Interfaz colors until 'Ver los 19 colores' expands them", () => {
+  it("shows 9 Interfaz colors until 'Ver los 22 colores' expands them", () => {
     renderEditor();
     const interfaz = screen.getByRole("region", { name: "Interfaz" });
     expect(interfaz.querySelectorAll("[data-token]")).toHaveLength(9);
-    const more = within(interfaz).getByRole("button", { name: "Ver los 19 colores" });
+    const more = within(interfaz).getByRole("button", { name: "Ver los 22 colores" });
     expect(more.getAttribute("aria-expanded")).toBe("false");
 
     fireEvent.click(more);
-    expect(interfaz.querySelectorAll("[data-token]")).toHaveLength(19);
+    expect(interfaz.querySelectorAll("[data-token]")).toHaveLength(22);
     expect(within(interfaz).getByRole("button", { name: "Ver menos colores" }).getAttribute("aria-expanded")).toBe("true");
   });
 });

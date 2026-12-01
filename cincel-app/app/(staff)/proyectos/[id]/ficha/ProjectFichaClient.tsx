@@ -62,6 +62,7 @@ function linkErrorText(err: unknown): string {
 }
 
 const PROJECT_STATUS_LABEL: Record<ProjectDetail["status"], string> = {
+  prospecto: "Prospecto",
   activo: "Activo",
   pausado: "Pausado",
   completado: "Completado",

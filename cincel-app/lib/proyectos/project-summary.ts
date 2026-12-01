@@ -142,6 +142,7 @@ const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = {
   pausado: "Pausado",
   completado: "Completado",
   cancelado: "Cancelado",
+  prospecto: "Prospecto",
 };
 
 // ── Header ──────────────────────────────────────────────────────────────────

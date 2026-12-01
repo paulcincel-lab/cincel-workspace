@@ -18,4 +18,6 @@ export const NOTIFICATION_DEFAULTS: Record<NotificationKind, NotificationChannel
   sistema: { inApp: true, email: false, digest: false },
   // Placeholder until #1094 sets the final channels.
   reunion: { inApp: true, email: false, digest: false },
+  // Placeholder until #1191 sets the final channels (admins get it by email).
+  consumo_limite: { inApp: true, email: true, digest: false },
 };

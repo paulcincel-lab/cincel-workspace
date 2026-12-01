@@ -37,6 +37,7 @@ import {
 } from "@/components/ajustes/NotificacionesClient";
 import { NOTIFICATION_DEFAULTS } from "@/lib/notifications/notify";
 import { withNotificationDefaults } from "@/lib/notifications/preferences";
+import { NOTIFICATION_MATRIX_KINDS } from "@/lib/stores/ajustes/notificaciones-form-store";
 import { qk } from "@/lib/query/keys";
 import type { AjustesNotificacionesPageData } from "@/lib/query/options/ajustes";
 import { createTestQueryClient, renderWithQueryClient } from "@/lib/query/test-utils";
@@ -131,9 +132,10 @@ describe("NotificacionesClient", () => {
     renderClient();
 
     expect(matrixSwitches()).toHaveLength(24);
-    for (const [key, kind] of Object.entries(NOTIFICATION_KIND_LABELS)) {
-      const header = screen.getByRole("rowheader", { name: new RegExp(`^${kind}`) });
-      expect(header.textContent).toContain(NOTIFICATION_KIND_DESCRIPTIONS[key as keyof typeof NOTIFICATION_KIND_DESCRIPTIONS]);
+    // The admin-only consumption kind has no row in the personal matrix.
+    for (const key of NOTIFICATION_MATRIX_KINDS) {
+      const header = screen.getByRole("rowheader", { name: new RegExp(`^${NOTIFICATION_KIND_LABELS[key]}`) });
+      expect(header.textContent).toContain(NOTIFICATION_KIND_DESCRIPTIONS[key]);
     }
     // Saved row.
     expect(isChecked(box("Comentario", "En la app"))).toBe(false);

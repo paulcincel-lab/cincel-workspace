@@ -38,6 +38,7 @@ const ENFORCED: Record<string, (user: AuthenticatedUser | null) => unknown> = {
   workflows: permissions.resolveWorkflowsCapabilities,
   portal: permissions.resolvePortalCapabilities,
   support: permissions.resolveSupportCapabilities,
+  prospects: permissions.resolveProspectsCapabilities,
 };
 
 const DEFAULTS = buildDefaultPermissionsState();

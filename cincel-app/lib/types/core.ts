@@ -11,7 +11,8 @@ export type ContactKind = "empresa" | "particular";
 export type ProviderSubtype = "contratista" | "colaborador" | "tienda";
 export type ProviderStatus = "activo" | "inactivo" | "pausado" | "prospecto" | "lista_negra";
 export type StaffKind = "empleado" | "freelance" | "servicio_social";
-export type ProjectStatus = "activo" | "pausado" | "completado" | "cancelado";
+/** `prospecto` (Proyectos v2, plan P2): a prospect is not a project in process; lists keep excluding it. */
+export type ProjectStatus = "activo" | "pausado" | "completado" | "cancelado" | "prospecto";
 /** `admin`: admin-only task, no etapa / fase / espacio, administrators only (project flow). */
 export type TaskKind = "workflow" | "usuario" | "admin";
 /** When an etapa starts by itself (BE §3.2). The UI shows it as one switch: `manual` = off. */

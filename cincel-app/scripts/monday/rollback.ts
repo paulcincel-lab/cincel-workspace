@@ -397,6 +397,29 @@ export const POINTER_CHECKS: readonly PointerCheck[] = [
     idSql: "c.project_id || ':' || c.contact_id",
     owner: null,
   },
+  // Project v2 contracts: time segments and work sites on a project, and the
+  // vacation request attachment on a drive file. Never imported, so they block.
+  {
+    table: "time_entry_segments",
+    column: "project_id",
+    target: "project",
+    idSql: "c.id",
+    owner: null,
+  },
+  {
+    table: "work_sites",
+    column: "project_id",
+    target: "project",
+    idSql: "c.id",
+    owner: null,
+  },
+  {
+    table: "vacation_requests",
+    column: "attachment_id",
+    target: "drive_file",
+    idSql: "c.id",
+    owner: null,
+  },
   // Into drive_files
   {
     table: "project_links",
