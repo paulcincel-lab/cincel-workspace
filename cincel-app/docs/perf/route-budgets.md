@@ -63,3 +63,72 @@ Write down the first-load JS of `/inicio`, `/tareas`, `/proyectos`, `/personas`,
 4. Run it once on the build before this change (`PERF_JSON=perf-before.json`) and once after. Post both tables on issue 922.
 
 The script only opens pages and clicks sidebar links. It never writes data. The session cookie gives full access to that account: don't paste it into the issue, and sign out afterwards to end the session.
+
+## Proyectos v2 baseline
+
+Issue 1198. Proyectos v2 (`docs/phases/proyectos-v2-milestones.md`) must not be slower than the views it replaces. This section records today's numbers. Every Proyectos v2 PR and the performance gate (#1218) compare against them.
+
+**Budget.** No Proyectos v2 view may exceed its baseline by more than 10 % on any measured number. Warm sidebar navigation into Proyectos stays under 500 ms.
+
+### Reference
+
+| Item | Value |
+| --- | --- |
+| Commit | `a1dcfde` (main, before Proyectos v2) |
+| Flags | the five flags in `lib/proyectos-v2/flags.ts` off |
+| Data set | pendiente (the 5 000-task seed or a copy of dev) |
+| Date | pendiente |
+| Signed in as | an administrator |
+
+### Method
+
+1. Deploy `a1dcfde` to dev with the five Proyectos v2 flags off. Sign in as an administrator and copy the `cincel_session` cookie value (never paste it into an issue; sign out afterwards).
+2. From `cincel-app/`, for each Estilo (Visual, Esencial, Analítico; set the viewer's Estilo before each run) run:
+
+   ```bash
+   PERF_BASE_URL=https://<dev deployment> PERF_SESSION=<cookie value> \
+   PERF_RUNS=5 PERF_JSON=perf-proyectos-baseline-<estilo>.json \
+   npm run perf:routes
+   ```
+
+   Record the median of 5 runs for `/proyectos`, `/proyectos/[id]` (Resumen) and the warm sidebar transition into Proyectos.
+3. `npx next build` and `npm run analyze`: first-load JS of `/proyectos` and `/proyectos/[id]`.
+4. Payload size of each page-data response (`getProyectosPageData` and the Resumen ones: resumen, resumenSummary, history, shell), from the network panel.
+5. Time to open the Nuevo proyecto dialog, and the duration of the create-project server action.
+
+### Statement counts (database tests)
+
+Asserted with `countQueries` against a migrated test database (`TEST_DATABASE_URL`):
+
+| Loader | Budget today | Test |
+| --- | --- | --- |
+| `loadProyectosPage` | at most 8 | `tests/db/proyectos-list-resumen.test.ts` |
+| `loadProyectoShell` | at most 4 | `tests/db/proyectos-shell.test.ts` |
+| `loadProyectoResumen` | at most 8 | `tests/db/proyectos-list-resumen.test.ts` |
+| `loadProyectoResumenSummary` | at most 6 | `tests/db/proyectos-list-resumen.test.ts` |
+| `loadProyectoHistory` (first page) | at most 3 | `tests/db/proyectos-list-resumen.test.ts` |
+| `loadProyectoFicha` | at most 6 | `tests/db/proyectos-ficha.test.ts` |
+| `loadProyectoCronograma` | at most 6 | `tests/db/proyectos-cronograma.test.ts` |
+
+Measured counts: pendiente (run the database tests and record the exact number each loader sends, then tighten the budget to it).
+
+### Measured baseline
+
+| Measure | Visual | Esencial | Analítico |
+| --- | --- | --- | --- |
+| `/proyectos` TTFB (ms) | pendiente | pendiente | pendiente |
+| `/proyectos` LCP (ms) | pendiente | pendiente | pendiente |
+| `/proyectos` JS transferred / decoded (KB) | pendiente | pendiente | pendiente |
+| `/proyectos/[id]` TTFB (ms) | pendiente | pendiente | pendiente |
+| `/proyectos/[id]` LCP (ms) | pendiente | pendiente | pendiente |
+| `/proyectos/[id]` JS transferred / decoded (KB) | pendiente | pendiente | pendiente |
+| Warm sidebar navigation into Proyectos (ms) | pendiente | pendiente | pendiente |
+
+| Measure | Value |
+| --- | --- |
+| First-load JS `/proyectos` (build, KB) | pendiente |
+| First-load JS `/proyectos/[id]` (build, KB) | pendiente |
+| `getProyectosPageData` payload (KB) | pendiente |
+| Resumen payloads: shell / resumen / resumenSummary / history (KB) | pendiente |
+| Open the Nuevo proyecto dialog (ms) | pendiente |
+| Create a project, server action (ms) | pendiente |

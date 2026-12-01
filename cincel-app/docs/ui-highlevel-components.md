@@ -1,3 +1,5 @@
+> **Superseded by [`docs/design-system.md`](design-system.md).** Kept for history; do not extend.
+
 # Cincel Workspace UI Components Documentation
 
 ## Overview

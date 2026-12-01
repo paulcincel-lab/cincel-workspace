@@ -1,3 +1,5 @@
+> **Superseded by [`docs/design-system.md`](design-system.md).** Kept for history; do not extend.
+
 # Cincel Workspace - Complete Component Inventory
 
 > **Last verified:** September 2, 2026. Corrected against the alphabetical index below (59 rows, counted directly — see [DOCS issue #176](https://github.com/paulcincel-lab/cincel-workspace/issues/176) for the full defect list this fixed).

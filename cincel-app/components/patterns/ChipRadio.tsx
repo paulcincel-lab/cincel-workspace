@@ -1,7 +1,11 @@
+"use client";
+
+import { RadioGroupItem } from "@/components/ui/shadcn/radio-group";
+import { cn } from "@/lib/utils";
+
 /**
- * Proyectos v2 contract stub (#1197; #1202 owns the body): the `chip` variant
- * of shadcn `radio-group` items: a dot chip, checked with `secondary` and
- * `secondary-border`. Native radios. Renders nothing for now.
+ * The `chip` variant of shadcn `radio-group` items: a dot chip, checked with `secondary` and `secondary-border`.
+ * Native radios. Render inside a `RadioGroup`.
  */
 export type ChipRadioProps = {
   value: string;
@@ -10,7 +14,11 @@ export type ChipRadioProps = {
   className?: string;
 };
 
-export function ChipRadio(props: ChipRadioProps) {
-  void props;
-  return null;
+export function ChipRadio({ value, label, disabled, className }: ChipRadioProps) {
+  return (
+    <RadioGroupItem variant="chip" value={value} disabled={disabled} className={cn(className)}>
+      <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
+      <span>{label}</span>
+    </RadioGroupItem>
+  );
 }

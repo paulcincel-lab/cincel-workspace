@@ -184,6 +184,31 @@ describe("TimeClock ticking", () => {
     expect(screen.getByRole("timer").textContent).toBe("00:00:03");
   });
 
+  it("stops ticking while the tab is hidden and catches up when it shows", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    renderClock(<TimeClock />, status({ state: "on", startedAt: NOW.toISOString(), workedSeconds: 60 }));
+    const hidden = vi.spyOn(document, "hidden", "get");
+    try {
+      hidden.mockReturnValue(true);
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      const before = screen.getByRole("timer").textContent;
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByRole("timer").textContent).toBe(before);
+      hidden.mockReturnValue(false);
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(screen.getByRole("timer").textContent).toBe("00:01:05");
+    } finally {
+      hidden.mockRestore();
+    }
+  });
+
   it("does not tick while paused", () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
@@ -201,6 +226,9 @@ describe("TimeClock ticking", () => {
     renderClock(<TimeClock />, status({ state: "on", workedSeconds: 0 }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(TIME_CLOCK_RESYNC_MS);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
     });
     expect(actions.fetchMyTodayAction).toHaveBeenCalledTimes(1);
     expect(screen.getByText("En pausa")).toBeTruthy();

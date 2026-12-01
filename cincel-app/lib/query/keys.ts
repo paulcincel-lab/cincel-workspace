@@ -97,6 +97,8 @@ export const qk = {
     notifications: (f: { unreadOnly?: boolean; kinds?: string[] }) => ["me", "notifications", f] as const,
     /** Unread and total per kind (Mi espacio Analítico); not under the `me.notifications` prefix. */
     notificationsSummary: () => ["me", "notifications-summary"] as const,
+    /** The latest Bandeja rows of the desktop top bar bell (#1205); not under the `me.notifications` prefix. */
+    notificationsLatest: () => ["me", "notifications-latest"] as const,
     gmail: {
       all: ["me", "gmail"] as const,
       status: () => ["me", "gmail", "status"] as const,

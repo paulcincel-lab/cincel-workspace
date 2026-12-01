@@ -17,7 +17,7 @@ import { mondayErrorText, useMondayMutation } from "@/components/configuracion/m
 import { OptionsStep } from "@/components/configuracion/monday-import/OptionsStep";
 import { PeopleStep } from "@/components/configuracion/monday-import/PeopleStep";
 import { PreviewStep } from "@/components/configuracion/monday-import/PreviewStep";
-import { WizardStepper } from "@/components/configuracion/WizardStepper";
+import { Stepper } from "@/components/widgets/Stepper";
 import {
   downloadMondayMappingAction,
   openMondayImportRunAction,
@@ -642,14 +642,14 @@ function MondayRunWizard({
           </div>
           {closeButton}
         </div>
-        <WizardStepper
+        <Stepper
           steps={MONDAY_IMPORT_STEPS}
           current={step}
           label="Pasos de la importación"
           currentTone="primary"
           layout="grid"
           canJump={(target) => !isPending && canJumpTo(target, step, state)}
-          onJump={(target) => void goTo(target)}
+          onStepSelect={(target) => void goTo(target)}
         />
         {finished ? null : <DraftNote />}
       </div>

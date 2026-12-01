@@ -340,7 +340,13 @@ export function TaskSheet({ taskId, onClose }: TaskSheetProps) {
 
   const [error, setError] = useState<string | null>(null);
   const [attachmentError, setAttachmentError] = useState("");
-  const [draft, setDraft] = useState<{ taskId: string; title: string; notes: string } | null>(null);
+  const [draft, setDraft] = useState<{
+    taskId: string;
+    title: string;
+    notes: string;
+    commitmentDate: string;
+    reviewDate: string;
+  } | null>(null);
 
   const user = useSessionStore(selectCurrentUser);
   const capabilities = useMemo(() => resolveActivitiesCapabilities(user), [user]);
@@ -372,7 +378,13 @@ export function TaskSheet({ taskId, onClose }: TaskSheetProps) {
 
   // A fresh draft of title and descripción for each task opened.
   if (task && draft?.taskId !== task.id) {
-    setDraft({ taskId: task.id, title: task.title, notes: task.notes ?? "" });
+    setDraft({
+      taskId: task.id,
+      title: task.title,
+      notes: task.notes ?? "",
+      commitmentDate: task.commitmentDate ?? "",
+      reviewDate: task.reviewDate ?? "",
+    });
   }
 
   /** Opens another task in this sheet; a new history entry (shallow), so browser back returns here. */
@@ -456,9 +468,17 @@ export function TaskSheet({ taskId, onClose }: TaskSheetProps) {
     if (title !== task.title) next.title = title;
     const notes = draft.notes.trim() ? draft.notes : null;
     if (notes !== (task.notes ?? null)) next.notes = notes;
+    // Dates are held in the draft and saved here: saving on every keystroke sent an empty
+    // value while a date was half typed, which cleared it and reset the field.
+    if (draft.commitmentDate !== (task.commitmentDate ?? "")) next.commitmentDate = draft.commitmentDate || null;
+    if (draft.reviewDate !== (task.reviewDate ?? "")) next.reviewDate = draft.reviewDate || null;
     if (Object.keys(next).length === 0) return;
     setError(null);
-    await update.mutateAsync(next);
+    try {
+      await update.mutateAsync(next);
+    } catch {
+      // The mutation's onFormError already set the error copy shown in the sheet.
+    }
   };
 
   const addAttachment = (file: File) => {
@@ -666,10 +686,10 @@ export function TaskSheet({ taskId, onClose }: TaskSheetProps) {
             <Input
               id={ids.commitment}
               type="date"
-              value={task.commitmentDate ?? ""}
+              value={draft.commitmentDate}
               disabled={!canEdit || busy}
               aria-describedby={lateCommitment ? ids.late : undefined}
-              onChange={(event) => void patch({ commitmentDate: event.target.value || null })}
+              onChange={(event) => setDraft({ ...draft, commitmentDate: event.target.value })}
             />
             {lateCommitment && task.commitmentDate ? (
               <p id={ids.late} className="text-xs text-destructive">
@@ -687,9 +707,9 @@ export function TaskSheet({ taskId, onClose }: TaskSheetProps) {
             <Input
               id={ids.review}
               type="date"
-              value={task.reviewDate ?? ""}
+              value={draft.reviewDate}
               disabled={!canEdit || busy}
-              onChange={(event) => void patch({ reviewDate: event.target.value || null })}
+              onChange={(event) => setDraft({ ...draft, reviewDate: event.target.value })}
             />
           </dd>
 

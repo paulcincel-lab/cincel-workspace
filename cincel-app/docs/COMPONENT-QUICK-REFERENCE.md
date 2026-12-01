@@ -1,3 +1,5 @@
+> **Superseded by [`docs/design-system.md`](design-system.md).** Kept for history; do not extend.
+
 # Component Quick Reference Card
 
 A one-page guide for developers to quickly find and use components.

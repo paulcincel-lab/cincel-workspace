@@ -156,3 +156,18 @@ describe("FiltersBar", () => {
     expect(source).not.toMatch(/font-(?:bold|extrabold|black)/);
   });
 });
+
+describe("FiltersBar labeled fields", () => {
+  it("renders each field's label with its current option", () => {
+    render(
+      <FiltersBar
+        fields={[
+          { key: "etapa", label: "Etapa", allLabel: "Todas", value: null, options: [{ value: "e1", label: "Diseño" }], onChange: () => {} },
+          { key: "estado", label: "Estado", allLabel: "Todos", value: "a", options: [{ value: "a", label: "Activo" }], onChange: () => {} },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("combobox", { name: "Etapa: Todas" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Estado: Activo" })).toBeTruthy();
+  });
+});

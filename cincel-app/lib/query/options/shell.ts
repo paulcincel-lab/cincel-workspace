@@ -1,6 +1,8 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 
+import { fetchNotificationsAction } from "@/lib/actions/notifications-actions";
 import { qk, STALE } from "@/lib/query/keys";
+import type { NotificationItem } from "@/lib/types/redesign";
 import type { ShellBadges, ShellProject, ShellProjects } from "@/lib/types/shell";
 
 /** The private GET route the badge poll reads (decision D5). */
@@ -109,4 +111,25 @@ export const shellProjectsOptions = () =>
     queryKey: qk.shell.projects(),
     queryFn: () => fetch(SHELL_PROJECTS_URL, { cache: "no-store", credentials: "same-origin" }).then(parseShellProjects),
     staleTime: STALE.shellProjects,
+  });
+
+/** Rows the top bar bell shows. */
+export const TOPBAR_NOTIFICATIONS_LIMIT = 8;
+
+/** `qk.me.notificationsLatest()` data: the newest Bandeja rows and the unread count. */
+export type TopBarNotifications = { items: NotificationItem[]; unreadCount: number };
+
+/**
+ * The latest 8 Bandeja rows for the top bar dropdown. Loaded when the menu
+ * opens (callers pass `enabled`), never polled: the bell dot comes from
+ * `shell.badges`. Side-effect free.
+ */
+export const topBarNotificationsOptions = () =>
+  queryOptions<TopBarNotifications>({
+    queryKey: qk.me.notificationsLatest(),
+    queryFn: async () => {
+      const page = await fetchNotificationsAction({});
+      return { items: page.items.slice(0, TOPBAR_NOTIFICATIONS_LIMIT), unreadCount: page.unreadCount };
+    },
+    staleTime: STALE.meNotifications,
   });

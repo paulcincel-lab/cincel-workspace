@@ -176,6 +176,17 @@ export function CommandPalette() {
   const assistantAvailable = useAssistantUi((s) => s.available);
   const [query, setQuery] = useState("");
 
+  // The top bar field hands over what was typed in it when it opens the palette.
+  useEffect(() => {
+    const take = (state: ReturnType<typeof useShellUi.getState>) => {
+      if (!state.searchOpen || !state.searchText) return;
+      setQuery(state.searchText);
+      state.setSearchText("");
+    };
+    take(useShellUi.getState());
+    return useShellUi.subscribe(take);
+  }, []);
+
   const trimmed = query.trim();
   const canSearch = trimmed.length >= SEARCH_MIN_CHARS;
   const debounced = useDebouncedValue(trimmed, SEARCH_DEBOUNCE_MS);

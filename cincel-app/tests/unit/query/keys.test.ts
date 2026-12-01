@@ -28,6 +28,7 @@ function shapes() {
     "me.profile": qk.me.profile(),
     "me.notifications": qk.me.notifications({ unreadOnly: true, kinds: ["task"] }),
     "me.notificationsSummary": qk.me.notificationsSummary(),
+    "me.notificationsLatest": qk.me.notificationsLatest(),
     "me.gmail.all": qk.me.gmail.all,
     "me.gmail.status": qk.me.gmail.status(),
     "me.gmail.threads()": qk.me.gmail.threads(),

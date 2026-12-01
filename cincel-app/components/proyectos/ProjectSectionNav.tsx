@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/shadcn/tabs";
+import { SectionTabs } from "@/components/widgets/SectionTabs";
 import { resolvePortalCapabilities } from "@/lib/auth/permissions";
 import { selectCurrentUser, useSessionStore } from "@/lib/stores/session-store";
 
@@ -94,25 +93,16 @@ export function ProjectSectionNav({
   const links = projectSectionLinks(projectId, { showClientes: showClientes ?? canManagePortalAccess, counts });
 
   return (
-    <nav aria-label="Secciones del proyecto">
-      <Tabs value={active}>
-        <TabsList variant="line" className="max-w-full">
-          {links.map((link) => (
-            <TabsTrigger
-              key={link.section}
-              value={link.section}
-              nativeButton={false}
-              className={MOBILE_PROJECT_SECTIONS.includes(link.section) ? undefined : "hidden md:inline-flex"}
-              render={<Link href={link.href} aria-current={link.section === active ? "page" : undefined} />}
-            >
-              {link.label}
-              {link.count !== undefined ? (
-                <span className="font-mono text-xs text-muted-foreground">{link.count}</span>
-              ) : null}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-    </nav>
+    <SectionTabs
+      ariaLabel="Secciones del proyecto"
+      current={active}
+      items={links.map((link) => ({
+        id: link.section,
+        label: link.label,
+        href: link.href,
+        count: link.count,
+        hideOnMobile: !MOBILE_PROJECT_SECTIONS.includes(link.section),
+      }))}
+    />
   );
 }

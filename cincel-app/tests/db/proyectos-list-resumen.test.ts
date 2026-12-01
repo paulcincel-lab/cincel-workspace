@@ -7,6 +7,9 @@
  * filtering on the fixture ids.
  *
  * - `loadProyectosPage` runs ≤ 8 statements (`countQueries`).
+ * - The Resumen prefetches (resumen, resumenSummary, history) have a
+ *   statement budget each (Proyectos v2 baseline, #1198; the shell is in
+ *   proyectos-shell.test.ts).
  * - `presaleAutoStart()` equals the old `fetchWorkflowsAction` derivation.
  * - Non-admins never get admin data: `budgetSpentPct` null (list and
  *   Resumen), Resumen `schedule.payments` = `[]`, staff `{id,name}` (+
@@ -61,7 +64,9 @@ describe.skipIf(!url)("Proyectos list, Resumen and Tareas page data (test DB)", 
   const { getProyectoResumenData, getProyectoResumenSummary, getProyectosPageData } = await import(
     "@/lib/actions/page-data/proyectos-actions"
   );
-  const { loadProyectosPage } = await import("@/lib/loaders/proyectos");
+  const { loadProyectosPage, loadProyectoResumen, loadProyectoResumenSummary, loadProyectoHistory } = await import(
+    "@/lib/loaders/proyectos"
+  );
   const workflowsRepository = await import("@/lib/repositories/workflows-repository");
 
   const ids = { projects: [] as string[], staff: [] as string[] };
@@ -156,6 +161,24 @@ describe.skipIf(!url)("Proyectos list, Resumen and Tareas page data (test DB)", 
     expect(count).toBeLessThanOrEqual(8);
     expect(result.projects.some((p) => p.id === projectId)).toBe(true);
     expect(result.portfolio.some((row) => row.projectId === projectId)).toBe(true);
+  });
+
+  it("the Resumen prefetches stay within today's statement budget (admin and non-admin)", async () => {
+    for (const viewer of [admin(), colaborador()]) {
+      const user = await asViewer(viewer, () => requireCapabilityUser());
+      const resumen = await countQueries(() => loadProyectoResumen(user, { id: projectId }));
+      expect(resumen.result).not.toBeNull();
+      expect(resumen.count).toBeLessThanOrEqual(8);
+
+      const summary = await countQueries(() => loadProyectoResumenSummary(user, { id: projectId }));
+      expect(summary.result).not.toBeNull();
+      // The project (shared with the shell through cache()) plus four grouped aggregates.
+      expect(summary.count).toBeLessThanOrEqual(6);
+
+      const history = await countQueries(() => loadProyectoHistory(user, { id: projectId, cursor: null }));
+      expect(history.result.events).toBeDefined();
+      expect(history.count).toBeLessThanOrEqual(3);
+    }
   });
 
   it("presaleAutoStart() equals the old derivation over the full workflows list", async () => {

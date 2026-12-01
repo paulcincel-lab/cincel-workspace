@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert, CircleCheck, Upload } from "lucide-react";
+import { CircleAlert, CircleCheck } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/shadcn/alert";
-import { Button } from "@/components/ui/shadcn/button";
+import { Dropzone, type DropzoneRejection } from "@/components/patterns/Dropzone";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/shadcn/card";
 import { Progress } from "@/components/ui/shadcn/progress";
 import { qk } from "@/lib/query/keys";
@@ -157,10 +157,8 @@ function goTo(path: string) {
  */
 export default function PortalUploader({ projectId, createXhr, onUnauthorized = goTo }: Props) {
   const queryClient = useQueryClient();
-  const inputRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(0);
   const [items, setItems] = useState<ItemState[]>([]);
-  const [dragging, setDragging] = useState(false);
   const uploadsQuery = useQuery(portalUploadsOptions(projectId));
   const uploads = uploadsQuery.data ?? null;
 
@@ -204,11 +202,18 @@ export default function PortalUploader({ projectId, createXhr, onUnauthorized = 
     [projectId, createXhr, update, queryClient, onUnauthorized]
   );
 
-  function onDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault();
-    setDragging(false);
-    startFiles(Array.from(event.dataTransfer?.files ?? []));
-  }
+  const rejectFiles = useCallback((rejections: DropzoneRejection[]) => {
+    setItems((current) => [
+      ...current,
+      ...rejections.map(({ file, message }) => ({
+        id: nextId.current++,
+        name: file.name,
+        size: file.size,
+        status: "error" as const,
+        message,
+      })),
+    ]);
+  }, []);
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -217,39 +222,17 @@ export default function PortalUploader({ projectId, createXhr, onUnauthorized = 
           <CardTitle>Enviar archivos</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <div
-            data-testid="portal-drop-zone"
-            data-dragging={dragging ? "true" : undefined}
-            onDragOver={(event) => {
-              event.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={onDrop}
-            className="flex flex-col items-center gap-3 rounded-lg border border-dashed p-6 text-center data-[dragging=true]:bg-muted"
-          >
-            <Upload aria-hidden="true" className="size-6 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">Arrastra tus archivos aquí o elígelos desde tu dispositivo.</p>
-            <Button type="button" className="min-h-11" onClick={() => inputRef.current?.click()}>
-              Elegir archivos
-            </Button>
-            <input
-              ref={inputRef}
-              type="file"
-              multiple
-              accept={PORTAL_UPLOAD_ACCEPT}
-              aria-label="Elegir archivos"
-              className="sr-only"
-              tabIndex={-1}
-              onChange={(event) => {
-                startFiles(Array.from(event.target.files ?? []));
-                event.target.value = "";
-              }}
-            />
-            <p className="text-xs text-muted-foreground">
-              Hasta 50 MB por archivo. PDF, imágenes, Office, ZIP, DWG y DXF.
-            </p>
-          </div>
+          <Dropzone
+            testId="portal-drop-zone"
+            multiple
+            accept={PORTAL_UPLOAD_EXTENSIONS.map((ext) => `.${ext}`)}
+            maxBytes={PORTAL_UPLOAD_MAX_BYTES}
+            validate={checkPortalUploadFile}
+            onReject={rejectFiles}
+            onFiles={startFiles}
+            inputLabel="Elegir archivos"
+            hint="Arrastra tus archivos aquí o elígelos desde tu dispositivo. Hasta 50 MB por archivo. PDF, imágenes, Office, ZIP, DWG y DXF."
+          />
 
           {items.length > 0 ? (
             <ul aria-label="Archivos en envío" className="flex flex-col gap-3">

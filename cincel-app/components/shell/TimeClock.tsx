@@ -10,7 +10,7 @@ import { cachedDateTimeFormat } from "@/lib/dates/zoned-formatters";
 import { actionErrorCode } from "@/lib/errors";
 import { meTodayOptions, ME_TODAY_REFETCH_MS } from "@/lib/query/options/me";
 import { mutationErrorText } from "@/lib/query/mutation";
-import { formatDayMonthYear } from "@/lib/time-tracking/horario-copy";
+import { formatDayMonthYear, formatHours } from "@/lib/time-tracking/horario-copy";
 import { localDate, TIME_TRACKING_TIME_ZONE } from "@/lib/time-tracking/local-time";
 import { cn } from "@/lib/utils";
 import type { TodayStatus } from "@/lib/types/redesign";
@@ -110,12 +110,6 @@ export function formatRequiredFrom(date: string): string {
   return formatDayMonthYear(date);
 }
 
-const HOURS_FORMAT = new Intl.NumberFormat("es-MX", { maximumFractionDigits: 1 });
-
-function formatHours(hours: number): string {
-  return HOURS_FORMAT.format(hours);
-}
-
 /** Pausa / Salida / Registrar entrada as in frame `Sidebar` (32 px, 12.5 px text). */
 const CLOCK_BUTTON = "h-8 flex-1 rounded-[9px] text-[12.5px]";
 
@@ -137,35 +131,99 @@ function useReducedMotion(): boolean {
   return useSyncExternalStore(subscribeReducedMotion, readReducedMotion, () => false);
 }
 
+type ElapsedTimeProps = {
+  status: TodayStatus;
+  /** When `status` was last written to the cache (`dataUpdatedAt`). */
+  syncedAt: number;
+  /** `full`: timer plus progress bar. `short`: `HH:MM` only (mobile pill). */
+  variant?: "full" | "short";
+};
+
+/** True while the tab is visible (always true without a document). */
+function tabVisible(): boolean {
+  return typeof document === "undefined" || !document.hidden;
+}
+
+/**
+ * The ticking leaf of the clock: owns the once-per-second state, so only this
+ * component re-renders on a tick. The tick stops while the tab is hidden and
+ * catches up at once when it shows again.
+ */
+export function ElapsedTime({ status, syncedAt, variant = "full" }: ElapsedTimeProps) {
+  // Null until the first tick: the first render counts from the sync instant, as the server did.
+  const [tickedAt, setTickedAt] = useState<number | null>(null);
+  const reducedMotion = useReducedMotion();
+  const running = status.state === "on";
+
+  useEffect(() => {
+    if (!running) return;
+    let id: number | undefined;
+    const tick = () => setTickedAt(Date.now());
+    const stop = () => {
+      if (id !== undefined) window.clearInterval(id);
+      id = undefined;
+    };
+    const start = () => {
+      stop();
+      if (!tabVisible()) return;
+      tick();
+      id = window.setInterval(tick, 1000);
+    };
+    const onVisibility = () => (tabVisible() ? start() : stop());
+    start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [running]);
+
+  const now = Math.max(tickedAt ?? 0, syncedAt);
+  const worked = workedSecondsAt({ status, syncedAt }, now);
+  const time = formatClockTime(worked);
+
+  if (variant === "short") {
+    return (
+      <span aria-hidden="true" className="font-mono tabular-nums">
+        {time.slice(0, 5)}
+      </span>
+    );
+  }
+
+  const target = Math.max(1, status.hoursPerDay * 3600);
+  const percent = Math.min(100, Math.round((worked / target) * 100));
+  return (
+    <>
+      <div
+        role="timer"
+        aria-live="off"
+        aria-label="Tiempo trabajado hoy"
+        className="font-mono text-2xl font-medium tracking-[-0.02em] tabular-nums"
+      >
+        {time}
+      </div>
+      <Progress
+        value={percent}
+        aria-label="Avance de la jornada"
+        trackClassName="h-1.5"
+        indicatorClassName={cn("rounded-full", STATE_PROGRESS[status.state], reducedMotion && "transition-none")}
+      />
+    </>
+  );
+}
+
 export function TimeClock({ variant = "card" }: TimeClockProps) {
   const ready = timeClockReady();
   const { data: status, dataUpdatedAt } = useQuery({ ...meTodayOptions(), enabled: ready });
-  // Null until the first tick: the first render counts from the sync instant, as the server did.
-  const [tickedAt, setNow] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  const reducedMotion = useReducedMotion();
   const clock = useClockMutation({ source: "sidebar", optimistic: true });
   const pending = clock.isPending;
-  const state = status?.state;
-
-  // Tick every second while the day is running (client-side, no server calls).
-  useEffect(() => {
-    if (state !== "on") return;
-    const tick = () => setNow(Date.now());
-    const first = window.setTimeout(tick, 0);
-    const id = window.setInterval(tick, 1000);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(id);
-    };
-  }, [state]);
 
   function run(action: ClockAction) {
     if (pending) return;
     clock.mutate(action, {
       onSuccess: (result) => {
         const done = Date.now();
-        setNow(done);
         const time = formatEntryTime(new Date(done).toISOString());
         if (action === "clockIn") {
           const entry = result.startedAt ? formatEntryTime(result.startedAt) : time;
@@ -180,7 +238,6 @@ export function TimeClock({ variant = "card" }: TimeClockProps) {
         }
       },
       onError: (err) => {
-        setNow(Date.now());
         // ALREADY_ON means the server is ahead of this tab: `me.today` refetches quietly, no toast.
         if (actionErrorCode(err) !== "ALREADY_ON") toast.error(mutationErrorText(err));
       },
@@ -191,23 +248,16 @@ export function TimeClock({ variant = "card" }: TimeClockProps) {
 
   // Set whenever `status` is (hydration and `setQueryData` both stamp it).
   const syncedAt = dataUpdatedAt;
-  const now = tickedAt ?? syncedAt;
-  const snapshot = { status, syncedAt };
-
-  const worked = workedSecondsAt(snapshot, now);
-  const target = Math.max(1, status.hoursPerDay * 3600);
-  const percent = Math.min(100, Math.round((worked / target) * 100));
   const subLine = [
-    `de ${formatHours(status.hoursPerDay)} h`,
+    `de ${formatHours(status.hoursPerDay)}`,
     status.startedAt ? `entrada ${formatEntryTime(status.startedAt)}` : null,
   ]
     .filter(Boolean)
     .join(" · ");
   const optionalUntil =
-    status.requiredFrom && localToday(new Date(now)) < status.requiredFrom
+    status.requiredFrom && localToday(new Date()) < status.requiredFrom
       ? `Opcional hasta el ${formatRequiredFrom(status.requiredFrom)}`
       : null;
-  const time = formatClockTime(worked);
   const idle = status.state === "off" || status.state === "done";
 
   const body = (
@@ -220,23 +270,8 @@ export function TimeClock({ variant = "card" }: TimeClockProps) {
           {STATE_LABEL[status.state]}
         </Badge>
       </div>
-      <div
-        role="timer"
-        aria-live="off"
-        aria-label="Tiempo trabajado hoy"
-        className="font-mono text-2xl font-medium tracking-[-0.02em] tabular-nums"
-      >
-        {time}
-      </div>
-      <div className="flex flex-col gap-1">
-        <Progress
-          value={percent}
-          aria-label="Avance de la jornada"
-          trackClassName="h-1.5"
-          indicatorClassName={cn("rounded-full", STATE_PROGRESS[status.state], reducedMotion && "transition-none")}
-        />
-        <p className="text-[11.5px] text-muted-foreground">{subLine}</p>
-      </div>
+      <ElapsedTime status={status} syncedAt={syncedAt} />
+      <p className="text-[11.5px] text-muted-foreground">{subLine}</p>
       <div className="flex gap-1.5">
         {idle ? (
           <Button className={CLOCK_BUTTON} disabled={pending} onClick={() => run("clockIn")}>
@@ -268,6 +303,7 @@ export function TimeClock({ variant = "card" }: TimeClockProps) {
           </>
         )}
       </div>
+      {/* Slot for the work location line and "Cambiar ubicación" (#1193). */}
       {optionalUntil ? <p className="text-[11px] text-muted-foreground">{optionalUntil}</p> : null}
       <span role="status" aria-live="polite" className="sr-only">
         {announcement}
@@ -283,9 +319,7 @@ export function TimeClock({ variant = "card" }: TimeClockProps) {
           aria-label={`Jornada: ${STATE_LABEL[status.state]}`}
         >
           <Clock aria-hidden="true" className="size-4" strokeWidth={1.8} />
-          <span aria-hidden="true" className="font-mono tabular-nums">
-            {time.slice(0, 5)}
-          </span>
+          <ElapsedTime status={status} syncedAt={syncedAt} variant="short" />
         </PopoverTrigger>
         <PopoverContent align="end" className="w-72 p-4" aria-label="Jornada">
           {body}

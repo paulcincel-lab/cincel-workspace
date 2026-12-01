@@ -23,6 +23,8 @@ import { registerPersistedStore } from "@/components/shell/UiStoresHydrator";
  */
 export type ShellUiState = {
   searchOpen: boolean;
+  /** Text typed in the top bar search field, handed to the palette when it opens; the palette clears it. */
+  searchText: string;
   /** True while a `CommandPalette` is mounted. */
   searchAvailable: boolean;
   /** The sidebar "Proyectos" submenu is expanded. */
@@ -35,6 +37,9 @@ export type ShellUiState = {
   setTareasOpen(open: boolean): void;
   setInactiveProjectsOpen(open: boolean): void;
   openSearch(): void;
+  /** Opens the palette with `text` already typed (the desktop top bar field). */
+  openSearchWith(text: string): void;
+  setSearchText(text: string): void;
   closeSearch(): void;
   setSearchOpen(open: boolean): void;
   toggleSearch(): void;
@@ -43,9 +48,10 @@ export type ShellUiState = {
 
 export const SHELL_UI_INITIAL: Pick<
   ShellUiState,
-  "searchOpen" | "searchAvailable" | "projectsOpen" | "tareasOpen" | "inactiveProjectsOpen"
+  "searchOpen" | "searchText" | "searchAvailable" | "projectsOpen" | "tareasOpen" | "inactiveProjectsOpen"
 > = {
   searchOpen: false,
+  searchText: "",
   searchAvailable: false,
   projectsOpen: false,
   tareasOpen: false,
@@ -63,6 +69,8 @@ export const useShellUi = create<ShellUiState>()(
   setTareasOpen: (tareasOpen) => set({ tareasOpen }),
   setInactiveProjectsOpen: (inactiveProjectsOpen) => set({ inactiveProjectsOpen }),
   openSearch: () => set({ searchOpen: true }),
+  openSearchWith: (searchText) => set({ searchOpen: true, searchText }),
+  setSearchText: (searchText) => set({ searchText }),
   closeSearch: () => set({ searchOpen: false }),
   setSearchOpen: (searchOpen) => set({ searchOpen }),
   toggleSearch: () => set((s) => ({ searchOpen: !s.searchOpen })),
@@ -109,6 +117,7 @@ registerPersistedStore(useShellUi);
 // ── Selectors ────────────────────────────────────────────────────────────────
 
 export const selectSearchOpen = (s: ShellUiState): boolean => s.searchOpen;
+export const selectSearchText = (s: ShellUiState): string => s.searchText;
 export const selectProjectsOpen = (s: ShellUiState): boolean => s.projectsOpen;
 export const selectTareasOpen = (s: ShellUiState): boolean => s.tareasOpen;
 export const selectInactiveProjectsOpen = (s: ShellUiState): boolean => s.inactiveProjectsOpen;

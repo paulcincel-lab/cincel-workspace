@@ -336,6 +336,10 @@ exports[`qk > builds every key shape 1`] = `
       "unreadOnly": true,
     },
   ],
+  "me.notificationsLatest": [
+    "me",
+    "notifications-latest",
+  ],
   "me.notificationsSummary": [
     "me",
     "notifications-summary",
@@ -851,6 +855,7 @@ exports[`qk > covers every key of the factory 1`] = `
   "me.profile",
   "me.notifications",
   "me.notificationsSummary",
+  "me.notificationsLatest",
   "me.gmail.all",
   "me.gmail.status",
   "me.gmail.threads",
