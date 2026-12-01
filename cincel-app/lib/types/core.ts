@@ -415,7 +415,7 @@ export type ProjectCreateStartOptions = {
    * when there is more than one. `defaultWorkflowId` is what a create in that
    * flow starts (its first etapa when its auto-start is on, else null).
    */
-  flows?: Array<{ id: string; name: string; isDefault: boolean; defaultWorkflowId: string | null }>;
+  flows?: Array<{ id: string; name: string; isDefault: boolean; defaultWorkflowId: string | null; workflowIds?: string[] }>;
 };
 
 export type ProjectInput = {

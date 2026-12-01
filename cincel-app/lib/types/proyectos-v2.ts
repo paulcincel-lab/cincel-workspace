@@ -285,6 +285,12 @@ export type NewProjectDraft = {
   managerId: string | null;
   coordinatorId: string | null;
   supportIds: string[];
+  /** Step 1 "crear cliente": a new client with only a name (admin only); used when `clientId` is null. */
+  newClientName?: string | null;
+  /** "Quién trajo el proyecto": the staff member who brought the project in (admin only). */
+  originStaffId?: string | null;
+  /** The prospect this draft promotes ("Completar datos"); the create promotes it in place. */
+  prospectId?: string | null;
 };
 
 /** The empty draft a new wizard starts from. */
@@ -308,6 +314,9 @@ export const EMPTY_NEW_PROJECT_DRAFT: NewProjectDraft = {
   managerId: null,
   coordinatorId: null,
   supportIds: [],
+  newClientName: null,
+  originStaffId: null,
+  prospectId: null,
 };
 
 // ── Writes ─────────────────────────────────────────────────────────────────

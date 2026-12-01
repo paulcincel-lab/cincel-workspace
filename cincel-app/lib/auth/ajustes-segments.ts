@@ -10,7 +10,9 @@ import {
   canManageAppearance,
   canManageGeneralSettings,
   canManageTimeTracking,
+  canViewBilling,
   canViewTeamHours,
+  canViewUsage,
 } from "@/lib/auth/permissions";
 
 export type AjustesAdminSegment =
@@ -25,7 +27,9 @@ export type AjustesAdminSegment =
   | "permisos"
   | "monday"
   | "google"
-  | "eliminados";
+  | "facturacion"
+  | "eliminados"
+  | "consumo";
 
 export const AJUSTES_ADMIN_SEGMENTS: readonly AjustesAdminSegment[] = [
   "general",
@@ -39,7 +43,9 @@ export const AJUSTES_ADMIN_SEGMENTS: readonly AjustesAdminSegment[] = [
   "permisos",
   "monday",
   "google",
+  "facturacion",
   "eliminados",
+  "consumo",
 ];
 
 export type AjustesSegmentCapability = (user: AuthenticatedUser) => boolean;
@@ -76,8 +82,12 @@ export const AJUSTES_SEGMENT_CAPABILITY: Readonly<Record<AjustesAdminSegment, Aj
   permisos: (user) => isSettingsAdministrator(user),
   monday: (user) => isSettingsAdministrator(user),
   google: (user) => isSettingsAdministrator(user),
+  // Ajustes › Facturación (#1188): `canViewBilling`, Administrador by default.
+  facturacion: (user) => canViewBilling(user),
   // "Proyectos eliminados" (#1050): restore within 30 days, admins only.
   eliminados: (user) => isSettingsAdministrator(user),
+  // Ajustes › Consumo (#1189): usage metering, `canViewUsage` (Administrador by default).
+  consumo: (user) => canViewUsage(user),
 };
 
 export type AjustesVisibleSegments = Readonly<Record<AjustesAdminSegment, boolean>>;

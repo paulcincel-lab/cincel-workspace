@@ -11,6 +11,7 @@ import {
   canSeeAdminData,
   resolveActivitiesCapabilities,
   resolveProjectsCapabilities,
+  resolveProspectsCapabilities,
 } from "@/lib/auth/permissions";
 import { retryProjectFolders, syncProjectFolderName, syncProjectFolders } from "@/lib/google/project-folders-app";
 import { actionErrorCode } from "@/lib/errors";
@@ -45,9 +46,11 @@ import {
   SetProjectCoverInputSchema,
   SetProjectStatusInputSchema,
   UpdateProjectInfoInputSchema,
+  NewProjectDraftSchema,
 } from "@/lib/validation/proyectos-v2";
-import type { NewProjectDraftSchema } from "@/lib/validation/proyectos-v2";
 import type { PortfolioRow } from "@/lib/types/redesign";
+import { createProjectFromDraft } from "@/lib/repositories/projects-create-repository";
+import { uploadObraPhotoAction } from "@/lib/actions/project-photos-actions";
 
 async function requireProjectsCapabilities() {
   return resolveProjectsCapabilities(await requireCapabilityUser());
@@ -609,9 +612,61 @@ async function updateProjectInfoActionImpl(input: z.input<typeof UpdateProjectIn
   return { id };
 }
 
-/** Creates a project from the four-step Nuevo proyecto draft: one validated action for every field (#1216). */
+/**
+ * Creates a project from the four-step Nuevo proyecto draft: one validated
+ * action for every field (#1216). The project, its members, the client, the
+ * started etapa and the history are ONE transaction, so a failure in any part
+ * rolls back the whole project. Needs `canCreateProject`; choosing the etapa
+ * inicial also needs `activities.canCreateActivity`; the client, the new
+ * client and "Quién trajo el proyecto" are admin only, and promoting a prospect
+ * (`draft.prospectId`) needs `canManageProspects`. Drive folders (and the
+ * optional `cover` image, a FormData with a `file`, which goes to Fotos de obra
+ * and becomes the cover) run after the response. Errors: FORBIDDEN, VALIDATION,
+ * EMPTY, NAME_TAKEN, NOT_FOUND, INVALID, PHASE_MISMATCH, NO_PHASES.
+ */
 export async function createProjectV2Action(
   input: z.input<typeof NewProjectDraftSchema>,
+  cover?: FormData,
 ): Promise<ActionResult<{ id: string }>> {
-  return notImplementedResult(input);
+  return toActionResult(() => createProjectV2Impl(input, cover));
+}
+
+async function createProjectV2Impl(input: z.input<typeof NewProjectDraftSchema>, cover?: FormData): Promise<{ id: string }> {
+  const user = await requireCapabilityUser();
+  if (!resolveProjectsCapabilities(user).canCreateProject) throw flowError(FLOW_ERROR.FORBIDDEN, "project create");
+  const parsed = NewProjectDraftSchema.safeParse(input);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new Error(`VALIDATION: ${issue ? issue.path.map(String).join(".") : ""}`);
+  }
+  const draft = parsed.data;
+  if (draft.prospectId && !resolveProspectsCapabilities(user).canManageProspects) {
+    throw flowError(FLOW_ERROR.FORBIDDEN, "prospect promote");
+  }
+  const result = await createProjectFromDraft(
+    {
+      ...draft,
+      newClientName: draft.newClientName ?? null,
+      originStaffId: draft.originStaffId ?? null,
+      prospectId: draft.prospectId ?? null,
+    },
+    {
+      staffId: user.member.id,
+      isAdmin: canSeeAdminData(user),
+      canPickStartEtapa: resolveActivitiesCapabilities(user).canCreateActivity,
+    },
+  );
+  const file = cover?.get("file");
+  after(async () => {
+    await syncProjectFolders(result.id);
+    if (file instanceof File && file.size > 0) {
+      const form = new FormData();
+      form.set("projectId", result.id);
+      form.set("file", file);
+      const uploaded = await uploadObraPhotoAction(form);
+      if (uploaded.ok) await setProjectCoverAction({ id: result.id, driveFileId: uploaded.data.driveFileId });
+    }
+  });
+  revalidateProjectEdit();
+  return { id: result.id };
 }

@@ -1,11 +1,11 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { ProjectsPortfolio } from "@/components/proyectos/ProjectsPortfolio";
 import { canManageProspects, resolveProjectsCapabilities } from "@/lib/auth/permissions";
 import { requireCapabilityUser } from "@/lib/auth/session";
 import { loadProyectosPage } from "@/lib/loaders/proyectos";
 import { loadPortfolioTrend, loadProspectos, loadProyectosCounts, loadTerminados } from "@/lib/loaders/proyectos-v2";
-import { PROSPECTOS_ENABLED, PROYECTOS_SECCIONES_ENABLED } from "@/lib/proyectos-v2/flags";
+import { NUEVO_PROYECTO_V2_ENABLED, PROSPECTOS_ENABLED, PROYECTOS_SECCIONES_ENABLED } from "@/lib/proyectos-v2/flags";
 import { PROSPECTOS_LOAD_FILTERS } from "@/lib/proyectos-v2/prospectos";
 import { Hydrate } from "@/lib/query/hydrate";
 import {
@@ -28,6 +28,8 @@ export default async function ProyectosPage({
 }: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 } = {}) {
+  // `?nuevo=1` goes to the Nuevo proyecto page when it is on.
+  if (NUEVO_PROYECTO_V2_ENABLED && (await searchParams)?.nuevo === "1") redirect("/proyectos/nuevo");
   const user = await requireCapabilityUser();
   if (!resolveProjectsCapabilities(user).canViewProjects) notFound();
 

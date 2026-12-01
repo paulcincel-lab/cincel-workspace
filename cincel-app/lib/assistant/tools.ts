@@ -17,6 +17,7 @@ import {
   deleteProjectAction,
   setProjectContactsAction,
   updateProjectAction,
+  updateProjectInfoAction,
 } from "@/lib/actions/projects-actions";
 import { startEtapaAction } from "@/lib/actions/etapa-start-actions";
 import { createUserTaskAction, assignTaskAction, mergeTasksAction } from "@/lib/actions/tasks-actions";
@@ -461,6 +462,18 @@ export const onboard_client = tool({
     contactEmail: z.string().optional(),
     contactPhone: z.string().optional(),
     projectName: z.string().min(2).describe("Nombre del proyecto nuevo"),
+    projectKind: z.enum(["residencial", "comercial", "oficinas", "otro"]).optional().describe("Tipo de proyecto"),
+    projectScope: z
+      .enum(["diseno", "construccion", "diseno_construccion", "decoracion"])
+      .optional()
+      .describe("Alcance del proyecto"),
+    surfaceM2: z.number().positive().optional().describe("Superficie en m²"),
+    description: z.string().max(500).optional().describe("Descripción breve del proyecto"),
+    addressStreet: z.string().optional(),
+    addressCity: z.string().optional(),
+    addressState: z.string().optional(),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Inicio, AAAA-MM-DD"),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Entrega, AAAA-MM-DD"),
     workflow: ONBOARD_WORKFLOW_ENUM.default("presale"),
     manager: z
       .string()
@@ -481,6 +494,15 @@ export const onboard_client = tool({
     contactEmail,
     contactPhone,
     projectName,
+    projectKind,
+    projectScope,
+    surfaceM2,
+    description,
+    addressStreet,
+    addressCity,
+    addressState,
+    startDate,
+    endDate,
     workflow,
     manager,
     extraTasks,
@@ -525,6 +547,29 @@ export const onboard_client = tool({
     } else {
       unwrapActionResult(await setProjectContactsAction(project.id, [{ contactId: contact.id, role: "Cliente" }]));
       clientLink = "contacto";
+    }
+
+    // The optional project details of the Nuevo proyecto flow (#1216).
+    const addressPatch = {
+      ...(addressStreet ? { addressStreet } : {}),
+      ...(addressCity ? { addressCity } : {}),
+      ...(addressState ? { addressState } : {}),
+      ...(startDate ? { startDate } : {}),
+      ...(endDate ? { endDate } : {}),
+    };
+    if (Object.keys(addressPatch).length > 0) unwrapActionResult(await updateProjectAction(project.id, addressPatch));
+    if (projectKind || projectScope || surfaceM2 !== undefined || description) {
+      unwrapActionResult(
+        await updateProjectInfoAction({
+          id: project.id,
+          patch: {
+            ...(projectKind ? { projectKind } : {}),
+            ...(projectScope ? { scope: projectScope } : {}),
+            ...(surfaceM2 !== undefined ? { surfaceM2 } : {}),
+            ...(description ? { description } : {}),
+          },
+        }),
+      );
     }
 
     const phaseIds = workflowResolved.value.phases.filter((p) => p.active).map((p) => p.id);

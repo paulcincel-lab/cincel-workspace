@@ -4,6 +4,7 @@ import type { AuthenticatedUser } from "@/lib/auth/auth-service";
 import { resolveActivitiesCapabilities, resolveProjectsCapabilities } from "@/lib/auth/permissions";
 import { viewerScopeOf } from "@/lib/auth/viewer-scope";
 import { db } from "@/lib/db/client";
+import { flowEtapaIds } from "@/lib/project-flow/flow-etapas";
 import { listActiveFlows } from "@/lib/project-flow/flows";
 import { getProjectForViewer } from "@/lib/projects/project-tab-shell";
 import { listHistoryPage, type HistoryPage } from "@/lib/repositories/history-repository";
@@ -368,7 +369,7 @@ export async function loadProjectCreateStartOptions(user: AuthenticatedUser): Pr
     })),
     flows: [...activeFlows]
       .sort((x, y) => Number(y.isDefault) - Number(x.isDefault) || x.name.localeCompare(y.name, "es"))
-      .map((f) => ({ id: f.flowId, name: f.name, isDefault: f.isDefault, defaultWorkflowId: flowStart(f.tramos) })),
+      .map((f) => ({ id: f.flowId, name: f.name, isDefault: f.isDefault, defaultWorkflowId: flowStart(f.tramos), workflowIds: flowEtapaIds(f) })),
   };
 }
 

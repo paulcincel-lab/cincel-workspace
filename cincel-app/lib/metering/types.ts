@@ -158,3 +158,6 @@ export type UsageDailyInput = {
   outputTokens: number;
   costMxn: number;
 };
+
+/** A stored `usage_daily` row. */
+export type UsageDailyRow = UsageDailyInput & { id: string };

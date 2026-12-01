@@ -95,7 +95,7 @@ export const UpdateProjectInfoInputSchema = z.object({
 
 /** `NewProjectDraft`: every field of the four steps. */
 export const NewProjectDraftSchema = z.object({
-  name: z.string().trim().min(1).max(160),
+  name: z.string().trim().min(1).max(120),
   clientId: uuid.nullable(),
   projectKind: ProjectKindSchema.nullable(),
   projectType: z.string().trim().max(120),
@@ -110,10 +110,13 @@ export const NewProjectDraftSchema = z.object({
   coverDriveFileId: z.string().max(200).nullable(),
   flowId: uuid.nullable(),
   initialWorkflowId: uuid.nullable(),
-  initialPhaseIds: z.array(uuid),
+  initialPhaseIds: z.array(uuid).max(50),
   managerId: uuid.nullable(),
   coordinatorId: uuid.nullable(),
-  supportIds: z.array(uuid),
+  supportIds: z.array(uuid).max(50),
+  newClientName: z.string().trim().min(1).max(160).nullable().optional(),
+  originStaffId: uuid.nullable().optional(),
+  prospectId: uuid.nullable().optional(),
 });
 
 /** `uploadObraPhotoAction` takes a `FormData` with the project id and the image. */

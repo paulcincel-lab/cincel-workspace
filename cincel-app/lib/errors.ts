@@ -195,6 +195,8 @@ function codeText(code: string, context: ActionErrorContext): string {
       return "Ya tienes una solicitud en esas fechas.";
     case "NOT_IMPLEMENTED":
       return "Esta función todavía no está disponible.";
+    case "BILLING_UNAVAILABLE":
+      return "No pudimos conectar con el servicio de facturación. Intenta de nuevo en unos minutos.";
     case "RATE_LIMITED":
       if (context.area === "calendario") return "Demasiadas solicitudes. Intenta de nuevo en unos minutos.";
       return context.area === "gmail"

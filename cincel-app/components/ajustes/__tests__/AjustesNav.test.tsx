@@ -28,7 +28,9 @@ const ORGANIZATION = [
   "Permisos",
   "Importar de monday",
   "Google",
+  "Facturación",
   "Proyectos eliminados",
+  "Consumo",
 ];
 
 const NONE: AjustesVisibleSegments = {
@@ -43,7 +45,9 @@ const NONE: AjustesVisibleSegments = {
   permisos: false,
   monday: false,
   google: false,
+  facturacion: false,
   eliminados: false,
+  consumo: false,
 };
 
 function linkNames(): string[] {
@@ -65,6 +69,17 @@ describe("AjustesNav", () => {
     for (const label of ["Permisos", "General", "Estatus"]) {
       expect(screen.queryByRole("link", { name: new RegExp(`^${label}`) })).toBeNull();
     }
+  });
+
+  it("lists Mi consumo only when the usage policy allows it (#1190)", () => {
+    const { unmount } = render(<AjustesNav active="perfil" isAdmin={false} />);
+    expect(screen.queryByRole("link", { name: "Mi consumo" })).toBeNull();
+    unmount();
+
+    render(<AjustesNav active="mi-consumo" isAdmin={false} showMiConsumo />);
+    const link = within(screen.getByRole("list", { name: "Personal" })).getByRole("link", { name: "Mi consumo" });
+    expect(link.getAttribute("href")).toBe("/ajustes/mi-consumo");
+    expect(link.getAttribute("aria-current")).toBe("page");
   });
 
   it("omits every Organización item when the segments say so, even for isAdmin", () => {

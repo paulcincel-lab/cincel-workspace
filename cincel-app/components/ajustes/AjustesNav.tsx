@@ -22,8 +22,8 @@ import { SOPORTE_ENABLED } from "@/lib/soporte/flags";
 import { cn } from "@/lib/utils";
 
 export type AjustesNavKey =
-  | "perfil" | "apariencia" | "notificaciones" | "integraciones" | "solicitudes"
-  | "general" | "tema" | "menu" | "horario" | "etapas" | "flujos" | "puestos" | "estatus" | "permisos" | "monday" | "google" | "eliminados";
+  | "perfil" | "apariencia" | "notificaciones" | "integraciones" | "solicitudes" | "mi-consumo"
+  | "general" | "tema" | "menu" | "horario" | "etapas" | "flujos" | "puestos" | "estatus" | "permisos" | "monday" | "google" | "facturacion" | "eliminados" | "consumo";
 
 export type AjustesNavProps = {
   active: AjustesNavKey;
@@ -35,6 +35,11 @@ export type AjustesNavProps = {
    * Flow's pages exist).
    */
   segments?: AjustesVisibleSegments;
+  /**
+   * Whether "Mi consumo" is listed (#1190): the result of `canSeeOwnUsage`, resolved
+   * on the server like the page guard. Hidden when absent.
+   */
+  showMiConsumo?: boolean;
 };
 
 type PersonalKey = Exclude<AjustesNavKey, AjustesAdminSegment>;
@@ -45,7 +50,13 @@ const PERSONAL_ITEMS: ReadonlyArray<{ key: PersonalKey; label: string }> = [
   { key: "notificaciones", label: "Notificaciones" },
   { key: "integraciones", label: "Gmail, calendario y Cutto" },
   ...(SOPORTE_ENABLED ? [{ key: "solicitudes" as const, label: "Mis solicitudes" }] : []),
+  { key: "mi-consumo", label: "Mi consumo" },
 ];
+
+/** The personal items the viewer sees: "Mi consumo" only when the policy allows it (#1190). */
+function visiblePersonalItems(showMiConsumo: boolean) {
+  return PERSONAL_ITEMS.filter((item) => item.key !== "mi-consumo" || showMiConsumo);
+}
 
 const ORGANIZATION_ITEMS: ReadonlyArray<{ key: AjustesAdminSegment; label: string }> = [
   { key: "general", label: "General" },
@@ -59,7 +70,9 @@ const ORGANIZATION_ITEMS: ReadonlyArray<{ key: AjustesAdminSegment; label: strin
   { key: "permisos", label: "Permisos" },
   { key: "monday", label: "Importar de monday" },
   { key: "google", label: "Google" },
+  { key: "facturacion", label: "Facturación" },
   { key: "eliminados", label: "Proyectos eliminados" },
+  { key: "consumo", label: "Consumo" },
 ];
 
 const AJUSTES_NAV_KEYS: ReadonlySet<string> = new Set<string>([
@@ -114,15 +127,17 @@ export const ADMIN_GROUP_LABEL = "Despacho · Admin";
  */
 function AjustesNavSelect({
   active,
+  personal,
   organization,
 }: {
   active: AjustesNavKey;
+  personal: ReadonlyArray<{ key: PersonalKey; label: string }>;
   organization: ReadonlyArray<{ key: AjustesAdminSegment; label: string }>;
 }) {
   const router = useRouter();
   const id = useId();
   const items = Object.fromEntries(
-    [...PERSONAL_ITEMS, ...organization].map((item) => [item.key, item.label]),
+    [...personal, ...organization].map((item) => [item.key, item.label]),
   ) as Record<string, string>;
   return (
     <div data-slot="ajustes-nav-select" className="flex flex-col gap-1.5 md:hidden">
@@ -142,7 +157,7 @@ function AjustesNavSelect({
         <SelectContent>
           <SelectGroup>
             <SelectLabel>{PERSONAL_GROUP_LABEL}</SelectLabel>
-            {PERSONAL_ITEMS.map((item) => (
+            {personal.map((item) => (
               <SelectItem key={item.key} value={item.key}>
                 {item.label}
               </SelectItem>
@@ -171,7 +186,8 @@ function AjustesNavSelect({
  * the capability of their segment (absent from the DOM otherwise). Below
  * `md` the same items are a `Select` "Sección" above the content.
  */
-export function AjustesNav({ active, isAdmin, segments }: AjustesNavProps) {
+export function AjustesNav({ active, isAdmin, segments, showMiConsumo = false }: AjustesNavProps) {
+  const personal = visiblePersonalItems(showMiConsumo);
   const organization = ORGANIZATION_ITEMS.filter((item) => isSegmentVisible(item.key, isAdmin, segments));
   const id = useId();
   const personalId = `${id}-personal`;
@@ -179,14 +195,14 @@ export function AjustesNav({ active, isAdmin, segments }: AjustesNavProps) {
 
   return (
     <>
-      <AjustesNavSelect active={active} organization={organization} />
+      <AjustesNavSelect active={active} personal={personal} organization={organization} />
       <nav aria-label="Secciones de ajustes" className="hidden md:flex w-[220px] flex-col gap-[18px]">
         <div className="flex flex-col gap-0.5">
           <h2 id={personalId} className={GROUP_LABEL_CLASS}>
             {PERSONAL_GROUP_LABEL}
           </h2>
           <ul aria-labelledby={personalId} className="flex flex-col gap-0.5">
-            {PERSONAL_ITEMS.map((item) => (
+            {personal.map((item) => (
               <NavItem key={item.key} href={ajustesHref(item.key)} label={item.label} active={active === item.key} />
             ))}
           </ul>

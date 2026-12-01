@@ -15,6 +15,7 @@ import {
   canManageGeneralSettings,
   canManageTimeTracking,
   canSeeAdminData,
+  canViewBilling,
   canViewSensitiveStaffData,
   canViewTeamHours,
 } from "@/lib/auth/permissions";
@@ -54,6 +55,7 @@ const TABLE: Array<[string, Capability, Set<SystemAccessRole>]> = [
   ["canViewTeamHours", canViewTeamHours, ADMIN_OR_DIRECCION],
   ["canDecideVacations", canDecideVacations, ADMIN_OR_DIRECCION],
   ["canSeeAdminData", canSeeAdminData, ADMIN_ONLY],
+  ["canViewBilling", canViewBilling, ADMIN_ONLY],
 ];
 
 describe("redesign capabilities role table", () => {

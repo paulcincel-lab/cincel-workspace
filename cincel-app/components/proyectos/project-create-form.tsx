@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/shadcn/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/shadcn/select";
 import { ProjectAdminFields, projectAdminPatch, type ProjectAdminValue } from "@/components/proyectos/ProjectAdminFields";
 import { PhaseChecklist } from "@/components/tareas/PhaseChecklist";
+import { etapasOfFlow } from "@/lib/project-flow/flow-etapas";
 import type { ProjectCreateInput, ProjectCreateStartOptions } from "@/lib/types/core";
 
 /**
@@ -73,12 +74,18 @@ export type ProjectStartChoice = {
 
 const UNTOUCHED_START: ProjectStartChoice = { uncheckedPhaseIds: new Set() };
 
-/** The etapa the form shows: the picked one, else the default. */
+/** The etapas "Etapa inicial" offers: only the ones the chosen (else default) flow has. */
+export function startEtapasOf(options: ProjectCreateStartOptions, choice: ProjectStartChoice) {
+  const flow = choice.flowId ? options.flows?.find((f) => f.id === choice.flowId) : options.flows?.find((f) => f.isDefault);
+  return flow?.workflowIds ? etapasOfFlow(options.etapas, flow.workflowIds) : options.etapas;
+}
+
+/** The etapa the form shows: the picked one if the flow has it, else the flow's default. */
 export function selectedStartEtapa(options: ProjectCreateStartOptions, choice: ProjectStartChoice) {
   const flow = choice.flowId ? options.flows?.find((f) => f.id === choice.flowId) : undefined;
   const fallback = flow ? flow.defaultWorkflowId : options.defaultWorkflowId;
   const id = choice.workflowId === undefined ? fallback : choice.workflowId;
-  return id ? (options.etapas.find((t) => t.id === id) ?? null) : null;
+  return id ? (startEtapasOf(options, choice).find((t) => t.id === id) ?? null) : null;
 }
 
 /**
@@ -187,8 +194,9 @@ export function ProjectStartFields({
   onChange: (value: ProjectStartChoice) => void;
 }) {
   const etapa = selectedStartEtapa(options, value);
+  const flowEtapas = startEtapasOf(options, value);
   const items: Record<string, string> = {
-    ...Object.fromEntries(options.etapas.map((t) => [t.id, t.name])),
+    ...Object.fromEntries(flowEtapas.map((t) => [t.id, t.name])),
     [NO_ETAPA]: "Ninguno",
   };
 
@@ -249,7 +257,7 @@ export function ProjectStartFields({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {options.etapas.map((t) => (
+            {flowEtapas.map((t) => (
               <SelectItem key={t.id} value={t.id}>
                 {t.name}
               </SelectItem>

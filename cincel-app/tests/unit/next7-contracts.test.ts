@@ -14,7 +14,6 @@ import {
 } from "@/lib/metering/schemas";
 import { USAGE_FEATURES, usageLimitDedupeKey } from "@/lib/metering/types";
 import { canSeeOwnUsage } from "@/lib/metering/visibility";
-import * as metering from "@/lib/repositories/metering-repository";
 import * as ledgerRepo from "@/lib/repositories/vacation-ledger-repository";
 import * as locationRepo from "@/lib/repositories/work-location-repository";
 import { DEFAULT_WORK_LOCATION_SETTINGS, StoredWorkLocationSettingsSchema } from "@/lib/time-tracking/work-location-settings";
@@ -39,15 +38,6 @@ describe("Consumo", () => {
     expect(await client.getBillingSummary({ from: "2026-12-01", to: "2026-12-31" })).toMatchObject({ totalMxn: 0, lineItems: [] });
     expect(await client.listInvoices({ limit: 10 })).toEqual({ invoices: [], nextCursor: null });
     expect(await client.getUsage({ from: "2026-12-01", to: "2026-12-31", groupBy: ["day"] })).toEqual([]);
-  });
-
-  it("the repository reads are empty and the writes are NOT_IMPLEMENTED", async () => {
-    expect(await metering.getLatestBillingSnapshot({ from: "2026-12-01", to: "2026-12-31" })).toBeNull();
-    expect(await metering.listUsageDaily({ from: "2026-12-01", to: "2026-12-31" })).toEqual([]);
-    expect(await metering.listUsageLimits()).toEqual([]);
-    expect(await metering.getUsageVisibilityOverride("s1")).toBe("hereda");
-    expect(await metering.upsertUsageDaily([])).toEqual(NOT_IMPLEMENTED);
-    expect(await metering.upsertUsageLimit({ staffId: null, monthlyTokens: 1000 })).toEqual(NOT_IMPLEMENTED);
   });
 
   it("the default policy shows usage to nobody and parses", () => {

@@ -140,7 +140,7 @@ describe.skipIf(!url)("permissions matrix (test DB)", async () => {
       digest: expect.stringContaining("404"),
     });
     const { default: ProyectosPage } = await import("@/app/(staff)/proyectos/page");
-    await expect(as("direccion", () => ProyectosPage())).rejects.toMatchObject({
+    await expect(as("direccion", () => ProyectosPage({}))).rejects.toMatchObject({
       digest: expect.stringContaining("404"),
     });
 

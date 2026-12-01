@@ -300,3 +300,210 @@ test.describe("Proyectos · etapas", () => {
     await expect(startButton).toBeVisible();
   });
 });
+
+/**
+ * Proyectos v2 (#1219). These flows sit behind the Proyectos v2 flags
+ * (`lib/proyectos-v2/flags.ts`), which stay off until the performance gate, so
+ * they run only when the server under test was built with them on:
+ * `E2E_PROYECTOS_V2=1`.
+ */
+const V2 = process.env.E2E_PROYECTOS_V2 === "1";
+
+/** A client-less project in the given status, with a started Presale stage. */
+async function seedProjectWithStatus(name: string, status: "activo" | "pausado" | "completado"): Promise<string> {
+  return withDb(async (sql) => {
+    const [presale] = await sql<{ id: string }[]>`
+      select id from core.workflows where key = 'presale' and deleted_at is null limit 1`;
+    if (!presale) throw new Error("seeded Presale etapa not found");
+    const [project] = await sql<{ id: string }[]>`
+      insert into core.projects (name, current_workflow_id, status)
+      values (${name}, ${presale.id}, ${status}::core.project_status) returning id`;
+    await sql`insert into core.project_stages (project_id, workflow_id) values (${project.id}, ${presale.id})`;
+    return project.id;
+  });
+}
+
+async function projectStatus(projectId: string): Promise<string> {
+  return withDb(async (sql) => {
+    const [row] = await sql<{ status: string }[]>`select status::text from core.projects where id = ${projectId}`;
+    return row.status;
+  });
+}
+
+test.describe("Proyectos v2 · secciones", () => {
+  test.skip(!V2, "needs the Proyectos v2 flags on (E2E_PROYECTOS_V2=1)");
+
+  test.beforeEach(async ({ page }) => {
+    await seedAuth(page);
+    await loginAsAdmin(page, BASE_URL);
+  });
+
+  test("pause, resume, finish and reopen from the row menu move the project between sections", async ({ page }) => {
+    const name = `Proyecto estados E2E ${RUN_ID}`;
+    const projectId = await seedProjectWithStatus(name, "activo");
+    const q = encodeURIComponent(name);
+
+    await page.goto(`${BASE_URL}/proyectos?estilo=analitico&seccion=en_proceso&q=${q}`, { waitUntil: "domcontentloaded" });
+    const row = page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
+    await expect(row).toBeVisible({ timeout: 30_000 });
+
+    await row.getByRole("button", { name: /Acciones|Más acciones/ }).click();
+    await page.getByRole("menuitem", { name: "Pausar" }).click();
+    await expect.poll(() => projectStatus(projectId), { timeout: 15_000 }).toBe("pausado");
+
+    await row.getByRole("button", { name: /Acciones|Más acciones/ }).click();
+    await page.getByRole("menuitem", { name: "Reanudar" }).click();
+    await expect.poll(() => projectStatus(projectId), { timeout: 15_000 }).toBe("activo");
+
+    await row.getByRole("button", { name: /Acciones|Más acciones/ }).click();
+    await page.getByRole("menuitem", { name: "Marcar como terminado" }).click();
+    await expect.poll(() => projectStatus(projectId), { timeout: 15_000 }).toBe("completado");
+    await expect(row).toHaveCount(0);
+
+    await page.goto(`${BASE_URL}/proyectos?estilo=analitico&seccion=terminados&q=${q}`, { waitUntil: "domcontentloaded" });
+    const finished = page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
+    await expect(finished).toBeVisible({ timeout: 30_000 });
+    await finished.getByRole("button", { name: /Acciones|Más acciones/ }).click();
+    await page.getByRole("menuitem", { name: "Reabrir" }).click();
+    await expect.poll(() => projectStatus(projectId), { timeout: 15_000 }).toBe("activo");
+  });
+
+  test("En proceso and Terminados render in the three Estilos with the section tabs", async ({ page }) => {
+    const activo = `Proyecto en proceso E2E ${RUN_ID}`;
+    const terminado = `Proyecto terminado E2E ${RUN_ID}`;
+    await seedProjectWithStatus(activo, "activo");
+    await seedProjectWithStatus(terminado, "completado");
+
+    for (const estilo of ["analitico", "visual", "esencial"] as const) {
+      await test.step(`En proceso · ${estilo}`, async () => {
+        await page.goto(`${BASE_URL}/proyectos?estilo=${estilo}&seccion=en_proceso&q=${encodeURIComponent(activo)}`, {
+          waitUntil: "domcontentloaded",
+        });
+        await expect(page.getByRole("tab", { name: /^En proceso/ })).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole("tab", { name: /^Terminados/ })).toBeVisible();
+        await expect(page.getByText(activo, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByText(terminado, { exact: true })).toHaveCount(0);
+      });
+      await test.step(`Terminados · ${estilo}`, async () => {
+        await page.goto(`${BASE_URL}/proyectos?estilo=${estilo}&seccion=terminados&q=${encodeURIComponent(terminado)}`, {
+          waitUntil: "domcontentloaded",
+        });
+        await expect(page.getByText(terminado, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByText(activo, { exact: true })).toHaveCount(0);
+      });
+    }
+  });
+
+  test("switching the section keeps the URL shareable and Estilo does not change it", async ({ page }) => {
+    await page.goto(`${BASE_URL}/proyectos?estilo=analitico`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("tab", { name: /^Terminados/ }).click();
+    await expect(page).toHaveURL(/seccion=terminados/, { timeout: 15_000 });
+    await page.getByRole("link", { name: "Visual" }).first().click().catch(() => undefined);
+    await expect(page).toHaveURL(/seccion=terminados/);
+  });
+});
+
+test.describe("Proyectos v2 · Nuevo proyecto", () => {
+  test.skip(!V2, "needs the Proyectos v2 flags on (E2E_PROYECTOS_V2=1)");
+
+  test.beforeEach(async ({ page }) => {
+    await seedAuth(page);
+    await loginAsAdmin(page, BASE_URL);
+  });
+
+  test("?nuevo=1 lands on the page and the 4 steps create a project", async ({ page }) => {
+    const name = `Proyecto wizard E2E ${RUN_ID}`;
+    await page.goto(`${BASE_URL}/proyectos?estilo=analitico&nuevo=1`, { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(/\/proyectos\/nuevo/, { timeout: 30_000 });
+    // The old dialog is not reachable.
+    await expect(page.getByRole("dialog", { name: "Nuevo proyecto" })).toHaveCount(0);
+
+    // Step 1: Información general.
+    await page.getByLabel("Nombre").first().fill(name);
+    await page.getByRole("button", { name: "Siguiente" }).click();
+    // Step 2: Alcance y etapas.
+    await expect(page.getByRole("heading", { name: "Alcance y etapas" })).toBeVisible();
+    await page.getByRole("button", { name: "Siguiente" }).click();
+    // Step 3: Equipo.
+    await expect(page.getByRole("heading", { name: "Equipo" })).toBeVisible();
+    await page.getByRole("button", { name: "Siguiente" }).click();
+    // Step 4: Confirmación.
+    await expect(page.getByRole("heading", { name: "Confirmación" })).toBeVisible();
+    await expect(page.getByText(name, { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Crear proyecto" }).click();
+
+    const projectId = await landedProjectId(page);
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: 30_000 });
+    const rows = await projectFlowRows(projectId);
+    expect(rows.current).toBe("presale");
+  });
+
+  test("#1165: Etapa inicial in the wizard follows the chosen flow and starts only that etapa", async ({ page }) => {
+    const name = `Proyecto 1165 E2E ${RUN_ID}`;
+    await page.goto(`${BASE_URL}/proyectos/nuevo`, { waitUntil: "domcontentloaded" });
+    await page.getByLabel("Nombre").first().fill(name);
+    await page.getByRole("button", { name: "Siguiente" }).click();
+    await expect(page.getByRole("heading", { name: "Alcance y etapas" })).toBeVisible({ timeout: 15_000 });
+    const etapa = page.getByRole("combobox", { name: "Etapa inicial" });
+    await etapa.click();
+    await page.getByRole("option", { name: "Diseño", exact: true }).click();
+    await expect(etapa).toHaveText(/Diseño/);
+    await page.getByRole("button", { name: "Siguiente" }).click();
+    await page.getByRole("button", { name: "Siguiente" }).click();
+    await page.getByRole("button", { name: "Crear proyecto" }).click();
+
+    const projectId = await landedProjectId(page);
+    const rows = await projectFlowRows(projectId);
+    expect(rows.stages).toEqual(["diseno"]);
+    expect(rows.current).toBe("diseno");
+  });
+
+  test("Cancelar returns to Proyectos and clears the draft", async ({ page }) => {
+    await page.goto(`${BASE_URL}/proyectos/nuevo`, { waitUntil: "domcontentloaded" });
+    await page.getByLabel("Nombre").first().fill(`Borrador E2E ${RUN_ID}`);
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    await expect(page).toHaveURL(/\/proyectos(\?|$)/, { timeout: 15_000 });
+    await page.goto(`${BASE_URL}/proyectos/nuevo`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByLabel("Nombre").first()).toHaveValue("");
+  });
+});
+
+test.describe("Proyectos v2 · barra superior y Jornada", () => {
+  test.skip(!V2, "needs the Proyectos v2 flags on (E2E_PROYECTOS_V2=1)");
+
+  test.beforeEach(async ({ page }) => {
+    await seedAuth(page);
+    await loginAsAdmin(page, BASE_URL);
+    await page.setViewportSize({ width: 1280, height: 800 });
+  });
+
+  test("the top bar has search, notifications, apps and the account menu", async ({ page }) => {
+    await page.goto(`${BASE_URL}/proyectos?estilo=analitico`, { waitUntil: "domcontentloaded" });
+    const bar = page.getByRole("banner");
+    await expect(bar.getByRole("searchbox").or(bar.getByRole("button", { name: /Buscar/ })).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await bar.getByRole("button", { name: /Notificaciones/ }).click();
+    await expect(page.getByRole("link", { name: "Ver todo" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await bar.getByRole("button", { name: /Aplicaciones/ }).click();
+    await expect(page.getByRole("menuitem", { name: /Google Drive/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await bar.getByRole("button", { name: /Cuenta|Menú de cuenta/ }).click();
+    await expect(page.getByRole("menuitem").first()).toBeVisible();
+  });
+
+  test("search opens the command palette", async ({ page }) => {
+    await page.goto(`${BASE_URL}/proyectos?estilo=analitico`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("banner").getByRole("button", { name: /Buscar/ }).first().click();
+    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 15_000 });
+  });
+
+  test("the Jornada card shows its state and a timer", async ({ page }) => {
+    await page.goto(`${BASE_URL}/proyectos?estilo=analitico`, { waitUntil: "domcontentloaded" });
+    const card = page.getByRole("region", { name: "Jornada" });
+    await expect(card).toBeVisible({ timeout: 30_000 });
+    await expect(card.getByText(/En curso|En pausa|Sin iniciar|Cerrada/).first()).toBeVisible();
+    await expect(card.getByText(/\d{1,2}:\d{2}:\d{2}/).first()).toBeVisible();
+  });
+});

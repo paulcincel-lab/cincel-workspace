@@ -17,6 +17,7 @@ import {
   tasks,
   workflows,
   flows,
+  flowTramos,
 } from "@/lib/db/schema";
 import { projectCoverUrl } from "@/lib/proyectos-v2/cover-url";
 import { listHistory, recordChange, recordChanges, recordComment } from "@/lib/repositories/history-repository";
@@ -46,6 +47,7 @@ import { closeAssignClientTask, ensureAssignClientTask } from "@/lib/project-flo
 import { autoStartOnCreate, startChosenOnCreate } from "@/lib/project-flow/auto-start";
 import type { FlowExecutor } from "@/lib/project-flow/db";
 import { FLOW_ERROR, flowError } from "@/lib/project-flow/errors";
+import { isEtapaInFlow } from "@/lib/project-flow/flow-etapas";
 import { parseInput, ProjectCreateInputSchema } from "@/lib/validation/project-flow";
 import {
   PROJECT_RESTORE_DAYS,
@@ -446,6 +448,13 @@ async function resolveCreateFlowId(tx: FlowExecutor, flowId: string | undefined)
   return fallback?.id ?? null;
 }
 
+/** INVALID unless `workflowId` is an etapa of the flow the project follows (the chosen flow, else the default). */
+async function assertEtapaInFlow(tx: FlowExecutor, flowId: string | null, workflowId: string): Promise<void> {
+  if (!flowId) return;
+  const rows = await tx.select({ workflowId: flowTramos.workflowId }).from(flowTramos).where(eq(flowTramos.flowId, flowId));
+  if (!isEtapaInFlow(rows.map((r) => r.workflowId), workflowId)) throw flowError(FLOW_ERROR.INVALID, "startWorkflowId");
+}
+
 /**
  * Create a project with only a name (BE §9.4), in one transaction: the row
  * (no client), the admin task "Asignar cliente y origen", the starting etapa
@@ -464,6 +473,7 @@ export async function createProject(input: ProjectCreateInput, actorId: string):
     projectId = await db.transaction(async (tx) => {
       await assertProjectNameFree(tx, name);
       const chosenFlowId = await resolveCreateFlowId(tx, flowId);
+      if (startWorkflowId) await assertEtapaInFlow(tx, chosenFlowId, startWorkflowId);
       const [row] = await tx
         .insert(projects)
         .values({ name, status: "activo", clientId: null, flowId: chosenFlowId })

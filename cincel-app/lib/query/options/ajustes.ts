@@ -37,6 +37,8 @@ import type {
 import type { WorkflowDetail, WorkflowRef } from "@/lib/types/core";
 import type { AjustesFlujosPageData } from "@/lib/types/flows-admin";
 import { getAjustesMondayPageData } from "@/lib/actions/page-data/ajustes-actions";
+import { getAjustesFacturacionPageData } from "@/lib/actions/page-data/ajustes-actions";
+import type { AjustesFacturacionPageData } from "@/lib/types/billing";
 import type { AjustesMondayPageData } from "@/lib/loaders/ajustes-monday";
 import { seedMondayQueries } from "@/lib/query/options/monday";
 
@@ -241,6 +243,15 @@ export function ajustesMondayOptions() {
       seedMondayQueries(client, data);
       return data;
     },
+    staleTime: STALE.ajustes,
+  });
+}
+
+/** Ajustes › Facturación: the service's answers are cached for 5 minutes on the server, so 5 minutes stale here too. */
+export function ajustesFacturacionOptions() {
+  return queryOptions<AjustesFacturacionPageData>({
+    queryKey: qk.ajustes.page("facturacion"),
+    queryFn: () => getAjustesFacturacionPageData({}),
     staleTime: STALE.ajustes,
   });
 }

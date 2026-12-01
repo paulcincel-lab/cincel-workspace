@@ -26,6 +26,8 @@ import { parseInput } from "@/lib/validation/project-flow";
 import { TeamHoursInputSchema } from "@/lib/validation/redesign";
 import { getSessionAccess } from "@/lib/auth/session";
 import { loadAjustesMonday, type AjustesMondayPageData } from "@/lib/loaders/ajustes-monday";
+import { loadAjustesFacturacion } from "@/lib/loaders/ajustes-facturacion";
+import type { AjustesFacturacionPageData } from "@/lib/types/billing";
 import {
   loadAjustesEstatus,
   loadAjustesPermisos,
@@ -166,4 +168,15 @@ export async function getAjustesPermisosPageData(
 ): Promise<AjustesPermisosPageData> {
   parseInput(EmptyInput, input);
   return loadAjustesPermisos(await requireCapabilityUser());
+}
+
+/**
+ * Ajustes › Facturación: the month's cost, the daily cost, the breakdown and
+ * the invoices from the billing service (cached). FORBIDDEN without `canViewBilling`.
+ */
+export async function getAjustesFacturacionPageData(
+  input: z.input<typeof EmptyInput> = {},
+): Promise<AjustesFacturacionPageData> {
+  parseInput(EmptyInput, input);
+  return loadAjustesFacturacion(await requireCapabilityUser());
 }

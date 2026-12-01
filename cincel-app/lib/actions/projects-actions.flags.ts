@@ -9,5 +9,5 @@ export const IMPLEMENTED = {
   setProjectStatusAction: true,
   setProjectCoverAction: true,
   updateProjectInfoAction: true,
-  createProjectV2Action: false,
+  createProjectV2Action: true,
 } as const;

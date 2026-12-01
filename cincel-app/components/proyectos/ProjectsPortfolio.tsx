@@ -13,6 +13,7 @@ import { ProjectsVisualLayout } from "@/components/widgets/ProjectsVisualLayout"
 import { ProjectsSections } from "@/components/proyectos/ProjectsSections";
 import { ProyectosTerminados } from "@/components/proyectos/ProyectosTerminados";
 import { ProspectosSection } from "@/components/proyectos/ProspectosSection";
+import { NUEVO_PROYECTO_V2_ENABLED } from "@/lib/proyectos-v2/flags";
 import { submitProjectCreateAction, updateProjectAction } from "@/lib/actions/projects-actions";
 import { resolveProspectsCapabilities } from "@/lib/auth/permissions";
 import { PROSPECTOS_ENABLED, PROYECTOS_SECCIONES_ENABLED } from "@/lib/proyectos-v2/flags";
@@ -85,7 +86,8 @@ export function ProjectsPortfolio() {
     setPrevWantsNew(wantsNew);
     if (wantsNew) setNewDismissed(false);
   }
-  const open = canCreateProject && (dialogOpen || (wantsNew && !newDismissed));
+  // With the Nuevo proyecto page on, the dialog is never reachable: "Nuevo proyecto" and `?nuevo=1` go to the page.
+  const open = !NUEVO_PROYECTO_V2_ENABLED && canCreateProject && (dialogOpen || (wantsNew && !newDismissed));
 
   // Admin create options: lazy catalog queries, only for admins and only while the dialog is open.
   const loadAdminOptions = open && canSeeAdminData;
@@ -128,6 +130,10 @@ export function ProjectsPortfolio() {
   });
 
   function openDialog() {
+    if (NUEVO_PROYECTO_V2_ENABLED) {
+      router.push("/proyectos/nuevo");
+      return;
+    }
     setDialogOpen(true);
   }
 
