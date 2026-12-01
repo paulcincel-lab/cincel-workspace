@@ -10,13 +10,7 @@ import type { AuthenticatedUser, TeamMember } from "@/lib/auth/auth-service";
 import { canManageProspects } from "@/lib/auth/permissions";
 import { PERMISSIONS_MODULES_REGISTRY } from "@/lib/auth/permissionsRegistry";
 import { SYSTEM_ACCESS_ROLES, type SystemAccessRole } from "@/lib/data/roles";
-import {
-  loadPortfolioTrend,
-  loadProspectos,
-  loadProyectoFotos,
-  loadProyectosCounts,
-  loadTerminados,
-} from "@/lib/loaders/proyectos-v2";
+import { loadProspectos } from "@/lib/loaders/proyectos-v2";
 import * as flags from "@/lib/proyectos-v2/flags";
 import { SOPORTE_GITHUB_ENABLED } from "@/lib/soporte/flags";
 import { THEME_IDS, THEME_PRESETS } from "@/lib/ui/themes";
@@ -36,7 +30,6 @@ function userWith(role: SystemAccessRole): AuthenticatedUser {
   return { member, email: "prueba@example.test", access: role };
 }
 
-const NOT_IMPLEMENTED = { ok: false, error: "NOT_IMPLEMENTED" };
 
 describe("flags", () => {
   it("keeps the five flags off", () => {
@@ -97,37 +90,11 @@ describe("labels and inputs", () => {
 });
 
 describe("loader stubs", () => {
-  const user = userWith("Administrador");
 
   it("return safe empty defaults", async () => {
-    expect(await loadProyectosCounts(user)).toEqual({ prospectos: 0, en_proceso: 0, terminados: 0 });
-    expect((await loadPortfolioTrend(user)).points).toEqual([]);
-    const prospectos = await loadProspectos(user, { q: "", stage: null });
+    // Without `canManageProspects` the loader returns nothing and never reads the database.
+    const prospectos = await loadProspectos(userWith("Colaborador"), { q: "", stage: null });
     expect(prospectos.rows).toEqual([]);
     expect(prospectos.kpis.count).toBe(0);
-    expect(await loadTerminados(user, { q: "", responsable: null, incluirCancelados: false })).toEqual({ rows: [] });
-    expect(await loadProyectoFotos(user, { id: "p1" })).toEqual({ photos: [], coverDriveFileId: null });
-  });
-});
-
-describe("action stubs", () => {
-  const id = "00000000-0000-0000-0000-000000000001";
-
-  it("answer NOT_IMPLEMENTED", async () => {
-    const prospects = await import("@/lib/actions/prospects-actions");
-    expect(await prospects.createProspectAction({ name: "Casa" })).toEqual(NOT_IMPLEMENTED);
-    expect(await prospects.updateProspectAction({ id, patch: {} })).toEqual(NOT_IMPLEMENTED);
-    expect(await prospects.deleteProspectAction({ id })).toEqual(NOT_IMPLEMENTED);
-    expect(await prospects.restoreProspectAction({ id })).toEqual(NOT_IMPLEMENTED);
-    expect(await prospects.promoteProspectAction({ id })).toEqual(NOT_IMPLEMENTED);
-    const photos = await import("@/lib/actions/project-photos-actions");
-    expect(await photos.uploadObraPhotoAction(new FormData())).toEqual(NOT_IMPLEMENTED);
-  });
-
-  it("answer NOT_IMPLEMENTED for the project writes", { timeout: 120_000 }, async () => {
-    const projects = await import("@/lib/actions/projects-actions");
-    expect(await projects.setProjectStatusAction({ id, change: "pausar" })).toEqual(NOT_IMPLEMENTED);
-    expect(await projects.setProjectCoverAction({ id, driveFileId: null })).toEqual(NOT_IMPLEMENTED);
-    expect(await projects.updateProjectInfoAction({ id, patch: {} })).toEqual(NOT_IMPLEMENTED);
   });
 });

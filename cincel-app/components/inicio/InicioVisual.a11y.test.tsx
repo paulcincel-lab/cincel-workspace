@@ -106,6 +106,6 @@ describe("InicioVisual accessibility", () => {
   it("makes the hero a labelled section with decorative avatars", () => {
     renderVisual();
     const hero = screen.getByRole("region", { name: "Saludo" });
-    expect(hero.querySelector('[data-slot="avatar-stack"]')?.getAttribute("aria-hidden")).toBe("true");
+    expect(hero.querySelector('[data-slot="avatar-group"]')?.getAttribute("aria-hidden")).toBe("true");
   });
 });

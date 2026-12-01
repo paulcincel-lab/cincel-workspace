@@ -39,6 +39,8 @@ const ENFORCED: Record<string, (user: AuthenticatedUser | null) => unknown> = {
   portal: permissions.resolvePortalCapabilities,
   support: permissions.resolveSupportCapabilities,
   prospects: permissions.resolveProspectsCapabilities,
+  usage: permissions.resolveUsageCapabilities,
+  billing: permissions.resolveBillingCapabilities,
 };
 
 const DEFAULTS = buildDefaultPermissionsState();

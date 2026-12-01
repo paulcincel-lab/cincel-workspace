@@ -9,8 +9,11 @@ import type { AuthenticatedUser } from "@/lib/auth/auth-service";
 import {
   canManageAppearance,
   canManageGeneralSettings,
+  canDecideVacations,
   canManageTimeTracking,
+  canViewBilling,
   canViewTeamHours,
+  canViewUsage,
 } from "@/lib/auth/permissions";
 
 export type AjustesAdminSegment =
@@ -18,6 +21,8 @@ export type AjustesAdminSegment =
   | "tema"
   | "menu"
   | "horario"
+  | "ubicaciones"
+  | "vacaciones"
   | "etapas"
   | "flujos"
   | "puestos"
@@ -25,13 +30,17 @@ export type AjustesAdminSegment =
   | "permisos"
   | "monday"
   | "google"
-  | "eliminados";
+  | "facturacion"
+  | "eliminados"
+  | "consumo";
 
 export const AJUSTES_ADMIN_SEGMENTS: readonly AjustesAdminSegment[] = [
   "general",
   "tema",
   "menu",
   "horario",
+  "ubicaciones",
+  "vacaciones",
   "etapas",
   "flujos",
   "puestos",
@@ -39,7 +48,9 @@ export const AJUSTES_ADMIN_SEGMENTS: readonly AjustesAdminSegment[] = [
   "permisos",
   "monday",
   "google",
+  "facturacion",
   "eliminados",
+  "consumo",
 ];
 
 export type AjustesSegmentCapability = (user: AuthenticatedUser) => boolean;
@@ -68,6 +79,10 @@ export const AJUSTES_SEGMENT_CAPABILITY: Readonly<Record<AjustesAdminSegment, Aj
   // Ajustes › Menú: which menu elements are visible to everyone; administrators only.
   menu: (user) => isSettingsAdministrator(user),
   horario: (user) => canManageTimeTracking(user) || canViewTeamHours(user),
+  // Ajustes › Ubicaciones (#1193): sites, rules, defaults and privacy of the work location; Administrador, like Control de horario settings.
+  ubicaciones: (user) => canManageTimeTracking(user),
+  // Ajustes › Vacaciones (#1192): the same people who decide vacations.
+  vacaciones: (user) => canDecideVacations(user),
   etapas: (user) => PROJECT_FLOW_SETTINGS_PAGES.etapas && isSettingsAdministrator(user),
   // Ajustes › Flujos: same rule as Etapas y fases (it edits how those etapas chain).
   flujos: (user) => PROJECT_FLOW_SETTINGS_PAGES.etapas && isSettingsAdministrator(user),
@@ -76,8 +91,12 @@ export const AJUSTES_SEGMENT_CAPABILITY: Readonly<Record<AjustesAdminSegment, Aj
   permisos: (user) => isSettingsAdministrator(user),
   monday: (user) => isSettingsAdministrator(user),
   google: (user) => isSettingsAdministrator(user),
+  // Ajustes › Facturación (#1188): `canViewBilling`, Administrador by default.
+  facturacion: (user) => canViewBilling(user),
   // "Proyectos eliminados" (#1050): restore within 30 days, admins only.
   eliminados: (user) => isSettingsAdministrator(user),
+  // Ajustes › Consumo (#1189): usage metering, `canViewUsage` (Administrador by default).
+  consumo: (user) => canViewUsage(user),
 };
 
 export type AjustesVisibleSegments = Readonly<Record<AjustesAdminSegment, boolean>>;

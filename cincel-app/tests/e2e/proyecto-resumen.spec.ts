@@ -266,3 +266,86 @@ test.describe("Proyecto · Resumen Visual (#995)", () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });
+
+/**
+ * Resumen v2 (#1219). Behind `RESUMEN_V2_ENABLED`, which stays off until the
+ * performance gate, so it runs only with `E2E_PROYECTOS_V2=1`. The photo
+ * upload talks to Drive, so it also needs `E2E_DRIVE=1` (dev site only).
+ */
+const V2 = process.env.E2E_PROYECTOS_V2 === "1";
+const DRIVE = process.env.E2E_DRIVE === "1";
+
+test.describe("Proyecto · Resumen v2", () => {
+  test.skip(!V2, "needs the Proyectos v2 flags on (E2E_PROYECTOS_V2=1)");
+
+  test.beforeEach(async ({ page }) => {
+    await seedAuth(page);
+    await loginAsAdmin(page, BASE_URL);
+  });
+
+  test("Visual Resumen shows every section of the proposal", async ({ page }) => {
+    await page.goto(`${BASE_URL}/proyectos/${projectId}?estilo=visual`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { level: 1, name: PROJECT_NAME })).toBeVisible({ timeout: 30_000 });
+    // Header: status badge and the tabs.
+    await expect(page.getByText("En curso", { exact: true }).first()).toBeVisible();
+    for (const section of [
+      "Información general",
+      "Cliente",
+      "Fotos de obra",
+      "Equipo",
+      "Tareas por estatus",
+      "Avance por etapa",
+      "Lo que sigue",
+      "Actividad reciente",
+    ]) {
+      await expect(page.getByRole("heading", { name: new RegExp(section) }).first()).toBeVisible();
+    }
+    // A project without photos invites to upload.
+    await expect(page.getByText("Sube fotos de obra")).toBeVisible();
+  });
+
+  test("Esencial and Analítico gain Información general and Cliente", async ({ page }) => {
+    for (const estilo of ["esencial", "analitico"] as const) {
+      await page.goto(`${BASE_URL}/proyectos/${projectId}?estilo=${estilo}`, { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("heading", { name: /Información general/ }).first()).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole("heading", { name: /^Cliente/ }).first()).toBeVisible();
+    }
+  });
+
+  test("the task chips link to the project's Tareas tab", async ({ page }) => {
+    await page.goto(`${BASE_URL}/proyectos/${projectId}?estilo=visual`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("link", { name: /tareas? abiertas?/ }).first().click();
+    await expect(page).toHaveURL(new RegExp(`/proyectos/${projectId}/tareas`), { timeout: 30_000 });
+  });
+
+  test("Ficha edits the new project fields and Resumen shows them", async ({ page }) => {
+    const description = `Descripción E2E ${Date.now()}`;
+    await page.goto(`${BASE_URL}/proyectos/${projectId}/ficha`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Editar" }).click();
+    await page.getByLabel("Descripción").fill(description);
+    await page.getByRole("button", { name: "Guardar", exact: true }).click();
+    await expect(page.getByText(description)).toBeVisible({ timeout: 15_000 });
+
+    await page.goto(`${BASE_URL}/proyectos/${projectId}?estilo=visual`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByText(description)).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("uploads a site photo and sets it as cover", async ({ page }) => {
+    test.skip(!DRIVE, "uploads to Drive: run on the dev site with E2E_DRIVE=1");
+    await page.goto(`${BASE_URL}/proyectos/${projectId}/archivos`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: /Fotos de obra/ }).first().click();
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    await page.locator('input[type="file"]').first().setInputFiles({ name: "obra-e2e.png", mimeType: "image/png", buffer: png });
+    await expect(page.getByRole("img", { name: /obra-e2e/ }).first()).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Usar como portada" }).first().click();
+
+    await page.goto(`${BASE_URL}/proyectos?estilo=visual&q=${encodeURIComponent(PROJECT_NAME)}`, {
+      waitUntil: "domcontentloaded",
+    });
+    const card = page.locator(`[data-slot="project-card"][data-project="${projectId}"]`);
+    await expect(card.locator(`img[src*="/api/proyectos/${projectId}/cover"]`)).toBeVisible({ timeout: 30_000 });
+  });
+});

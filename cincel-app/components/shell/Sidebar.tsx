@@ -19,6 +19,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/shadcn/sidebar";
+import { TOPBAR_ENABLED } from "@/lib/proyectos-v2/flags";
 import { useGeneralSettings } from "@/lib/settings/use-general-settings";
 import { useNavBadges, withNavBadges } from "@/lib/shell/nav-badges";
 import { isNavKeyVisible, NAV_JORNADA_KEY, NAV_PROYECTOS_SUBMENU_KEY, NAV_SEARCH_KEY, NAV_TAREAS_SUBMENU_KEY } from "@/lib/shell/nav-visibility";
@@ -187,7 +188,7 @@ export function Sidebar({ nav, activeKey, session, today, slots = {} }: SidebarP
                       <SidebarMenuButton className="h-8 gap-2.5 text-[13.5px]" render={<Link href={etapa.href} />}>
                         <span
                           aria-hidden="true"
-                          className="size-[9px] shrink-0 rounded-[3px]"
+                          className="size-[9px] shrink-0 rounded-full"
                           style={{ background: etapa.colorVar }}
                         />
                         <span>{etapa.name}</span>
@@ -211,6 +212,7 @@ export function Sidebar({ nav, activeKey, session, today, slots = {} }: SidebarP
             </SidebarMenu>
           </nav>
         ) : null}
+        {TOPBAR_ENABLED ? null : (
         <div className="flex items-center gap-2.5 px-2.5 py-2" data-slot="sidebar-user">
           <AvatarMenu session={session} />
           <span className="flex min-w-0 flex-1 flex-col leading-tight">
@@ -224,6 +226,7 @@ export function Sidebar({ nav, activeKey, session, today, slots = {} }: SidebarP
             {session.role ? <span className="truncate text-xs text-sidebar-foreground/80">{session.role}</span> : null}
           </span>
         </div>
+        )}
       </SidebarFooter>
     </SidebarPrimitive>
   );

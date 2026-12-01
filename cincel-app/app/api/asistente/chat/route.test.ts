@@ -33,6 +33,12 @@ vi.mock("@/lib/assistant/provider", () => ({
   isAssistantConfigured: () => process.env.LLM_BASE_URL != null && process.env.LLM_API_KEY != null,
 }));
 
+const { limitResponseMock } = vi.hoisted(() => ({ limitResponseMock: vi.fn() }));
+vi.mock("@/lib/metering/limit-guard", () => ({
+  assistantLimitResponse: limitResponseMock,
+  evaluateLimitsAfterTurn: vi.fn().mockResolvedValue(undefined),
+}));
+
 import { POST } from "./route";
 import { ASSISTANT_TOOLS } from "@/lib/assistant/tools";
 import type { AuthenticatedUser } from "@/lib/auth/auth-service";
@@ -67,6 +73,8 @@ beforeEach(() => {
   getSessionMock.mockReset();
   requireCapabilityUserMock.mockReset();
   requireCapabilityUserMock.mockResolvedValue(userWithAccess("Administrador"));
+  limitResponseMock.mockReset();
+  limitResponseMock.mockResolvedValue(null);
   streamTextMock.mockReset();
   streamTextMock.mockReturnValue({
     toUIMessageStreamResponse: () => new Response("stream"),
@@ -87,6 +95,17 @@ describe("POST /api/asistente/chat", () => {
     getSessionMock.mockResolvedValue({ user: { id: "u1" } });
     const res = await POST(req({ messages: [] }) as never);
     expect(res.status).toBe(503);
+    expect(streamTextMock).not.toHaveBeenCalled();
+  });
+
+  it("answers with the limit message and never calls the model when the monthly limit is reached", async () => {
+    process.env.LLM_BASE_URL = "http://llm";
+    process.env.LLM_API_KEY = "k";
+    getSessionMock.mockResolvedValue({ user: { id: "u1" } });
+    limitResponseMock.mockResolvedValue(new Response("Se alcanzó el límite mensual del asistente. Habla con administración."));
+
+    const res = await POST(req({ messages: [] }) as never);
+    expect(await res.text()).toContain("Se alcanzó el límite mensual del asistente. Habla con administración.");
     expect(streamTextMock).not.toHaveBeenCalled();
   });
 

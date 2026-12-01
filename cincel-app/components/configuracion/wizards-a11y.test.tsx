@@ -49,7 +49,7 @@ vi.mock("@/lib/actions/workspace-access-actions", () => ({
 
 import { GoogleSetupWizard } from "./GoogleSetupWizard";
 import { MondayImportWizard } from "./monday-import/MondayImportWizard";
-import { WIZARD_STEPPER_CONTRAST_PAIRS } from "./WizardStepper";
+import { STEPPER_CONTRAST_PAIRS } from "../widgets/Stepper";
 import { CONTRAST_PAIRS, checkContrast } from "@/lib/ui/contrast";
 import { qk } from "@/lib/query/keys";
 import { createTestQueryClient, renderWithQueryClient } from "@/lib/query/test-utils";
@@ -199,7 +199,7 @@ describe("first-login wizards: stepper", () => {
 describe("first-login wizards: stepper colors", () => {
   it("paints text only with pairs of lib/ui/contrast.ts", () => {
     const known = new Set(CONTRAST_PAIRS.map((pair) => pair.pair));
-    for (const pair of WIZARD_STEPPER_CONTRAST_PAIRS) expect(known.has(pair)).toBe(true);
+    for (const pair of STEPPER_CONTRAST_PAIRS) expect(known.has(pair)).toBe(true);
   });
 
   for (const theme of THEME_IDS) {
@@ -207,7 +207,7 @@ describe("first-login wizards: stepper colors", () => {
       it(`every stepper pair passes in ${theme} ${mode}`, () => {
         const results = checkContrast(THEME_PRESETS[theme].tokens, mode);
         const failing = results.filter(
-          (result) => (WIZARD_STEPPER_CONTRAST_PAIRS as readonly string[]).includes(result.pair) && !result.ok,
+          (result) => (STEPPER_CONTRAST_PAIRS as readonly string[]).includes(result.pair) && !result.ok,
         );
         expect(failing).toEqual([]);
       });
@@ -217,7 +217,7 @@ describe("first-login wizards: stepper colors", () => {
 
 describe("first-login wizards: guard (FE §15.3, §18 items 12 and 15)", () => {
   const files = [
-    "components/configuracion/WizardStepper.tsx",
+    "components/widgets/Stepper.tsx",
     "components/configuracion/GoogleSetupWizard.tsx",
     "components/configuracion/monday-import/MondayImportWizard.tsx",
   ];

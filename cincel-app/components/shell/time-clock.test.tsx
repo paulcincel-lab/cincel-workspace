@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { qk } from "@/lib/query/keys";
+import type { WorkLocationPickerData } from "@/lib/types/work-location";
 import { createTestQueryClient, renderWithQueryClient, type RenderWithQueryClientResult } from "@/lib/query/test-utils";
 import type { TodayStatus } from "@/lib/types/redesign";
 
@@ -18,6 +19,8 @@ const actions = vi.hoisted(() => ({
   clockOutAction: vi.fn(),
   fetchTeamHoursAction: vi.fn(),
   fetchMyWeekHoursAction: vi.fn(),
+  changeLocationAction: vi.fn(),
+  fetchWorkLocationPickerAction: vi.fn(),
 }));
 vi.mock("@/lib/actions/time-tracking-actions", () => actions);
 
@@ -32,6 +35,8 @@ const flags = vi.hoisted(() => ({
     clockOutAction: true,
     fetchTeamHoursAction: true,
     fetchMyWeekHoursAction: true,
+    changeLocationAction: true,
+    fetchWorkLocationPickerAction: true,
   } as Record<string, boolean>,
 }));
 vi.mock("@/lib/actions/time-tracking-actions.flags", () => flags);
@@ -184,6 +189,31 @@ describe("TimeClock ticking", () => {
     expect(screen.getByRole("timer").textContent).toBe("00:00:03");
   });
 
+  it("stops ticking while the tab is hidden and catches up when it shows", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    renderClock(<TimeClock />, status({ state: "on", startedAt: NOW.toISOString(), workedSeconds: 60 }));
+    const hidden = vi.spyOn(document, "hidden", "get");
+    try {
+      hidden.mockReturnValue(true);
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      const before = screen.getByRole("timer").textContent;
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByRole("timer").textContent).toBe(before);
+      hidden.mockReturnValue(false);
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(screen.getByRole("timer").textContent).toBe("00:01:05");
+    } finally {
+      hidden.mockRestore();
+    }
+  });
+
   it("does not tick while paused", () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
@@ -201,6 +231,9 @@ describe("TimeClock ticking", () => {
     renderClock(<TimeClock />, status({ state: "on", workedSeconds: 0 }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(TIME_CLOCK_RESYNC_MS);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
     });
     expect(actions.fetchMyTodayAction).toHaveBeenCalledTimes(1);
     expect(screen.getByText("En pausa")).toBeTruthy();
@@ -365,5 +398,97 @@ describe("TimeClock instances share me.today", () => {
     fireEvent.click(screen.getByRole("button", { name: "Registrar entrada" }));
     await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(CLOCK_INVALIDATIONS.length));
     expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([...CLOCK_INVALIDATIONS]);
+  });
+});
+
+const PICKER: WorkLocationPickerData = {
+  ask: "siempre",
+  allowChange: true,
+  verifyEnabled: false,
+  verifyRequired: false,
+  sites: [
+    { id: "site-1", name: "Sede Centro", address: null, kind: "oficina", projectId: null, radiusM: 150, lat: null, lng: null, active: true },
+  ],
+  projects: [{ id: "p-1", name: "Casa Lomas" }],
+  defaultChoice: null,
+};
+
+function renderWithPicker(today: TodayStatus, picker: WorkLocationPickerData = PICKER) {
+  const client = createTestQueryClient();
+  client.setQueryData(qk.me.today(), today, { updatedAt: Date.now() });
+  client.setQueryData(qk.horario.picker(), picker, { updatedAt: Date.now() });
+  return renderWithQueryClient(<TimeClock />, { client });
+}
+
+describe("TimeClock work location (#1193)", () => {
+  it("shows En jornada, the place and the time worked while the day runs", () => {
+    renderWithPicker(
+      status({
+        state: "on",
+        startedAt: "2026-11-07T15:02:00.000Z",
+        workedSeconds: 3 * 3600 + 12 * 60,
+        location: { kind: "home_office", label: "Home office", detail: null, since: "2026-11-07T15:02:00.000Z" },
+        locationAsk: "siempre",
+        allowChangeLocation: true,
+      }),
+    );
+    expect(screen.getByTestId("clock-location").textContent).toBe("En jornada · Home office · 3 h 12 min");
+    expect(screen.getByRole("button", { name: "Cambiar ubicación" })).toBeTruthy();
+  });
+
+  it("hides Cambiar ubicación when the admin turned it off", () => {
+    renderWithPicker(
+      status({ state: "on", workedSeconds: 60, location: { kind: "oficina", label: "Oficina", detail: null, since: "x" }, allowChangeLocation: false }),
+    );
+    expect(screen.queryByRole("button", { name: "Cambiar ubicación" })).toBeNull();
+  });
+
+  it("asks where before registering the entry and sends the answer with it", async () => {
+    actions.clockInAction.mockResolvedValue({ ok: true, data: status({ state: "on", startedAt: "2026-11-07T17:00:00.000Z" }) });
+    renderWithPicker(status({ locationAsk: "siempre" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registrar entrada" }));
+    expect(await screen.findByText("¿Dónde trabajas hoy?", { selector: "[data-slot=dialog-title]" })).toBeTruthy();
+    expect(actions.clockInAction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("radio", { name: "Home office" }));
+    const confirm = screen.getAllByRole("button", { name: "Registrar entrada" }).at(-1) as HTMLElement;
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(actions.clockInAction).toHaveBeenCalledWith({
+        source: "sidebar",
+        location: expect.objectContaining({ kind: "home_office", verification: "sin_verificar" }),
+      }),
+    );
+  });
+
+  it("registers at once when the policy never asks", async () => {
+    actions.clockInAction.mockResolvedValue({ ok: true, data: status({ state: "on", startedAt: "2026-11-07T17:00:00.000Z" }) });
+    renderWithPicker(status({ locationAsk: "nunca" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registrar entrada" }));
+    await waitFor(() => expect(actions.clockInAction).toHaveBeenCalledWith({ source: "sidebar" }));
+  });
+
+  it("registers at once with the default when the policy only asks if it changes", async () => {
+    actions.clockInAction.mockResolvedValue({ ok: true, data: status({ state: "on", startedAt: "2026-11-07T17:00:00.000Z" }) });
+    renderWithPicker(status({ locationAsk: "solo_si_cambia" }), { ...PICKER, ask: "solo_si_cambia", defaultChoice: { kind: "home_office" } });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar entrada" }));
+    await waitFor(() => expect(actions.clockInAction).toHaveBeenCalledWith({ source: "sidebar" }));
+  });
+
+  it("Cambiar ubicación sends the new place to the server", async () => {
+    actions.changeLocationAction.mockResolvedValue({
+      ok: true,
+      data: status({ state: "on", location: { kind: "home_office", label: "Home office", detail: null, since: "x" } }),
+    });
+    renderWithPicker(
+      status({ state: "on", workedSeconds: 60, location: { kind: "oficina", label: "Oficina", detail: null, since: "x" }, allowChangeLocation: true }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar ubicación" }));
+    fireEvent.click(await screen.findByRole("radio", { name: "Home office" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Cambiar ubicación" }).at(-1) as HTMLElement);
+    await waitFor(() =>
+      expect(actions.changeLocationAction).toHaveBeenCalledWith({
+        location: expect.objectContaining({ kind: "home_office" }),
+      }),
+    );
   });
 });

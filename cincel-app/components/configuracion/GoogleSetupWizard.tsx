@@ -11,7 +11,7 @@ import {
   GROUP_MAPPING_INVALIDATIONS,
   groupMappingErrorText,
 } from "@/components/configuracion/GoogleGroupMappings";
-import { WizardStepper } from "@/components/configuracion/WizardStepper";
+import { Stepper } from "@/components/widgets/Stepper";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/alert";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
@@ -261,7 +261,7 @@ export function GoogleSetupWizard() {
   // FE §3.10, frame `BienvenidaGoogle`: the stepper sits above the wizard card.
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-6" data-wizard="google">
-      <WizardStepper steps={GOOGLE_SETUP_STEPS} current={step} />
+      <Stepper steps={GOOGLE_SETUP_STEPS} current={step} />
       <Card className="min-w-0">
         <CardHeader>
           <CardTitle className="text-xl font-semibold">{current.label}</CardTitle>

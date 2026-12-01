@@ -9,6 +9,7 @@ export * from "./catalog";
 export * from "./closing";
 export * from "./db";
 export * from "./errors";
+export * from "./flow-etapas";
 export * from "./flows";
 export * from "./names";
 export * from "./readiness";

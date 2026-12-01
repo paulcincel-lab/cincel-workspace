@@ -4,6 +4,7 @@ import { CircleAlert, Clock, FolderOpen, ListTodo, Plus, type LucideIcon } from 
 import Link from "next/link";
 import { useId, type CSSProperties } from "react";
 
+import { AvatarGroup } from "@/components/v2/status/AvatarGroup";
 import { buttonVariants } from "@/components/ui/shadcn/button";
 import { DistributionWidget } from "@/components/widgets/DistributionWidget";
 import { kpiValueText } from "@/components/widgets/KpiWidget";
@@ -22,7 +23,6 @@ import {
   attentionBlocked,
   attentionCaption,
   attentionMeta,
-  capAvatars,
   dueTodayCaption,
   heroDateLabel,
   heroSentence,
@@ -75,39 +75,9 @@ function etapaColor(etapa: EtapaKey | null | undefined): string {
 
 type AvatarPerson = { id: string; initials: string; etapa: EtapaKey | null };
 
-/** Overlapping initials avatars (decorative: the caption or card text carries the meaning). */
-function AvatarStack({ people, cap, size }: { people: AvatarPerson[]; cap: number; size: "hero" | "card" }) {
-  const { shown, extra } = capAvatars(people, cap);
-  if (shown.length === 0) return null;
-  const box =
-    size === "hero"
-      ? "size-[34px] border-2 border-primary text-xs font-semibold"
-      : "size-[22px] border-2 border-card text-[9px] font-semibold";
-  return (
-    <span aria-hidden="true" data-slot="avatar-stack" className="flex -space-x-2">
-      {shown.map((p) => (
-        <span
-          key={p.id}
-          data-slot="avatar"
-          className={cn("flex shrink-0 items-center justify-center rounded-full", box, etapaTint(p.etapa))}
-        >
-          {p.initials}
-        </span>
-      ))}
-      {extra > 0 ? (
-        <span
-          data-slot="avatar-extra"
-          className={cn(
-            "flex shrink-0 items-center justify-center rounded-full bg-card text-card-foreground",
-            box,
-            size === "hero" && "text-[11px]",
-          )}
-        >
-          +{extra}
-        </span>
-      ) : null}
-    </span>
-  );
+/** People are decorative here: the caption or card text carries the meaning. */
+function decorativePeople(people: AvatarPerson[]) {
+  return people.map((p) => ({ id: p.id, name: p.initials, initials: p.initials }));
 }
 
 // ── Hero ─────────────────────────────────────────────────────────────────────
@@ -160,7 +130,13 @@ function Hero({ data, greeting, renderedAt }: { data: InicioData; greeting: stri
           <>
             <span aria-hidden="true" className="h-14 w-px bg-primary-foreground/25" />
             <div className="flex flex-col gap-2">
-              <AvatarStack people={openShifts.people} cap={HERO_AVATAR_CAP} size="hero" />
+              <AvatarGroup
+                decorative
+                people={decorativePeople(openShifts.people)}
+                cap={HERO_AVATAR_CAP}
+                size="md"
+                className="*:data-[slot=avatar]:ring-primary"
+              />
               <p className="text-[12.5px]">{openShiftsCaption(openShifts.count)}</p>
             </div>
           </>
@@ -574,7 +550,7 @@ function ProjectCard({ item, index }: { item: ProgressItem; index: number }) {
             <span className="truncate text-[12.5px] text-muted-foreground">{projectMeta(item)}</span>
           ) : null}
           <span className="flex flex-wrap items-center gap-2">
-            <AvatarStack people={item.team ?? []} cap={PROJECT_AVATAR_CAP} size="card" />
+            <AvatarGroup decorative people={decorativePeople(item.team ?? [])} cap={PROJECT_AVATAR_CAP} size="sm" />
             <span
               data-slot="project-chip"
               data-tone={chip.tone}

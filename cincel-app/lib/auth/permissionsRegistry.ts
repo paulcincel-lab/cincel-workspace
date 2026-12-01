@@ -25,6 +25,10 @@ import {
   type SupportCapabilities,
   resolveProspectsCapabilitiesFromDefaults,
   type ProspectsCapabilities,
+  resolveBillingCapabilitiesFromDefaults,
+  type BillingCapabilities,
+  resolveUsageCapabilitiesFromDefaults,
+  type UsageCapabilities,
   type PortalCapabilities,
 } from "@/lib/auth/permissions";
 
@@ -550,5 +554,35 @@ export const PERMISSIONS_MODULES_REGISTRY = ([
       },
     ],
     isEnabled: (values) => values.canManageProspects === true,
+  },
+  {
+    id: "billing",
+    name: "Facturación",
+    order: 14,
+    resolver: resolveBillingCapabilitiesFromDefaults,
+    actions: [
+      {
+        id: "canViewBilling",
+        label: "Ver la facturación del despacho en Ajustes",
+        type: "boolean",
+        getValue: (capabilities) => (capabilities as BillingCapabilities).canViewBilling,
+      },
+    ],
+    isEnabled: (values) => values.canViewBilling === true,
+  },
+  {
+    id: "usage",
+    name: "Consumo",
+    order: 15,
+    resolver: resolveUsageCapabilitiesFromDefaults,
+    actions: [
+      {
+        id: "canViewUsage",
+        label: "Ver el consumo del despacho en Ajustes",
+        type: "boolean",
+        getValue: (capabilities) => (capabilities as UsageCapabilities).canViewUsage,
+      },
+    ],
+    isEnabled: (values) => values.canViewUsage === true,
   },
 ] satisfies PermissionsModuleDefinition[]).sort((a, b) => a.order - b.order);

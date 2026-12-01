@@ -25,7 +25,13 @@ import type { AjustesFlujosPageData } from "@/lib/types/flows-admin";
 import { parseInput } from "@/lib/validation/project-flow";
 import { TeamHoursInputSchema } from "@/lib/validation/redesign";
 import { getSessionAccess } from "@/lib/auth/session";
+import { loadAjustesUbicaciones } from "@/lib/loaders/ajustes-ubicaciones";
+import type { AjustesUbicacionesPageData } from "@/lib/types/ajustes-ubicaciones";
 import { loadAjustesMonday, type AjustesMondayPageData } from "@/lib/loaders/ajustes-monday";
+import { loadAjustesFacturacion } from "@/lib/loaders/ajustes-facturacion";
+import type { AjustesFacturacionPageData } from "@/lib/types/billing";
+import { loadAjustesVacaciones } from "@/lib/loaders/ajustes-vacaciones";
+import type { AjustesVacacionesPageData } from "@/lib/types/vacation-policy";
 import {
   loadAjustesEstatus,
   loadAjustesPermisos,
@@ -139,6 +145,18 @@ export async function getAjustesEstatusPageData(input: z.input<typeof EmptyInput
   return loadAjustesEstatus(await requireCapabilityUser());
 }
 
+/** Ajustes › Vacaciones: policy, absence types, holidays of the year and the Saldos table. `canDecideVacations`, else FORBIDDEN. */
+export async function getAjustesVacacionesPageData(input: z.input<typeof EmptyInput> = {}): Promise<AjustesVacacionesPageData> {
+  parseInput(EmptyInput, input);
+  return loadAjustesVacaciones(await requireCapabilityUser());
+}
+
+/** Ajustes › Ubicaciones: policy, sites, people and puestos of the defaults. `canManageTimeTracking`, else FORBIDDEN. */
+export async function getAjustesUbicacionesPageData(input: z.input<typeof EmptyInput> = {}): Promise<AjustesUbicacionesPageData> {
+  parseInput(EmptyInput, input);
+  return loadAjustesUbicaciones(await requireCapabilityUser());
+}
+
 /** Ajustes › Puestos: the puestos and the etapas with their fases. Administrador, else FORBIDDEN. */
 export async function getAjustesPuestosPageData(input: z.input<typeof EmptyInput> = {}): Promise<AjustesPuestosPageData> {
   parseInput(EmptyInput, input);
@@ -166,4 +184,15 @@ export async function getAjustesPermisosPageData(
 ): Promise<AjustesPermisosPageData> {
   parseInput(EmptyInput, input);
   return loadAjustesPermisos(await requireCapabilityUser());
+}
+
+/**
+ * Ajustes › Facturación: the month's cost, the daily cost, the breakdown and
+ * the invoices from the billing service (cached). FORBIDDEN without `canViewBilling`.
+ */
+export async function getAjustesFacturacionPageData(
+  input: z.input<typeof EmptyInput> = {},
+): Promise<AjustesFacturacionPageData> {
+  parseInput(EmptyInput, input);
+  return loadAjustesFacturacion(await requireCapabilityUser());
 }

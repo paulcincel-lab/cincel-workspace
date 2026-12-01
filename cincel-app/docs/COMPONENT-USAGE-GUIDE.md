@@ -1,3 +1,5 @@
+> **Superseded by [`docs/design-system.md`](design-system.md).** Kept for history; do not extend.
+
 # Cincel Workspace Component Usage Guide
 
 A practical guide for developers on how to use, compose, and extend UI components in Cincel Workspace.

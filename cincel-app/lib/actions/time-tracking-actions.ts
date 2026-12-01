@@ -18,6 +18,20 @@ import {
 import { todayStatus, trackingEnabled } from "@/lib/time-tracking/state";
 import { weekHours } from "@/lib/time-tracking/week-hours";
 import { weekTarget } from "@/lib/time-tracking/week-target";
+import {
+  ChangeLocationInputSchema,
+  ClockInInputSchema,
+  CorrectSegmentInputSchema,
+  MySegmentsInputSchema,
+} from "@/lib/time-tracking/work-location-inputs";
+import {
+  changeWorkLocation,
+  correctSegment,
+  mySegments,
+  pickerData,
+  resolveStartChoice,
+  withLocation,
+} from "@/lib/time-tracking/work-location-service";
 import type {
   TeamHoursRow,
   TimeEntrySource,
@@ -25,6 +39,7 @@ import type {
   TodayStatus,
   WeekHours,
 } from "@/lib/types/redesign";
+import type { MyDaySegments, SegmentView, WorkLocationChoice, WorkLocationPickerData } from "@/lib/types/work-location";
 import { approvedAbsences } from "@/lib/vacations/approved-absences";
 import { MyWeekHoursInputSchema, parseInput, TeamHoursInputSchema } from "@/lib/validation/redesign";
 
@@ -39,8 +54,6 @@ import { MyWeekHoursInputSchema, parseInput, TeamHoursInputSchema } from "@/lib/
 
 type Caller = { staffId: string; role: string };
 
-const SOURCES: readonly TimeEntrySource[] = ["sidebar", "login", "assistant"];
-
 async function requireCaller(): Promise<Caller> {
   const user = await requireCapabilityUser();
   return { staffId: user.member.id, role: user.access };
@@ -49,7 +62,7 @@ async function requireCaller(): Promise<Caller> {
 async function statusOf(caller: Caller, settings: TimeTrackingSettings, now: Date): Promise<TodayStatus> {
   if (!trackingEnabled(settings, caller.role)) return todayStatus({ entries: [], settings, role: caller.role, now });
   const entries = await listDayEntries(db, caller.staffId, localDate(now));
-  return todayStatus({ entries, settings, role: caller.role, now });
+  return withLocation(todayStatus({ entries, settings, role: caller.role, now }), entries, db);
 }
 
 /** Settings and caller of a clock write; `DISABLED` when tracking is off or the caller is exempt. */
@@ -95,19 +108,70 @@ export async function fetchMyTodayAction(): Promise<TodayStatus> {
   return statusOf(caller, settings, new Date());
 }
 
-/** off | done → on. Errors: `DISABLED` (off or exempt), `ALREADY_ON`. */
+/**
+ * off | done → on. `location` answers "¿Dónde trabajas hoy?" (#1193); the
+ * policy decides whether it is required. Errors: `DISABLED` (off or exempt),
+ * `ALREADY_ON`, `LOCATION_REQUIRED`, `INVALID` (source, location, site, project).
+ */
 export async function clockInAction(
   ...args: Parameters<typeof clockInActionImpl>
 ): Promise<ActionResult<Awaited<ReturnType<typeof clockInActionImpl>>>> {
   return toActionResult(() => clockInActionImpl(...args));
 }
 
-async function clockInActionImpl(input: { source: TimeEntrySource }): Promise<TodayStatus> {
-  const source = input?.source;
-  if (!SOURCES.includes(source)) throw new Error("INVALID: source");
+async function clockInActionImpl(input: { source: TimeEntrySource; location?: WorkLocationChoice | null }): Promise<TodayStatus> {
+  const { source, location } = parseInput(ClockInInputSchema, input);
   const { caller, settings } = await requireTracking();
-  await clockIn(db, caller.staffId, source, new Date());
+  const choice = await resolveStartChoice(location, caller.staffId, db);
+  await clockIn(db, caller.staffId, source, new Date(), choice);
   return statusOf(caller, settings, new Date());
+}
+
+/**
+ * "Cambiar ubicación": closes the open segment and opens a contiguous one at
+ * the current time. Errors: `DISABLED`, `NOT_ON`, `LOCATION_CHANGE_DISABLED`,
+ * `INVALID`. The change is recorded in the entry's history.
+ */
+export async function changeLocationAction(
+  ...args: Parameters<typeof changeLocationActionImpl>
+): Promise<ActionResult<Awaited<ReturnType<typeof changeLocationActionImpl>>>> {
+  return toActionResult(() => changeLocationActionImpl(...args));
+}
+
+async function changeLocationActionImpl(input: { location: WorkLocationChoice }): Promise<TodayStatus> {
+  const { location } = parseInput(ChangeLocationInputSchema, input);
+  const { caller, settings } = await requireTracking();
+  await changeWorkLocation(db, caller.staffId, location, new Date(), "sidebar");
+  return statusOf(caller, settings, new Date());
+}
+
+/** The places and policy the location picker needs (sidebar, login, Mi espacio). Auth: staff. */
+export async function fetchWorkLocationPickerAction(): Promise<WorkLocationPickerData> {
+  const caller = await requireCaller();
+  return pickerData(caller.staffId, db);
+}
+
+/** The caller's own jornadas of a day with their segments (Mi espacio). Never takes a staff id. Auth: staff. */
+export async function fetchMySegmentsAction(input: { date: string }): Promise<MyDaySegments> {
+  const caller = await requireCaller();
+  const { date } = parseInput(MySegmentsInputSchema, input);
+  return mySegments(caller.staffId, date, db);
+}
+
+/**
+ * Corrects where one of the caller's own segments took place (Mi espacio);
+ * recorded in the entry's history. Errors: `NOT_FOUND`, `FORBIDDEN`, `INVALID`.
+ */
+export async function correctSegmentAction(
+  ...args: Parameters<typeof correctSegmentActionImpl>
+): Promise<ActionResult<SegmentView>> {
+  return toActionResult(() => correctSegmentActionImpl(...args));
+}
+
+async function correctSegmentActionImpl(input: { segmentId: string; location: WorkLocationChoice }): Promise<SegmentView> {
+  const caller = await requireCaller();
+  const { segmentId, location } = parseInput(CorrectSegmentInputSchema, input);
+  return correctSegment(db, caller.staffId, segmentId, location);
 }
 
 /** on → pausa. Errors: `NOT_ON`. */

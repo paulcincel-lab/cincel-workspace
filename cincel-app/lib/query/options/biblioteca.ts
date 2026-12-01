@@ -1,14 +1,19 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 
 import { getBibliotecaPageData, getMisVacacionesPageData } from "@/lib/actions/page-data/biblioteca-actions";
+import { fetchMyTimeOffAction } from "@/lib/actions/time-off-actions";
 import type { BibliotecaLinksSection } from "@/lib/biblioteca/catalog";
 import type { BibliotecaData, MisVacacionesPageData } from "@/lib/loaders/biblioteca";
 import { STALE, qk } from "@/lib/query/keys";
 import type { PendingVacationRequest, TeamAbsence, VacationSettingsView } from "@/lib/types/redesign";
 import type { MyVacations } from "@/lib/vacations/reads";
+import type { MyTimeOff } from "@/lib/vacations/time-off";
 
 /** Prefix of every `qk.biblioteca.links(section)`: favorites invalidate all of them. */
 export const BIBLIOTECA_LINKS_PREFIX = ["biblioteca", "links"] as const;
+
+/** Prefix of every `qk.vacations.balance(staffId)`: "Mi tiempo libre" (#1192). */
+export const VACATIONS_BALANCE_PREFIX = ["vacations", "balance"] as const;
 
 /** Prefix of every `qk.vacations.absences(month)`. */
 export const VACATIONS_ABSENCES_PREFIX = ["vacations", "absences"] as const;
@@ -97,6 +102,19 @@ export function vacationSettingsOptions(month: string) {
   return queryOptions<VacationSettingsView | null>({
     queryKey: qk.vacations.settings(),
     queryFn: async ({ client }) => (await fetchMisVacaciones(client, month)).deciders?.settings ?? null,
+    staleTime: STALE.screen,
+  });
+}
+
+/**
+ * `qk.vacations.balance(staffId)`: "Mi tiempo libre" of the signed-in person
+ * (ledger balance, types, holidays, approval rules and the year's requests).
+ * The server page seeds it; requesting or cancelling invalidates it.
+ */
+export function myTimeOffOptions(staffId: string) {
+  return queryOptions<MyTimeOff>({
+    queryKey: qk.vacations.balance(staffId),
+    queryFn: () => fetchMyTimeOffAction(),
     staleTime: STALE.screen,
   });
 }

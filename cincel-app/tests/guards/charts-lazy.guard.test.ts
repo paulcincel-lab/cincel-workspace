@@ -24,6 +24,8 @@ const ALLOWED = new Set([
   "components/ui/shadcn/chart.tsx",
   "components/widgets/charts/DonutChart.tsx",
   "components/widgets/charts/AreaSeriesChart.tsx",
+  "components/widgets/charts/BarSeriesChart.tsx",
+  "components/widgets/charts/LocationHoursChart.tsx",
   "components/asistente/AssistantLineChart.tsx",
 ]);
 

@@ -98,6 +98,9 @@ vi.mock("@/components/shell/PageHeader", () => ({
 vi.mock("@/components/ajustes/AjustesNavFromPath", () => ({
   AjustesNavFromPath: () => <nav aria-label="Secciones de ajustes" />,
 }));
+vi.mock("@/lib/metering/visibility-server", () => ({
+  resolveOwnUsageAccess: async () => ({ allowed: false, override: "hereda" }),
+}));
 vi.mock("@/components/ajustes/AjustesNav", () => ({
   AjustesNav: () => <nav aria-label="Secciones de ajustes" />,
 }));

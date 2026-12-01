@@ -11,6 +11,7 @@ import {
   canSeeAdminData,
   resolveActivitiesCapabilities,
   resolveProjectsCapabilities,
+  resolveProspectsCapabilities,
 } from "@/lib/auth/permissions";
 import { retryProjectFolders, syncProjectFolderName, syncProjectFolders } from "@/lib/google/project-folders-app";
 import { actionErrorCode } from "@/lib/errors";
@@ -27,21 +28,28 @@ import type {
   ProjectLinkInput,
   ProjectListItem,
   ProjectSpace,
+  ProjectStatus,
   ViewerScope,
 } from "@/lib/types/core";
 import type { ProjectFilters } from "@/lib/repositories/projects-repository";
 import { OrderedIdsSchema, ProjectSpaceNameSchema, UuidSchema, parseInput } from "@/lib/validation/project-flow";
 import { portfolioFor } from "@/lib/projects/portfolio";
 import type { ProjectDeleteResult, ProjectRestoreResult } from "@/lib/types/project-delete";
-import { notImplementedResult } from "@/lib/stubs";
+import { and, eq, isNull } from "drizzle-orm";
+import { db } from "@/lib/db/client";
+import { projects } from "@/lib/db/schema";
+import { isFileInProjectFolders } from "@/lib/proyectos-v2/cover-app";
+import { recordChange, recordChanges } from "@/lib/repositories/history-repository";
 import type { z } from "zod";
-import type {
-  NewProjectDraftSchema,
+import {
   SetProjectCoverInputSchema,
   SetProjectStatusInputSchema,
   UpdateProjectInfoInputSchema,
+  NewProjectDraftSchema,
 } from "@/lib/validation/proyectos-v2";
 import type { PortfolioRow } from "@/lib/types/redesign";
+import { createProjectFromDraft } from "@/lib/repositories/projects-create-repository";
+import { uploadObraPhotoAction } from "@/lib/actions/project-photos-actions";
 
 async function requireProjectsCapabilities() {
   return resolveProjectsCapabilities(await requireCapabilityUser());
@@ -472,27 +480,192 @@ export async function fetchProjectsPortfolioAction(): Promise<PortfolioRow[]> {
 /** Pausar, reanudar, terminar and reabrir a project (plan P5); history events for every change (#1206). */
 export async function setProjectStatusAction(
   input: z.input<typeof SetProjectStatusInputSchema>,
-): Promise<ActionResult<{ id: string }>> {
-  return notImplementedResult(input);
+): Promise<ActionResult<{ id: string; status: ProjectStatus }>> {
+  return toActionResult(() => setProjectStatusActionImpl(input));
+}
+
+/**
+ * `pausar` (activo to pausado), `reanudar` (pausado to activo), `terminar`
+ * (to completado, sets `closed_at`) and `reabrir` (to activo, clears it).
+ * `canArchiveProject`; history events written by the repository. Errors:
+ * FORBIDDEN, NOT_FOUND, INVALID (the change does not fit the current status),
+ * NAME_TAKEN.
+ */
+async function setProjectStatusActionImpl(
+  input: z.input<typeof SetProjectStatusInputSchema>,
+): Promise<{ id: string; status: ProjectStatus }> {
+  const user = await requireCapabilityUser();
+  if (!resolveProjectsCapabilities(user).canArchiveProject) {
+    throw new Error("FORBIDDEN: project status");
+  }
+  const parsed = parseInput(SetProjectStatusInputSchema, input);
+  const result = await projectsRepository.setProjectStatus(parsed.id, parsed.change, user.member.id);
+  revalidateProjectFlow();
+  return result;
 }
 
 /** Sets or removes the cover photo of a project (plan P6); bumps `cover_updated_at` (#1207). */
 export async function setProjectCoverAction(
   input: z.input<typeof SetProjectCoverInputSchema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return notImplementedResult(input);
+  return toActionResult(() => setProjectCoverActionImpl(input));
 }
 
-/** The validated update of the new Ficha fields: type, surface, scope, description (#1215). */
+/** `canEditProjectGeneral`. Errors: FORBIDDEN, INVALID, NOT_FOUND, FILE_NOT_IN_PROJECT. */
+async function setProjectCoverActionImpl(input: z.input<typeof SetProjectCoverInputSchema>): Promise<{ id: string }> {
+  const user = await requireCapabilityUser();
+  if (!resolveProjectsCapabilities(user).canEditProjectGeneral) throw new Error("FORBIDDEN: project cover");
+  const parsed = SetProjectCoverInputSchema.safeParse(input);
+  if (!parsed.success) throw new Error("INVALID: cover");
+  const { id, driveFileId } = parsed.data;
+
+  const [project] = await db
+    .select({ cover: projects.coverDriveFileId })
+    .from(projects)
+    .where(and(eq(projects.id, id), isNull(projects.deletedAt)))
+    .limit(1);
+  if (!project) throw new Error("NOT_FOUND: project");
+
+  const next = driveFileId?.trim() || null;
+  if (next && !(await isFileInProjectFolders(id, next))) throw new Error("FILE_NOT_IN_PROJECT: cover");
+  if ((project.cover ?? null) === next) return { id };
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(projects)
+      .set({ coverDriveFileId: next, coverUpdatedAt: new Date(), updatedAt: new Date() })
+      .where(eq(projects.id, id));
+    await recordChange(
+      { entity: "project", entityId: id, actorId: user.member.id, field: "coverDriveFileId", before: project.cover, after: next },
+      tx,
+    );
+  });
+  revalidateProjectEdit();
+  return { id };
+}
+
+/**
+ * The validated update of the Ficha fields: kind, type, address, surface, scope,
+ * description, dates, responsable and coordinador (#1215). `canEditProjectGeneral`;
+ * one history event per changed field. Errors: FORBIDDEN, INVALID, NOT_FOUND.
+ */
 export async function updateProjectInfoAction(
   input: z.input<typeof UpdateProjectInfoInputSchema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return notImplementedResult(input);
+  return toActionResult(() => updateProjectInfoActionImpl(input));
 }
 
-/** Creates a project from the four-step Nuevo proyecto draft: one validated action for every field (#1216). */
+const PROJECT_INFO_TRACKED = [
+  "projectKind",
+  "projectType",
+  "addressStreet",
+  "addressCity",
+  "addressState",
+  "surfaceM2",
+  "scope",
+  "description",
+  "startDate",
+  "endDate",
+  "managerId",
+  "coordinatorId",
+] as const;
+
+async function updateProjectInfoActionImpl(input: z.input<typeof UpdateProjectInfoInputSchema>): Promise<{ id: string }> {
+  const user = await requireCapabilityUser();
+  if (!resolveProjectsCapabilities(user).canEditProjectGeneral) throw new Error("FORBIDDEN: project edit");
+  const parsed = UpdateProjectInfoInputSchema.safeParse(input);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new Error(`INVALID: ${issue ? issue.path.slice(1).map(String).join(".") : ""}`);
+  }
+  const { id, patch } = parsed.data;
+
+  const values: Partial<typeof projects.$inferInsert> = {};
+  for (const key of PROJECT_INFO_TRACKED) {
+    const value = patch[key];
+    if (value === undefined) continue;
+    if (key === "surfaceM2") values.surfaceM2 = value === null ? null : (value as number).toFixed(2);
+    else if (key === "description") values.description = (value as string | null)?.trim() ? (value as string) : null;
+    else (values as Record<string, unknown>)[key] = value;
+  }
+  if (Object.keys(values).length === 0) return { id };
+
+  await db.transaction(async (tx) => {
+    const [before] = await tx
+      .select()
+      .from(projects)
+      .where(and(eq(projects.id, id), isNull(projects.deletedAt)))
+      .limit(1)
+      .for("update");
+    if (!before) throw new Error("NOT_FOUND: project");
+    const nextStart = values.startDate !== undefined ? values.startDate : before.startDate;
+    const nextEnd = values.endDate !== undefined ? values.endDate : before.endDate;
+    if (nextStart && nextEnd && nextEnd < nextStart) throw new Error("INVALID: endDate");
+    const [after] = await tx.update(projects).set(values).where(eq(projects.id, id)).returning();
+    await recordChanges(
+      { entity: "project", entityId: id, actorId: user.member.id, before, after, fields: PROJECT_INFO_TRACKED },
+      tx,
+    );
+  });
+  revalidateProjectEdit();
+  return { id };
+}
+
+/**
+ * Creates a project from the four-step Nuevo proyecto draft: one validated
+ * action for every field (#1216). The project, its members, the client, the
+ * started etapa and the history are ONE transaction, so a failure in any part
+ * rolls back the whole project. Needs `canCreateProject`; choosing the etapa
+ * inicial also needs `activities.canCreateActivity`; the client, the new
+ * client and "Quién trajo el proyecto" are admin only, and promoting a prospect
+ * (`draft.prospectId`) needs `canManageProspects`. Drive folders (and the
+ * optional `cover` image, a FormData with a `file`, which goes to Fotos de obra
+ * and becomes the cover) run after the response. Errors: FORBIDDEN, VALIDATION,
+ * EMPTY, NAME_TAKEN, NOT_FOUND, INVALID, PHASE_MISMATCH, NO_PHASES.
+ */
 export async function createProjectV2Action(
   input: z.input<typeof NewProjectDraftSchema>,
+  cover?: FormData,
 ): Promise<ActionResult<{ id: string }>> {
-  return notImplementedResult(input);
+  return toActionResult(() => createProjectV2Impl(input, cover));
+}
+
+async function createProjectV2Impl(input: z.input<typeof NewProjectDraftSchema>, cover?: FormData): Promise<{ id: string }> {
+  const user = await requireCapabilityUser();
+  if (!resolveProjectsCapabilities(user).canCreateProject) throw flowError(FLOW_ERROR.FORBIDDEN, "project create");
+  const parsed = NewProjectDraftSchema.safeParse(input);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw new Error(`VALIDATION: ${issue ? issue.path.map(String).join(".") : ""}`);
+  }
+  const draft = parsed.data;
+  if (draft.prospectId && !resolveProspectsCapabilities(user).canManageProspects) {
+    throw flowError(FLOW_ERROR.FORBIDDEN, "prospect promote");
+  }
+  const result = await createProjectFromDraft(
+    {
+      ...draft,
+      newClientName: draft.newClientName ?? null,
+      originStaffId: draft.originStaffId ?? null,
+      prospectId: draft.prospectId ?? null,
+    },
+    {
+      staffId: user.member.id,
+      isAdmin: canSeeAdminData(user),
+      canPickStartEtapa: resolveActivitiesCapabilities(user).canCreateActivity,
+    },
+  );
+  const file = cover?.get("file");
+  after(async () => {
+    await syncProjectFolders(result.id);
+    if (file instanceof File && file.size > 0) {
+      const form = new FormData();
+      form.set("projectId", result.id);
+      form.set("file", file);
+      const uploaded = await uploadObraPhotoAction(form);
+      if (uploaded.ok) await setProjectCoverAction({ id: result.id, driveFileId: uploaded.data.driveFileId });
+    }
+  });
+  revalidateProjectEdit();
+  return { id: result.id };
 }

@@ -5,6 +5,7 @@
  */
 import type { CalendarEvent } from "@/lib/types/calendar";
 import type { AssistantCalendarContext } from "@/lib/types/calendario";
+import type { TodayLocation, WorkLocationAsk } from "@/lib/types/work-location";
 import type { HistoryEntity, Staff, TaskListItem, TaskStatus } from "@/lib/types/core";
 import type {
   AgendaItem,
@@ -235,6 +236,12 @@ export type TodayStatus = {
   /** For the sidebar TimeClock (one call from the layout). */
   requiredFrom: string | null;
   hoursPerDay: number;
+  /** Where the open segment takes place (#1193); null or absent when none is open. */
+  location?: TodayLocation | null;
+  /** Whether starting a jornada asks for the location (#1193); absent = "nunca". */
+  locationAsk?: WorkLocationAsk;
+  /** "Cambiar ubicación" is available during the jornada (#1193). */
+  allowChangeLocation?: boolean;
 };
 
 export type TimeEntrySource = "sidebar" | "login" | "assistant";

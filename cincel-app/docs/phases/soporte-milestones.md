@@ -70,3 +70,7 @@ Backend issues: zod input; `ActionResult` for every user-facing write; role and 
 ## Open question
 
 Whether the Tablero-based RFC routine is still needed once solicitudes exist (#1120 records the answer).
+
+**Answer (#1120):** the routine stays. Solicitudes cover what people report from inside the app (Soporte and Chavita); the Tablero cards are the team's own planning channel and have no solicitud behind them, so the routine that turns a card into an RFC issue is still the way those reach GitHub. It can be retired only if the Tablero stops being used for RFCs. Pending in #1120: the direct `create_rfc` path and the flags module stay until `GITHUB_PAT` is set and the flags are turned on in dev.
+
+User doc and ops note: `docs/soporte-usuario.md`.

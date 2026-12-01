@@ -172,6 +172,7 @@ describe.skipIf(!url)("shell badges and layout reads (test DB)", () => {
       expect(result.tareasOpen).toBe(2);
       expect(result.bandeja.unreadCount).toBe(3);
       expect(result.bandeja.dueReminders).toHaveLength(2);
+      expect(count).toBeLessThanOrEqual(4);
       expect(count).toBe(3);
 
       const beto = await loadShellBadges(capabilityUser(ctx.betoId, "Beto Badges"), now);

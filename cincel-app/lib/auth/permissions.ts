@@ -157,6 +157,24 @@ export type ProspectsCapabilities = {
 };
 
 /**
+ * Ajustes › Facturación (#1188): the workspace's billing from the external
+ * service. Stored under module id "billing" (`billing.canViewBilling`).
+ * Administrador only by default; editable in Ajustes › Permisos.
+ */
+export type BillingCapabilities = {
+  canViewBilling: boolean;
+};
+
+/**
+ * Ajustes › Consumo (#1189): the workspace's usage metering (tokens, cost,
+ * who and where). Stored under module id "usage" (`usage.canViewUsage`).
+ * Administrador only by default; editable in Ajustes › Permisos.
+ */
+export type UsageCapabilities = {
+  canViewUsage: boolean;
+};
+
+/**
  * Client portal access (BE §B.5). Stored under module id "portal", so the keys
  * read as `portal.manageAccess` / `portal.disableUsers`. Defaults per BE §0.3,
  * still pending client confirmation.
@@ -826,6 +844,14 @@ const PROSPECTS_CAPABILITIES_BY_ROLE: Record<SystemAccessRole, ProspectsCapabili
   SYSTEM_ACCESS_ROLES.map((role) => [role, { canManageProspects: canManageCompanyStructureByRole(role) }])
 ) as Record<SystemAccessRole, ProspectsCapabilities>;
 
+const BILLING_CAPABILITIES_BY_ROLE: Record<SystemAccessRole, BillingCapabilities> = Object.fromEntries(
+  SYSTEM_ACCESS_ROLES.map((role) => [role, { canViewBilling: role === "Administrador" }])
+) as Record<SystemAccessRole, BillingCapabilities>;
+
+const USAGE_CAPABILITIES_BY_ROLE: Record<SystemAccessRole, UsageCapabilities> = Object.fromEntries(
+  SYSTEM_ACCESS_ROLES.map((role) => [role, { canViewUsage: role === "Administrador" }])
+) as Record<SystemAccessRole, UsageCapabilities>;
+
 const PORTAL_MANAGE_ACCESS_ROLES: readonly SystemAccessRole[] = [
   "Administrador",
   "Dirección",
@@ -1067,6 +1093,32 @@ export function resolveProspectsCapabilities(user: AuthenticatedUser | null): Pr
 /** Whether the user sees and manages Prospectos (Administrador and Dirección by default, grantable to a puesto). */
 export function canManageProspects(user: AuthenticatedUser | null): boolean {
   return resolveProspectsCapabilities(user).canManageProspects;
+}
+
+export function resolveBillingCapabilitiesFromDefaults(user: AuthenticatedUser | null): BillingCapabilities {
+  return BILLING_CAPABILITIES_BY_ROLE[resolveAccess(user)];
+}
+
+export function resolveBillingCapabilities(user: AuthenticatedUser | null): BillingCapabilities {
+  return withOverrides(resolveBillingCapabilitiesFromDefaults(user), user, ["billing"]);
+}
+
+/** Whether the user sees Ajustes › Facturación (Administrador by default, editable in Permisos). */
+export function canViewBilling(user: AuthenticatedUser | null): boolean {
+  return resolveBillingCapabilities(user).canViewBilling;
+}
+
+export function resolveUsageCapabilitiesFromDefaults(user: AuthenticatedUser | null): UsageCapabilities {
+  return USAGE_CAPABILITIES_BY_ROLE[resolveAccess(user)];
+}
+
+export function resolveUsageCapabilities(user: AuthenticatedUser | null): UsageCapabilities {
+  return withOverrides(resolveUsageCapabilitiesFromDefaults(user), user, ["usage"]);
+}
+
+/** Whether the user sees Ajustes › Consumo (Administrador by default, editable in Permisos). */
+export function canViewUsage(user: AuthenticatedUser | null): boolean {
+  return resolveUsageCapabilities(user).canViewUsage;
 }
 
 export function resolvePortalCapabilitiesFromDefaults(user: AuthenticatedUser | null): PortalCapabilities {

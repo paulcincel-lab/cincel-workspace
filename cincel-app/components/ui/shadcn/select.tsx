@@ -53,6 +53,7 @@ function SelectContent({
   className,
   children,
   sideOffset = 4,
+  "aria-label": listLabel,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Popup> &
   Pick<React.ComponentProps<typeof SelectPrimitive.Positioner>, "sideOffset"> ) {
@@ -75,7 +76,7 @@ function SelectContent({
           )}
           {...props}
         >
-          <SelectPrimitive.List>{children}</SelectPrimitive.List>
+          <SelectPrimitive.List aria-label={listLabel}>{children}</SelectPrimitive.List>
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>
     </SelectPrimitive.Portal>

@@ -4,11 +4,12 @@
  * `select … for update` (`ownerScoped.lockForUpdate`), so two tabs can't
  * double-append a pause:
  *
- * - clockIn: off | done → on (inserts a new entry with its `source`);
+ * - clockIn: off | done → on (inserts a new entry with its `source` and, when
+ *   the person says where, the first segment at the same instant: #1193);
  * - pause: on → pausa (appends `{ from: now, to: null }`);
  * - resume: pausa → on (closes the last pause);
  * - clockOut: on | pausa → done (closes an open pause, `ended_at = now`,
- *   `closed_by = 'user'`).
+ *   `closed_by = 'user'`, and the open segment closes at the same instant).
  *
  * Any other transition throws `ALREADY_ON` / `NOT_ON`. The partial unique
  * index `time_entries_one_open_uq` keeps one open entry per staff: of two
@@ -21,9 +22,12 @@ import type { TimeEntryPause } from "@/lib/db/schema/time";
 import type { FlowDb, FlowTx } from "@/lib/project-flow/db";
 import type { OwnerDb } from "@/lib/repositories/owner-scoped";
 import { timeEntriesRepository, type TimeEntryRow } from "@/lib/repositories/time-entries-repository";
+import { closeOpenSegmentOf, openSegment } from "@/lib/repositories/time-entry-segments-repository";
 import { localDate } from "@/lib/time-tracking/local-time";
 import { hasOpenPause } from "@/lib/time-tracking/state";
+import { openingSegment } from "@/lib/time-tracking/work-location";
 import type { TimeEntrySource } from "@/lib/types/redesign";
+import type { WorkLocationChoice } from "@/lib/types/work-location";
 
 const UNIQUE_VIOLATION = "23505";
 const ONE_OPEN_INDEX = "time_entries_one_open_uq";
@@ -64,17 +68,45 @@ async function lockOpenEntry(tx: FlowTx, staffId: string): Promise<TimeEntryRow 
   return locked.endedAt === null ? locked : null;
 }
 
-/** off | done → on. Throws `ALREADY_ON` when an entry is open. */
-export async function clockIn(db: FlowDb, staffId: string, source: TimeEntrySource, now: Date): Promise<void> {
+/**
+ * off | done → on. Throws `ALREADY_ON` when an entry is open. `location` is
+ * already validated by the action (`resolveStartChoice`); an invalid one is
+ * ignored here, so the jornada still starts.
+ */
+export async function clockIn(
+  db: FlowDb,
+  staffId: string,
+  source: TimeEntrySource,
+  now: Date,
+  location: WorkLocationChoice | null = null,
+): Promise<void> {
   try {
     await db.transaction(async (tx) => {
       if (await lockOpenEntry(tx, staffId)) throw new Error("ALREADY_ON");
-      await timeEntriesRepository.insert(tx, staffId, {
+      const entry = await timeEntriesRepository.insert(tx, staffId, {
         workDate: localDate(now),
         startedAt: now,
         pauses: [],
         source,
       });
+      const first = location
+        ? openingSegment({ timeEntryId: entry.id, choice: location, now: now.toISOString(), source })
+        : null;
+      if (!first) return;
+      await openSegment(
+        {
+          timeEntryId: first.timeEntryId,
+          startedAt: first.startedAt,
+          locationKind: first.locationKind,
+          siteId: first.siteId,
+          projectId: first.projectId,
+          otherLabel: first.otherLabel,
+          verification: first.verification,
+          source: first.source,
+        },
+        tx,
+      );
+      await timeEntriesRepository.update(tx, staffId, entry.id, { locationKind: first.locationKind });
     });
   } catch (err) {
     if (isOneOpenViolation(err)) throw new Error("ALREADY_ON");
@@ -114,6 +146,7 @@ export async function clockOut(db: FlowDb, staffId: string, now: Date): Promise<
       closedBy: "user",
       updatedAt: now,
     });
+    await closeOpenSegmentOf(open.id, endedAt.toISOString(), tx);
   });
 }
 

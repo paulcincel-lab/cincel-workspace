@@ -43,6 +43,10 @@ vi.mock("@/lib/auth/permissions", () => ({
   resolveProjectsCapabilities: () => ({ canViewProjects: state.canViewProjects, canCreateProject: true }),
 }));
 vi.mock("@/lib/loaders/proyectos", () => loaders);
+vi.mock("@/lib/loaders/proyectos-v2", () => ({
+  loadProyectosCounts: vi.fn(),
+  loadPortfolioTrend: vi.fn(),
+}));
 vi.mock("@/lib/actions/page-data/proyectos-actions", () => pageDataActions);
 
 const seen = vi.hoisted(() => ({ data: undefined as ProyectosPageData | undefined }));
@@ -63,7 +67,7 @@ import { renderWithQueryClient } from "@/lib/query/test-utils";
 import ProyectosPage from "./page";
 
 async function renderPage() {
-  return renderWithQueryClient(await ProyectosPage());
+  return renderWithQueryClient(await ProyectosPage({}));
 }
 
 beforeEach(() => {
@@ -114,7 +118,7 @@ describe("/proyectos page", () => {
 
   it("404 without projects.canViewProjects, before any read", async () => {
     state.canViewProjects = false;
-    await expect(ProyectosPage()).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(ProyectosPage({})).rejects.toThrow("NEXT_NOT_FOUND");
     expect(loaders.loadProyectosPage).not.toHaveBeenCalled();
   });
 });

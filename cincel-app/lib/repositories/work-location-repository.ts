@@ -3,67 +3,46 @@
  * `time_entry_segments`, `work_sites` and `staff_work_defaults`.
  * Authorization is checked by the actions (`canViewTeamHours` or
  * `canViewLocations` for other people's rows).
- *
- * Stubs (#1193 owns the bodies): reads return safe empty defaults, writes
- * return `{ ok: false, error: "NOT_IMPLEMENTED" }`.
  */
-import { notImplementedResult, stubDefault, type NotImplementedResult } from "@/lib/stubs";
 import type {
   LocationReport,
   LocationReportFilters,
   StaffWorkDefaults,
-  TimeEntrySegment,
   WorkSite,
 } from "@/lib/types/work-location";
 
-/** The segments of some time entries, oldest first. */
-export async function listSegments(timeEntryIds: string[]): Promise<TimeEntrySegment[]> {
-  return stubDefault([], timeEntryIds);
-}
+// The segments of a jornada live in their own module (#1193).
+export {
+  closeOpenSegmentOf,
+  getSegmentWithOwner,
+  listSegments,
+  openSegment,
+  updateSegmentLocation,
+} from "@/lib/repositories/time-entry-segments-repository";
 
-/** Opens a segment; the database allows one open segment per entry. */
-export async function openSegment(
-  input: Omit<TimeEntrySegment, "id" | "endedAt">,
-): Promise<NotImplementedResult> {
-  return notImplementedResult(input);
-}
-
-/** Closes the open segment of an entry at `endedAt`. */
-export async function closeOpenSegmentOf(timeEntryId: string, endedAt: string): Promise<NotImplementedResult> {
-  return notImplementedResult(timeEntryId, endedAt);
-}
-
-/** The report behind the "Ubicaciones" tab. */
+/** The report behind the "Ubicaciones" tab: segment hours minus the pauses inside them, for any filter. */
 export async function loadLocationReport(filters: LocationReportFilters): Promise<LocationReport> {
-  return stubDefault(
-    {
-      totalHours: 0,
-      byKind: { oficina: 0, home_office: 0, obra: 0, otro: 0, sin_ubicacion: 0 },
-      withoutLocation: 0,
-      byDay: [],
-      byPerson: [],
-      bySite: [],
-    },
-    filters,
-  );
+  const { listReportEntries } = await import("@/lib/repositories/location-report-repository");
+  const { buildLocationReport } = await import("@/lib/time-tracking/location-report");
+  return buildLocationReport(await listReportEntries(filters), filters, new Date());
 }
 
 export async function listWorkSites(options: { activeOnly?: boolean } = {}): Promise<WorkSite[]> {
-  return stubDefault([], options);
+  return (await import("@/lib/repositories/work-site-repository")).listWorkSites(options);
 }
 
-export async function upsertWorkSite(input: Omit<WorkSite, "id"> & { id?: string }): Promise<NotImplementedResult> {
-  return notImplementedResult(input);
+export async function upsertWorkSite(input: Omit<WorkSite, "id"> & { id?: string }): Promise<WorkSite> {
+  return (await import("@/lib/repositories/work-site-repository")).upsertWorkSite(input);
 }
 
 export async function getStaffWorkDefaults(staffId: string): Promise<StaffWorkDefaults | null> {
-  return stubDefault(null, staffId);
+  return (await import("@/lib/repositories/work-site-repository")).getStaffWorkDefaults(staffId);
 }
 
 export async function listStaffWorkDefaults(): Promise<StaffWorkDefaults[]> {
-  return stubDefault([]);
+  return (await import("@/lib/repositories/work-site-repository")).listStaffWorkDefaults();
 }
 
-export async function upsertStaffWorkDefaults(input: StaffWorkDefaults): Promise<NotImplementedResult> {
-  return notImplementedResult(input);
+export async function upsertStaffWorkDefaults(input: StaffWorkDefaults): Promise<StaffWorkDefaults> {
+  return (await import("@/lib/repositories/work-site-repository")).upsertStaffWorkDefaults(input);
 }

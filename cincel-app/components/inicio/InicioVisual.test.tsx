@@ -83,10 +83,10 @@ describe("InicioVisual", () => {
   it("avatars cap at 4 plus +N", () => {
     renderVisual();
     const region = screen.getByRole("region", { name: "Saludo" });
-    const stack = region.querySelector('[data-slot="avatar-stack"]')!;
+    const stack = region.querySelector('[data-slot="avatar-group"]')!;
     expect(stack.getAttribute("aria-hidden")).toBe("true");
     expect(stack.querySelectorAll('[data-slot="avatar"]')).toHaveLength(4);
-    expect(stack.querySelector('[data-slot="avatar-extra"]')?.textContent).toBe("+2");
+    expect(stack.querySelector('[data-slot="avatar-group-count"]')?.textContent).toBe("+2");
     expect(hero().getByText("6 personas con jornada abierta")).toBeTruthy();
   });
 
@@ -141,7 +141,7 @@ describe("InicioVisual", () => {
     expect(within(links[1]).getByText("Al día")).toBeTruthy();
     // Up to 3 avatars plus "+1".
     expect(links[0].querySelectorAll('[data-slot="avatar"]')).toHaveLength(3);
-    expect(links[0].querySelector('[data-slot="avatar-extra"]')?.textContent).toBe("+1");
+    expect(links[0].querySelector('[data-slot="avatar-group-count"]')?.textContent).toBe("+1");
     expect(card.getByRole("link", { name: "Ver todos →" }).getAttribute("href")).toBe("/proyectos");
   });
 

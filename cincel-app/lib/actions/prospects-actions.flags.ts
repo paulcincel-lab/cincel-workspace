@@ -4,9 +4,9 @@
  * its entries. Client-safe.
  */
 export const IMPLEMENTED = {
-  createProspectAction: false,
-  updateProspectAction: false,
-  deleteProspectAction: false,
-  restoreProspectAction: false,
-  promoteProspectAction: false,
+  createProspectAction: true,
+  updateProspectAction: true,
+  deleteProspectAction: true,
+  restoreProspectAction: true,
+  promoteProspectAction: true,
 } as const;

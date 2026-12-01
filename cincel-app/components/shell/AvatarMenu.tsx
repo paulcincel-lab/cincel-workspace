@@ -43,6 +43,8 @@ export type AvatarMenuProps = {
   session: AppShellProps["session"];
   /** Called with the new photo URL after an upload, or null after a removal. */
   onPhotoChange?(url: string | null): void;
+  /** Side the menu opens on: `top` in the sidebar footer (default), `bottom` in the desktop top bar. */
+  side?: "top" | "bottom";
 };
 
 export type AvatarMenuLink = { key: "instagram" | "website" | "email"; label: string; href: string };
@@ -82,7 +84,7 @@ const LINK_ICONS = { instagram: AtSignIcon, website: GlobeIcon, email: MailIcon 
  * and removal write it with `setQueryData`. Logout clears the client state
  * through the session store, then goes to /login.
  */
-export function AvatarMenu({ session, onPhotoChange }: AvatarMenuProps) {
+export function AvatarMenu({ session, onPhotoChange, side = "top" }: AvatarMenuProps) {
   const router = useRouter();
   const { company } = useGeneralSettings();
   const links = avatarMenuLinks(company as CompanyLinkFields);
@@ -154,9 +156,12 @@ export function AvatarMenu({ session, onPhotoChange }: AvatarMenuProps) {
             </AvatarFallback>
           </Avatar>
         </DropdownMenuTrigger>
-        <DropdownMenuContent side="top" align="start" className="w-56">
+        <DropdownMenuContent side={side} align={side === "top" ? "start" : "end"} className="w-56">
           <DropdownMenuGroup>
-            <DropdownMenuLabel>{session.name}</DropdownMenuLabel>
+            <DropdownMenuLabel>
+              {session.name}
+              {session.role ? <span className="block text-xs font-normal text-muted-foreground">{session.role}</span> : null}
+            </DropdownMenuLabel>
             <DropdownMenuItem render={<Link href="/ajustes/perfil" />}>
               <UserIcon aria-hidden="true" />
               Perfil

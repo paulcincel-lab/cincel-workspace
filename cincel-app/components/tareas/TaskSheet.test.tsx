@@ -453,6 +453,8 @@ describe("TaskSheet properties", () => {
     render(<TaskSheet taskId="t-1" onClose={vi.fn()} />);
     const date = await screen.findByLabelText("Fecha compromiso");
     fireEvent.change(date, { target: { value: "2026-12-01" } });
+    expect(updateTaskAction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(updateTaskAction).toHaveBeenCalledWith("t-1", { commitmentDate: "2026-12-01" }));
     expect((await screen.findByRole("alert")).textContent).toBe("No tienes permiso para realizar esta acción.");
   });
@@ -558,5 +560,14 @@ describe("comment composer mentions", () => {
     });
     expect(await screen.findByText("No tienes permiso para realizar esta acción.")).toBeTruthy();
     expect(box.value).toBe("Listo");
+  });
+
+  it("saves the fecha de compromiso with Guardar cambios and clears it when emptied", async () => {
+    render(<TaskSheet taskId="t-1" onClose={vi.fn()} />);
+    const date = (await screen.findByLabelText("Fecha compromiso")) as HTMLInputElement;
+    fireEvent.change(date, { target: { value: "2026-12-05" } });
+    expect(date.value).toBe("2026-12-05");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(updateTaskAction).toHaveBeenCalledWith("t-1", { commitmentDate: "2026-12-05" }));
   });
 });

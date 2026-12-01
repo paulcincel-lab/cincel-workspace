@@ -8,6 +8,8 @@ import type { ComponentType } from "react";
 import type { AuthenticatedUser } from "@/lib/auth/auth-service";
 
 import { APARIENCIA_SECTIONS } from "./apariencia";
+import { CONSUMO_SECTIONS } from "./consumo";
+import { FACTURACION_SECTIONS } from "./facturacion";
 import { GENERAL_SECTIONS } from "./general";
 import { HORARIO_SECTIONS } from "./horario";
 import { INTEGRACIONES_SECTIONS } from "./integraciones";
@@ -15,7 +17,7 @@ import { NOTIFICACIONES_SECTIONS } from "./notificaciones";
 import { PERFIL_SECTIONS } from "./perfil";
 import { visibleSettingsSections } from "./visible";
 
-export type SettingsPage = "perfil" | "apariencia" | "notificaciones" | "integraciones" | "general" | "horario";
+export type SettingsPage = "perfil" | "apariencia" | "notificaciones" | "integraciones" | "general" | "horario" | "consumo" | "facturacion";
 
 export type SettingsSectionEntry = {
   page: SettingsPage;
@@ -36,6 +38,8 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionEntry[] = [
   ...INTEGRACIONES_SECTIONS,
   ...APARIENCIA_SECTIONS,
   ...HORARIO_SECTIONS,
+  ...CONSUMO_SECTIONS,
+  ...FACTURACION_SECTIONS,
   ...PERFIL_SECTIONS,
   ...GENERAL_SECTIONS,
 ];

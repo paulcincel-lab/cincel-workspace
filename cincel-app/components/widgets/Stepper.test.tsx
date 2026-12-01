@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
-import { WizardStepper, wizardStepState } from "./WizardStepper";
+import { Stepper, stepperState } from "./Stepper";
 
 const STEPS = [
   { id: "uno", label: "Cuenta" },
@@ -19,17 +19,17 @@ function items() {
   return within(screen.getByRole("list", { name: "Pasos" })).getAllByRole("listitem");
 }
 
-describe("wizardStepState", () => {
+describe("stepperState", () => {
   it("is done before the current step, current on it and upcoming after it", () => {
-    expect(wizardStepState(0, 1)).toBe("done");
-    expect(wizardStepState(1, 1)).toBe("current");
-    expect(wizardStepState(2, 1)).toBe("upcoming");
+    expect(stepperState(0, 1)).toBe("done");
+    expect(stepperState(1, 1)).toBe("current");
+    expect(stepperState(2, 1)).toBe("upcoming");
   });
 });
 
-describe("WizardStepper", () => {
+describe("Stepper", () => {
   it("marks the done steps with a check and a «Completado» prefix", () => {
-    render(<WizardStepper steps={STEPS} current="tres" />);
+    render(<Stepper steps={STEPS} current="tres" />);
     const [first, second] = items();
     for (const item of [first, second]) {
       expect(item.dataset.state).toBe("done");
@@ -40,8 +40,13 @@ describe("WizardStepper", () => {
     expect(first.textContent).toContain("Cuenta");
   });
 
+  it("shows the mobile line with the step count and label", () => {
+    render(<Stepper steps={STEPS} current="dos" />);
+    expect(document.body.textContent).toContain("Paso 2 de 4 · Grupos de Google");
+  });
+
   it("puts aria-current=step only on the current step, with its number and label", () => {
-    render(<WizardStepper steps={STEPS} current="dos" />);
+    render(<Stepper steps={STEPS} current="dos" />);
     const list = items();
     const current = list.filter((item) => item.getAttribute("aria-current") === "step");
     expect(current).toHaveLength(1);
@@ -52,7 +57,7 @@ describe("WizardStepper", () => {
   });
 
   it("shows the upcoming steps numbered, without a check", () => {
-    render(<WizardStepper steps={STEPS} current="dos" />);
+    render(<Stepper steps={STEPS} current="dos" />);
     const [, , third, fourth] = items();
     for (const [item, number] of [
       [third, "3"],
@@ -66,22 +71,22 @@ describe("WizardStepper", () => {
   });
 
   it("renders no buttons when jumping back is not offered", () => {
-    render(<WizardStepper steps={STEPS} current="cuatro" />);
+    render(<Stepper steps={STEPS} current="cuatro" />);
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
   it("turns a done step into «Volver a …» when it can be reopened", () => {
-    const onJump = vi.fn();
+    const onStepSelect = vi.fn();
     render(
-      <WizardStepper<StepId>
+      <Stepper<StepId>
         steps={STEPS}
         current="tres"
         canJump={(step) => step === "uno"}
-        onJump={onJump}
+        onStepSelect={onStepSelect}
       />,
     );
     expect(screen.queryByRole("button", { name: "Volver a Grupos de Google" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Volver a Cuenta" }));
-    expect(onJump).toHaveBeenCalledWith("uno");
+    expect(onStepSelect).toHaveBeenCalledWith("uno");
   });
 });

@@ -40,6 +40,7 @@ import {
 import { continuedMeta, responseTimings } from "@/lib/assistant/response-timings";
 import { summarizeToolCall } from "@/lib/assistant/tool-summaries";
 import { db } from "@/lib/db/client";
+import { assistantLimitResponse, evaluateLimitsAfterTurn } from "@/lib/metering/limit-guard";
 import { actionErrorCode, actionErrorText } from "@/lib/errors";
 
 /**
@@ -83,6 +84,10 @@ export async function POST(request: NextRequest): Promise<Response> {
   } catch {
     return invalid();
   }
+
+  // Monthly limit with "detener al llegar al límite" on: answer without calling the model.
+  const blocked = await assistantLimitResponse(user.member.id);
+  if (blocked) return blocked;
 
   if (isLegacyBody(body)) return legacyChat(user, body.messages);
   return serverThreadChat(request, user, body);
@@ -331,6 +336,8 @@ async function serverThreadChat(request: Request, user: AuthenticatedUser, body:
       } catch (err) {
         logRouteError(traceId, threadId, "assistant.persist_failed", err);
       }
+      // The turn's usage is stored: alert admins of any threshold it crossed.
+      await evaluateLimitsAfterTurn();
     },
     onError: (err) => {
       logRouteError(traceId, threadId, "assistant.stream_failed", err);

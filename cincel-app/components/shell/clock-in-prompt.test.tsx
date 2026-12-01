@@ -21,6 +21,7 @@ vi.mock("@/lib/actions/time-tracking-actions", () => ({
   pauseWorkAction: vi.fn(),
   resumeWorkAction: vi.fn(),
   clockOutAction: vi.fn(),
+  fetchWorkLocationPickerAction: vi.fn(),
 }));
 vi.mock("@/lib/actions/time-tracking-actions.flags", () => mocks.flags);
 
@@ -77,6 +78,7 @@ beforeEach(() => {
   mocks.refresh.mockReset();
   mocks.flags.IMPLEMENTED.clockInAction = true;
   mocks.flags.IMPLEMENTED.fetchMyTodayAction = true;
+  mocks.flags.IMPLEMENTED.fetchWorkLocationPickerAction = true;
   window.localStorage.clear();
 });
 
@@ -267,5 +269,60 @@ describe("ClockInPrompt clock-in", () => {
     await findDialog();
     fireEvent.click(screen.getByRole("button", { name: "Registrar entrada" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Esta función está desactivada.");
+  });
+});
+
+describe("ClockInPrompt work location (#1193)", () => {
+  const PICKER = {
+    ask: "siempre",
+    allowChange: true,
+    verifyEnabled: false,
+    verifyRequired: false,
+    sites: [],
+    projects: [],
+    defaultChoice: null,
+  };
+
+  function renderAsking(ask: "siempre" | "solo_si_cambia" | "nunca", picker = PICKER) {
+    client = createTestQueryClient();
+    client.setQueryData(qk.me.today(), status({ locationAsk: ask }));
+    client.setQueryData(qk.horario.picker(), { ...picker, ask });
+    return renderWithQueryClient(<ClockInPrompt now={NOW} name="Ana López" />, { client });
+  }
+
+  it("asks where, keeps the entry disabled until answered and sends the answer with the clock-in", async () => {
+    mocks.clockInAction.mockResolvedValue({ ok: true, data: ON });
+    renderAsking("siempre");
+    const dialog = await findDialog();
+    expect(dialog.textContent).toContain("¿Dónde trabajas hoy?");
+    const enter = screen.getByRole("button", { name: "Registrar entrada" }) as HTMLButtonElement;
+    expect(enter.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "Home office" }));
+    expect(enter.disabled).toBe(false);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Recordar mi elección" }));
+    fireEvent.click(enter);
+    await waitFor(() =>
+      expect(mocks.clockInAction).toHaveBeenCalledWith({
+        source: "login",
+        location: expect.objectContaining({ kind: "home_office" }),
+      }),
+    );
+    expect(JSON.parse(window.localStorage.getItem("cincel.workLocation.remembered") ?? "null")).toMatchObject({ kind: "home_office" });
+  });
+
+  it("pre-selects the remembered answer the next day", async () => {
+    window.localStorage.setItem("cincel.workLocation.remembered", JSON.stringify({ kind: "home_office" }));
+    renderAsking("siempre");
+    await findDialog();
+    expect(screen.getByRole("radio", { name: "Home office" }).getAttribute("aria-checked")).toBe("true");
+    expect((screen.getByRole("button", { name: "Registrar entrada" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("does not ask when the policy says nunca, or solo si cambia with a default", async () => {
+    renderAsking("nunca");
+    expect((await findDialog()).textContent).not.toContain("¿Dónde trabajas hoy?");
+    cleanup();
+    renderAsking("solo_si_cambia", { ...PICKER, defaultChoice: { kind: "home_office" } } as never);
+    expect((await findDialog()).textContent).not.toContain("¿Dónde trabajas hoy?");
   });
 });

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { LucideIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 
 import { Badge } from "@/components/ui/shadcn/badge";
@@ -27,7 +28,12 @@ export interface KpiTileProps {
   /** Shares 0–1 with an already resolved label and color (`var(--chart-N)`). */
   split?: { key: string; label: string; share: number; colorVar: string }[];
   caption?: string;
+  /** The tile is a link to its section or filter. */
   href?: string;
+  /** Icon shown in a chip next to the label. */
+  icon?: LucideIcon;
+  /** The tile of the section in view: `secondary` fill and border, `aria-current` when it is a link. */
+  selected?: boolean;
   /**
    * Selectable tile (dashboard KPI selection): with `onToggle` the large tile
    * is a toggle button (`aria-pressed` = `pressed`) instead of a link.
@@ -72,6 +78,26 @@ export const DELTA_TEXT: Record<KpiDeltaTone, string> = {
   neutral: "text-muted-foreground",
 };
 
+const SELECTED_CLASS = "border-secondary-border bg-secondary";
+const LINK_CLASS =
+  "transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none";
+
+/** Icon chip of a tile: `card` fill with `secondary-foreground` when the tile is selected, else muted. */
+function IconChip({ icon: Icon, selected }: { icon: LucideIcon; selected?: boolean }) {
+  return (
+    <span
+      data-slot="kpi-icon"
+      aria-hidden="true"
+      className={cn(
+        "flex size-7 shrink-0 items-center justify-center rounded-md",
+        selected ? "bg-card text-secondary-foreground" : "bg-muted text-muted-foreground"
+      )}
+    >
+      <Icon className="size-4" />
+    </span>
+  );
+}
+
 function pct(share: number): number {
   return Math.round(Math.min(1, Math.max(0, share)) * 100);
 }
@@ -101,6 +127,8 @@ function LargeTile({
   split,
   caption,
   href,
+  icon,
+  selected,
   pressed,
   onToggle,
   className: extraClassName,
@@ -110,7 +138,10 @@ function LargeTile({
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12.5px] font-medium text-muted-foreground">{label}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          {icon ? <IconChip icon={icon} selected={selected} /> : null}
+          <span className="text-[12.5px] font-medium text-muted-foreground">{label}</span>
+        </span>
         {delta ? (
           <Badge
             data-slot="kpi-delta"
@@ -126,7 +157,7 @@ function LargeTile({
       <span
         data-slot="kpi-value"
         className={cn(
-          "text-[30px] leading-none font-semibold tracking-[-0.02em] tabular-nums",
+          "font-mono text-[30px] leading-none font-semibold tracking-[-0.02em] tabular-nums",
           tone === "warn" && "text-destructive",
           tone === "ok" && "text-success-foreground"
         )}
@@ -154,6 +185,7 @@ function LargeTile({
   );
   const className = cn(
     "flex flex-col gap-2.5 rounded-lg border border-border bg-card px-5 py-[18px] shadow-sm",
+    selected && SELECTED_CLASS,
     extraClassName
   );
   if (onToggle) {
@@ -178,10 +210,8 @@ function LargeTile({
       href={href}
       data-slot="kpi-tile"
       style={style}
-      className={cn(
-        className,
-        "transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-      )}
+      aria-current={selected ? "page" : undefined}
+      className={cn(className, LINK_CLASS)}
     >
       {body}
     </Link>
@@ -200,21 +230,57 @@ function LargeTile({
  */
 export function KpiTile(props: KpiTileProps) {
   if (props.size === "lg") return <LargeTile {...props} />;
-  const { label, value, tone = "default" } = props;
-  return (
-    <div className="rounded-lg border border-border bg-card p-3.5">
-      <div className="font-mono text-[9.5px] tracking-wide text-muted-foreground uppercase">
-        {label}
+  const { label, value, tone = "default", icon, selected, href } = props;
+  if (!icon && !selected && !href) {
+    return (
+      <div className="rounded-lg border border-border bg-card p-3.5">
+        <div className="font-mono text-[9.5px] tracking-wide text-muted-foreground uppercase">{label}</div>
+        <div
+          className={cn(
+            "mt-0.5 text-xl font-semibold tabular-nums",
+            tone === "warn" && "text-destructive",
+            tone === "ok" && "text-success-foreground"
+          )}
+        >
+          {value}
+        </div>
+      </div>
+    );
+  }
+  const body = (
+    <>
+      <div className="flex items-center gap-2">
+        {icon ? <IconChip icon={icon} selected={selected} /> : null}
+        <div className="font-mono text-[9.5px] tracking-wide text-muted-foreground uppercase">{label}</div>
       </div>
       <div
+        data-slot="kpi-value"
         className={cn(
-          "mt-0.5 text-xl font-semibold tabular-nums",
+          "mt-0.5 font-mono text-xl font-semibold tabular-nums",
           tone === "warn" && "text-destructive",
           tone === "ok" && "text-success-foreground"
         )}
       >
         {value}
       </div>
+    </>
+  );
+  const className = cn("block rounded-lg border border-border bg-card p-3.5", selected && SELECTED_CLASS);
+  if (href) {
+    return (
+      <Link
+        href={href}
+        data-slot="kpi-tile"
+        aria-current={selected ? "page" : undefined}
+        className={cn(className, LINK_CLASS)}
+      >
+        {body}
+      </Link>
+    );
+  }
+  return (
+    <div data-slot="kpi-tile" className={className}>
+      {body}
     </div>
   );
 }

@@ -11,6 +11,8 @@ import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { vacationRequests } from "@/lib/db/schema";
 import type { OwnerDb } from "@/lib/repositories/owner-scoped";
 import type { VacationKind } from "@/lib/types/redesign";
+import type { Holiday, VacationDuration } from "@/lib/types/vacations-v2";
+import { absenceDates } from "@/lib/vacations/working-days";
 
 export async function approvedAbsences(
   db: OwnerDb,
@@ -36,4 +38,50 @@ export async function approvedAbsences(
       ),
     )
     .orderBy(asc(vacationRequests.fromDate), asc(vacationRequests.staffId), asc(vacationRequests.id));
+}
+
+/**
+ * The dates each person is really away within `[from, to]`: approved
+ * absences with weekends, `workDays` that are off and holidays left out; a
+ * half day or hours request is its first day. Feeds the team calendar and
+ * Personas › Disponibilidad. Returns one row per person and date.
+ */
+export async function approvedAbsenceDates(
+  db: OwnerDb,
+  range: { from: string; to: string; staffIds?: string[] },
+  calendar: { workDays: number[]; holidays: Pick<Holiday, "date" | "halfDay">[] },
+): Promise<{ staffId: string; date: string; kind: VacationKind }[]> {
+  if (range.to < range.from) return [];
+  const staffIds = range.staffIds ? [...new Set(range.staffIds)] : undefined;
+  if (staffIds && staffIds.length === 0) return [];
+  const rows = await db
+    .select({
+      staffId: vacationRequests.staffId,
+      from: vacationRequests.fromDate,
+      to: vacationRequests.toDate,
+      kind: vacationRequests.kind,
+      duration: vacationRequests.duration,
+    })
+    .from(vacationRequests)
+    .where(
+      and(
+        eq(vacationRequests.status, "aprobada"),
+        lte(vacationRequests.fromDate, range.to),
+        gte(vacationRequests.toDate, range.from),
+        staffIds ? inArray(vacationRequests.staffId, staffIds) : undefined,
+      ),
+    )
+    .orderBy(asc(vacationRequests.fromDate), asc(vacationRequests.staffId), asc(vacationRequests.id));
+  const out: { staffId: string; date: string; kind: VacationKind }[] = [];
+  for (const row of rows) {
+    const dates = absenceDates(
+      { from: row.from, to: row.to, duration: row.duration as VacationDuration },
+      calendar.workDays,
+      calendar.holidays,
+    );
+    for (const date of dates) {
+      if (date >= range.from && date <= range.to) out.push({ staffId: row.staffId, date, kind: row.kind });
+    }
+  }
+  return out;
 }

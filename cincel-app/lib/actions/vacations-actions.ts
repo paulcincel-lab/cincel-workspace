@@ -9,8 +9,12 @@ import { getAppOrigin } from "@/lib/auth/safe-return-to";
 import { requireCapabilityUser } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
 import { sendMail } from "@/lib/email";
-import { vacacionesDecisionEmail, vacacionesSolicitudEmail } from "@/lib/email/templates";
+import { vacacionesSolicitudEmail } from "@/lib/email/templates";
 import { notify } from "@/lib/notifications/notify";
+import { recordChange } from "@/lib/repositories/history-repository";
+import { upsertDriveFile } from "@/lib/repositories/projects-repository";
+import * as ledgerRepository from "@/lib/repositories/vacation-ledger-repository";
+import { getVacationPolicy } from "@/lib/repositories/vacation-policy-repository";
 import * as vacationsRepository from "@/lib/repositories/vacations-repository";
 import type { VacationRequestRow } from "@/lib/repositories/vacations-repository";
 import { getTimeTrackingSettings } from "@/lib/time-tracking/settings";
@@ -22,7 +26,7 @@ import type {
   VacationRequest,
   VacationSettingsView,
 } from "@/lib/types/redesign";
-import { calendarDaysInRange, MAX_REQUEST_CALENDAR_DAYS, workDaysInRange } from "@/lib/vacations/balance";
+import { addDays, calendarDaysInRange, MAX_REQUEST_CALENDAR_DAYS, workDaysInRange } from "@/lib/vacations/balance";
 import {
   assertVacationDecider,
   loadVacationSettingsView,
@@ -34,6 +38,9 @@ import {
   vacationsToday,
   type MyVacations,
 } from "@/lib/vacations/reads";
+import { MAX_TIME_OFF_CALENDAR_DAYS, TimeOffRequestInputSchema, type TimeOffRequestInput } from "@/lib/vacations/time-off-inputs";
+import { decideTimeOffRequest } from "@/lib/vacations/decide";
+import { countVacationDays } from "@/lib/vacations/working-days";
 import {
   TeamAbsencesInputSchema,
   UuidSchema,
@@ -117,58 +124,105 @@ async function notifyDecidersOfRequest(requester: AuthenticatedUser, row: Vacati
   }
 }
 
-/** In-app row + "vacaciones-decision" email to the requester. */
-async function notifyRequesterOfDecision(decider: AuthenticatedUser, row: VacationRequestRow): Promise<void> {
-  const decision = row.status === "aprobada" ? "aprobada" : "rechazada";
-  try {
-    await notify(db, [row.staffId], {
-      kind: "sistema",
-      title: `Tu solicitud de vacaciones fue ${decision}`,
-      body: `${row.fromDate} – ${row.toDate} · ${daysLabel(row.days)}${row.decisionNote ? ` · ${row.decisionNote}` : ""}`,
-      url: VACATIONS_PATH,
-      dedupeKey: `vacaciones-decision:${row.id}`,
-      actorId: decider.member.id,
-      force: { inApp: true, email: false },
-    });
-  } catch (error) {
-    logFailure("notify.failed", error, { kind: "sistema", count: 1 });
-  }
-
-  const requester = await vacationsRepository.getStaffForVacations(db, row.staffId);
-  if (!requester?.email) return;
-  try {
-    const mail = vacacionesDecisionEmail({
-      decision,
-      from: row.fromDate,
-      to: row.toDate,
-      days: row.days,
-      approverName: decider.member.name,
-      note: row.decisionNote ?? null,
-    });
-    await sendMail({ to: requester.email, ...mail });
-  } catch (error) {
-    logFailure("vacations.mail_failed", error, { template: "vacaciones-decision" });
-  }
-}
-
 /** The caller's balance and requests of the current year. Auth: owner. */
 export async function fetchMyVacationsAction(): Promise<MyVacations> {
   return readMyVacations(await requireCapabilityUser());
 }
 
-/** Notifies deciders (`sistema`). Errors: `INVALID` (to < from; > 30 days; 0 work days), `OVERLAP`. */
+/** Request of the old form (`kind`) or of "Solicitar tiempo libre" (`absenceTypeId`). */
+export type RequestVacationInput =
+  | { from: string; to: string; kind: VacationKind; comment?: string }
+  | TimeOffRequestInput;
+
+/**
+ * Notifies deciders (`sistema`). Errors: `INVALID` (to < from; too long; 0 work
+ * days), `OVERLAP`; a request with `absenceTypeId` also fails with
+ * `ATTACHMENT_REQUIRED`, `DURATION_NOT_ALLOWED` and `NOTICE_REQUIRED`.
+ */
 export async function requestVacationAction(
   ...args: Parameters<typeof requestVacationActionImpl>
 ): Promise<ActionResult<VacationRequest>> {
   return toActionResult(() => requestVacationActionImpl(...args));
 }
 
-async function requestVacationActionImpl(input: {
-  from: string;
-  to: string;
-  kind: VacationKind;
-  comment?: string;
-}): Promise<VacationRequest> {
+async function requestVacationActionImpl(input: RequestVacationInput): Promise<VacationRequest> {
+  if (typeof input === "object" && input !== null && "absenceTypeId" in input && input.absenceTypeId !== undefined) {
+    return requestTimeOff(input);
+  }
+  return requestLegacyVacation(input as Extract<RequestVacationInput, { kind: VacationKind }>);
+}
+
+async function requestTimeOff(input: TimeOffRequestInput): Promise<VacationRequest> {
+  const user = await requireCapabilityUser();
+  const parsed = parseInput(TimeOffRequestInputSchema, input);
+  const staffId = user.member.id;
+
+  const type = await ledgerRepository.getAbsenceType(parsed.absenceTypeId);
+  if (!type || !type.active) throw new Error("INVALID: absenceTypeId");
+  if (parsed.duration === "medio_dia" && !type.allowsHalfDay) throw new Error("DURATION_NOT_ALLOWED");
+  if (parsed.duration === "horas" && !type.allowsHours) throw new Error("DURATION_NOT_ALLOWED");
+  if (type.requiresAttachment && !parsed.attachment) throw new Error("ATTACHMENT_REQUIRED");
+  if (calendarDaysInRange(parsed.from, parsed.to) > MAX_TIME_OFF_CALENDAR_DAYS) throw new Error("INVALID: to");
+
+  const [settings, holidays, policy] = await Promise.all([
+    getTimeTrackingSettings(),
+    ledgerRepository.listHolidays({ from: parsed.from, to: parsed.to }),
+    getVacationPolicy(db),
+  ]);
+  const days = countVacationDays({
+    from: parsed.from,
+    to: parsed.to,
+    duration: parsed.duration,
+    ...(parsed.half ? { half: parsed.half } : {}),
+    ...(parsed.fromTime ? { fromTime: parsed.fromTime } : {}),
+    ...(parsed.toTime ? { toTime: parsed.toTime } : {}),
+    workDays: settings.workDays,
+    hoursPerDay: settings.hoursPerDay,
+    holidays,
+  });
+  if (!(days > 0)) throw new Error("INVALID: days");
+
+  // Minimum notice does not apply to a type that needs a supporting document (an incapacidad cannot be announced).
+  const notice = policy.approval.minNoticeDays;
+  if (notice > 0 && !type.requiresAttachment && parsed.from < addDays(vacationsToday(), notice)) {
+    throw new Error("NOTICE_REQUIRED");
+  }
+
+  const attachmentId = parsed.attachment
+    ? await upsertDriveFile({ ...parsed.attachment, syncedAt: parsed.attachment.syncedAt ?? new Date().toISOString() })
+    : null;
+
+  const row = await db.transaction(async (tx) => {
+    await vacationsRepository.lockStaffVacations(tx, staffId);
+    const overlaps = await vacationsRepository.findOwnOverlaps(tx, staffId, { from: parsed.from, to: parsed.to });
+    if (overlaps.length > 0) throw new Error("OVERLAP");
+    const created = await vacationsRepository.insertVacationRequest(tx, {
+      staffId,
+      fromDate: parsed.from,
+      toDate: parsed.to,
+      // A type with a legacy kind rewrites this (trigger); the others keep it.
+      kind: type.legacyKind ?? "personal",
+      absenceTypeId: type.id,
+      comment: parsed.comment?.trim() ?? "",
+      days,
+      duration: parsed.duration,
+      half: parsed.duration === "medio_dia" ? (parsed.half ?? null) : null,
+      fromTime: parsed.duration === "horas" ? (parsed.fromTime ?? null) : null,
+      toTime: parsed.duration === "horas" ? (parsed.toTime ?? null) : null,
+      attachmentId,
+    });
+    await recordChange(
+      { entity: "vacation_request", entityId: created.id, actorId: staffId, field: "status", before: null, after: "pendiente" },
+      tx,
+    );
+    return created;
+  });
+
+  after(() => notifyDecidersOfRequest(user, row));
+  return toVacationDto(row);
+}
+
+async function requestLegacyVacation(input: { from: string; to: string; kind: VacationKind; comment?: string }): Promise<VacationRequest> {
   const user = await requireCapabilityUser();
   const parsed = parseInput(VacationRequestInputSchema, input);
   if (calendarDaysInRange(parsed.from, parsed.to) > MAX_REQUEST_CALENDAR_DAYS) throw new Error("INVALID: to");
@@ -181,7 +235,7 @@ async function requestVacationActionImpl(input: {
     await vacationsRepository.lockStaffVacations(tx, staffId);
     const overlaps = await vacationsRepository.findOwnOverlaps(tx, staffId, { from: parsed.from, to: parsed.to });
     if (overlaps.length > 0) throw new Error("OVERLAP");
-    return vacationsRepository.insertVacationRequest(tx, {
+    const created = await vacationsRepository.insertVacationRequest(tx, {
       staffId,
       fromDate: parsed.from,
       toDate: parsed.to,
@@ -189,13 +243,18 @@ async function requestVacationActionImpl(input: {
       comment: parsed.comment?.trim() ?? "",
       days,
     });
+    await recordChange(
+      { entity: "vacation_request", entityId: created.id, actorId: staffId, field: "status", before: null, after: "pendiente" },
+      tx,
+    );
+    return created;
   });
 
   after(() => notifyDecidersOfRequest(user, row));
   return toVacationDto(row);
 }
 
-/** → cancelada (pendiente, or aprobada starting in the future). Errors: `NOT_FOUND`, `FORBIDDEN`, `STARTED`. */
+/** → cancelada (pendiente, en segunda revisión, or aprobada starting in the future; an approved one returns its days). Errors: `NOT_FOUND`, `FORBIDDEN`, `STARTED`. */
 export async function cancelVacationRequestAction(
   ...args: Parameters<typeof cancelVacationRequestActionImpl>
 ): Promise<ActionResult<void>> {
@@ -213,10 +272,19 @@ async function cancelVacationRequestActionImpl(id: string): Promise<void> {
     if (row.staffId !== user.member.id) throw new Error("FORBIDDEN");
     if (row.status === "aprobada") {
       if (row.fromDate <= now) throw new Error("STARTED");
-    } else if (row.status !== "pendiente") {
+    } else if (row.status !== "pendiente" && row.status !== "en_segunda_revision") {
       throw new Error("INVALID: status");
     }
     await vacationsRepository.updateVacationRequest(tx, row.id, { status: "cancelada" });
+    // The days of an approved request that has not started go back to the balance: its `tomado` rows leave the ledger.
+    if (row.status === "aprobada") {
+      const returned = await ledgerRepository.deleteLedgerEntriesForRequest(row.id, "tomado", tx);
+      if (!returned.ok) throw new Error("INVALID: ledger");
+    }
+    await recordChange(
+      { entity: "vacation_request", entityId: row.id, actorId: user.member.id, field: "status", before: row.status, after: "cancelada" },
+      tx,
+    );
   });
 }
 
@@ -226,9 +294,10 @@ export async function fetchPendingVacationRequestsAction(): Promise<PendingVacat
 }
 
 /**
- * Approve or reject; notifies the requester (in-app + email). Auth:
- * `canDecideVacations`, never the requester. Errors: `FORBIDDEN`, `NOT_FOUND`,
- * `INVALID` (not pendiente).
+ * Approve or reject; notifies the requester (in-app + email), or the second
+ * approver when the request is long enough to need one. Rejecting needs a
+ * note. Auth: `canDecideVacations`, never the requester or the same person
+ * twice. Errors: `FORBIDDEN`, `NOT_FOUND`, `INVALID` (status, note).
  */
 export async function decideVacationAction(
   ...args: Parameters<typeof decideVacationActionImpl>
@@ -246,20 +315,9 @@ async function decideVacationActionImpl(
   const status = parseInput(VacationDecisionSchema, decision);
   const cleanNote = parseInput(DecisionNoteSchema, note);
 
-  const row = await db.transaction(async (tx) => {
-    const current = await vacationsRepository.lockVacationRequest(tx, requestId);
-    if (!current) throw new Error("NOT_FOUND");
-    if (current.staffId === user.member.id) throw new Error("FORBIDDEN");
-    if (current.status !== "pendiente") throw new Error("INVALID: status");
-    return vacationsRepository.updateVacationRequest(tx, current.id, {
-      status,
-      decidedBy: user.member.id,
-      decidedAt: new Date(),
-      decisionNote: cleanNote ? cleanNote : null,
-    });
-  });
-
-  after(() => notifyRequesterOfDecision(user, row));
+  // Two approval levels, the ledger row, history and notifications live in `decideTimeOffRequest`.
+  const { row, afterCommit } = await decideTimeOffRequest(user, { id: requestId, decision: status, note: cleanNote });
+  after(afterCommit);
   return toVacationDto(row);
 }
 

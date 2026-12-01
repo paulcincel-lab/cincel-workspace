@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 
+import { canViewTeamHours } from "@/lib/auth/permissions";
+import { selectCurrentUser, useSessionStore } from "@/lib/stores/session-store";
 import { useStyle } from "@/components/shell/StyleProvider";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { buttonVariants } from "@/components/ui/shadcn/button";
@@ -9,8 +11,11 @@ import { personasTabHref, type PersonasTab } from "@/lib/personas/team";
 
 export type { PersonasTab } from "@/lib/personas/team";
 
+/** The Ubicaciones tab (#1193) is not a contacts tab: it has no count and shows for `canViewTeamHours` viewers only. */
+export type PersonasTabKey = PersonasTab | "ubicaciones";
+
 export type PersonasTabsProps = {
-  active: PersonasTab;
+  active: PersonasTabKey;
   /** `personas.counts()`; undefined while it loads (the badges wait). */
   counts: Record<PersonasTab, number> | undefined;
 };
@@ -33,6 +38,8 @@ const TABS: { key: PersonasTab; label: string }[] = [
 export function PersonasTabs({ active, counts }: PersonasTabsProps) {
   const { style, isOverridden } = useStyle();
   const estilo = isOverridden ? style : null;
+  // The signed-in person's access decides the tab; the page and its loaders re-check it on the server.
+  const showUbicaciones = canViewTeamHours(useSessionStore(selectCurrentUser));
   return (
     <nav aria-label="Secciones de Personas" className="flex flex-wrap gap-1 border-b border-border pb-2">
       {TABS.map((tab) => {
@@ -49,6 +56,15 @@ export function PersonasTabs({ active, counts }: PersonasTabsProps) {
           </Link>
         );
       })}
+      {showUbicaciones ? (
+        <Link
+          href={estilo ? `/personas/ubicaciones?estilo=${estilo}` : "/personas/ubicaciones"}
+          aria-current={active === "ubicaciones" ? "page" : undefined}
+          className={buttonVariants({ variant: active === "ubicaciones" ? "secondary" : "ghost", size: "sm" })}
+        >
+          Ubicaciones
+        </Link>
+      ) : null}
     </nav>
   );
 }

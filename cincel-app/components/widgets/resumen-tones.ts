@@ -34,6 +34,12 @@ export function etapaTone(key: string | null | undefined, catalog: WorkflowRef[]
   return { color: `var(--chart-${slot})`, ink: `var(--chart-${slot}-ink)`, soft: SOFT_BY_SLOT[slot] ?? "var(--muted)" };
 }
 
+/** The tone of an etapa color slot (1-5); neutral without one. */
+export function slotTone(slot: number | null | undefined): EtapaTone {
+  if (!slot || !(slot in SOFT_BY_SLOT)) return NEUTRAL_TONE;
+  return { color: `var(--chart-${slot})`, ink: `var(--chart-${slot}-ink)`, soft: SOFT_BY_SLOT[slot]! };
+}
+
 export type HeatTone = { color: string; soft: string; className: string };
 
 const HEAT: Record<ReturnType<typeof loadTone>, HeatTone> = {

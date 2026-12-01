@@ -577,6 +577,19 @@ Each widget renders its own `EmptyState` (via an `emptyText`/`emptyState` prop) 
 | `AssistantButton`, `AssistantSheet` | **extends** `components/asistente/AssistantChat` (same `useChat`, rendered in a `Sheet`) |
 | `ConfirmationCard` | new (no confirmation exists); shadcn `Card` + `Button` |
 | `AssistantTableMessage`, `AssistantTimelineMessage` | thin adapters to `RecordTable` / `AgendaWidget`; existing `AssistantChartMessage`, `AssistantCardMessage`, `AssistantStatGridMessage`, `AssistantListMessage` **migrate** onto `DistributionWidget`/`WidgetCard`/`KpiWidget`/`AttentionListWidget` |
+| `KpiTile` (icon, selected, href) | **extends** `KpiTile` in `components/v2/layout/KpiRow.tsx` with props; no third KPI component (#1199) |
+| `TrendCard` | new, composes `KpiWidget` + `Sparkline` (server SVG) (#1199) |
+| `SectionTabs` | **generalizes** `ProjectSectionNav` into `components/widgets/SectionTabs.tsx`; `ProjectSectionNav` is a thin caller (#1199) |
+| `ProjectThumb`, `MemberChip` | new small widgets; avatars stay `PersonAvatar` (#1200) |
+| `AvatarGroup` | **replaces** the private `AvatarStack` of `InicioVisual` with shadcn `AvatarGroup` (#1200) |
+| `ProgressBar` tones | **extends** shadcn `progress` / `LoadBar` with an etapa `tone` variant (#1200) |
+| `FilterBar` | **extends** `components/patterns/FiltersBar` with search and labeled selects (#1200) |
+| `ProjectProgressCard`, `NextUpList`, `TeamCard` | **extracted** from `ResumenVisualLayout` / `TeamLoadWidget` into named widgets (#1201) |
+| `PhotoCarousel`, `InfoCard` | new (CSS scroll-snap, no dependency; small `<dl>` card) (#1201) |
+| `ActivityTimeline` | **extends** `ActivityFeedWidget` with `orientation="horizontal"` (#1201) |
+| `Stepper` | **promotes** `WizardStepper` to `components/widgets/Stepper.tsx`; the old file is deleted (#1202) |
+| `OptionCard`, `ChipRadio` | **variants** of shadcn `radio-group` (#1202) |
+| `Dropzone` | **generalizes** `AttachmentPicker` and the portal uploader into `components/patterns/Dropzone.tsx` (#1202) |
 
 ---
 

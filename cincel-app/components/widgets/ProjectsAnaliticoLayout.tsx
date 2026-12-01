@@ -23,6 +23,7 @@ import {
   deviationText,
   deviationTone,
   formatDeliveryDate,
+  initialsOf,
   initialSortDirection,
   listedProjects,
   orderedEtapas,
@@ -48,7 +49,22 @@ import {
 import { EmptyState } from "@/components/shell/EmptyState";
 import { ErrorState } from "@/components/shell/ErrorState";
 import ExportMenu from "@/components/ui/ExportMenu";
+import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount } from "@/components/ui/shadcn/avatar";
+import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/shadcn/dropdown-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/shadcn/select";
+import { FiltersBar, type FiltersBarChip } from "@/components/patterns/FiltersBar";
+import { ProjectThumb } from "@/components/widgets/ProjectThumb";
+import { useProjectStatusActions } from "@/components/proyectos/use-project-status";
+import { PROYECTOS_SECCIONES_ENABLED } from "@/lib/proyectos-v2/flags";
+import { PROYECTOS_PAGE_DESCRIPTION } from "@/lib/proyectos-v2/sections";
+import { EXTRA_ANALITICO_COLUMNS, selectShownColumns, useProyectosColumns } from "@/lib/stores/proyectos-columns-store";
 import { Input } from "@/components/ui/shadcn/input";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { FilterCard, type FilterGroup } from "@/components/widgets/FilterCard";
@@ -103,6 +119,12 @@ export const ANALITICO_COLLAPSE_ALL = "Contraer todo";
 export const PORTFOLIO_TABLE_LABEL = "Portafolio de proyectos";
 /** The etapa bar's legend: each segment filters by its etapa. */
 export const ETAPA_SEGMENTS_LABEL = "Filtrar por etapa";
+export const ANALITICO_TASKS_COLUMN_LABEL = "Tareas";
+export const ANALITICO_TEAM_COLUMN_LABEL = "Equipo de apoyo";
+export const ANALITICO_COLUMNS_MENU_LABEL = "Columnas";
+export const ANALITICO_SEARCH_PROJECT_LABEL = "Buscar proyecto";
+export const ANALITICO_ALL_RESPONSABLES = "Todos los responsables";
+const ALL_RESPONSABLES = "todos";
 
 const NEW_PROJECT_PARAM = "nuevo";
 const SEARCH_DEBOUNCE_MS = 300;
@@ -273,6 +295,22 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
       }),
     [canSeeAdminData, qc, projectsById, etapas, staff, canChangeProjectStage, canEditProjectGeneral],
   );
+  // Sections on: the slide's table (Tareas and Equipo de apoyo added), today's analytic columns behind "Columnas".
+  const shownExtra = useProyectosColumns(selectShownColumns);
+  const tableColumns = useMemo(() => {
+    if (!PROYECTOS_SECCIONES_ENABLED) return columns;
+    const extras: readonly string[] = EXTRA_ANALITICO_COLUMNS;
+    const visible = columns.filter((c) => !extras.includes(c.key) || shownExtra.includes(c.key));
+    const at = visible.findIndex((c) => c.key === "real") + 1;
+    const added = [
+      { key: "tasks", label: ANALITICO_TASKS_COLUMN_LABEL, width: 90 },
+      { key: "team", label: ANALITICO_TEAM_COLUMN_LABEL, width: 150 },
+    ];
+    return [...visible.slice(0, at), ...added, ...visible.slice(at)];
+  }, [columns, shownExtra]);
+  const extraColumns = useMemo(() => columns.filter((c) => (EXTRA_ANALITICO_COLUMNS as readonly string[]).includes(c.key)), [columns]);
+  const toggleColumn = useProyectosColumns((s) => s.toggle);
+  const statusActions = useProjectStatusActions(projects, canEditProjectGeneral);
   const createdAt = useMemo(() => new Map(projects.map((p) => [p.id, Date.parse(p.createdAt)])), [projects]);
 
   const staffRefs = useMemo(() => staff.map((s) => ({ id: s.id, name: s.name })), [staff]);
@@ -306,6 +344,10 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
   function toggleEtapa(key: string) {
     const etapasNext = effective.etapas.includes(key) ? effective.etapas.filter((k) => k !== key) : [...effective.etapas, key];
     update({ ...filters, etapas: etapasNext });
+  }
+
+  function toggleFlag(field: "mios" | "pausados") {
+    update({ ...filters, [field]: !filters[field] });
   }
 
   function handleSort(key: string) {
@@ -361,8 +403,8 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
     const heated = (content: ReactNode) =>
       heat ? <span className={cn("inline-block rounded px-1.5 py-0.5", HEAT_CELL_CLASS[heat])}>{content}</span> : content;
     switch (key) {
-      case "name":
-        return (
+      case "name": {
+        const label = (
           <div className="flex max-w-full min-w-0 flex-col">
             <Link href={`/proyectos/${row.id}`} title={row.name} className="truncate font-medium underline-offset-3 hover:underline">
               {row.name}
@@ -374,6 +416,36 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
             ) : null}
           </div>
         );
+        if (!PROYECTOS_SECCIONES_ENABLED) return label;
+        return (
+          <div className="flex min-w-0 items-center gap-3">
+            <ProjectThumb name={row.name} src={projectsById.get(row.id)?.coverUrl ?? null} />
+            {label}
+          </div>
+        );
+      }
+      case "tasks":
+        return (
+          <Badge variant="secondary" className="font-mono tabular-nums" title={`${row.open} ${row.open === 1 ? "tarea abierta" : "tareas abiertas"}`}>
+            {row.open}
+          </Badge>
+        );
+      case "team": {
+        const support = projectsById.get(row.id)?.supportTeam;
+        if (!support || support.count === 0) return <span className="text-muted-foreground">—</span>;
+        const names = support.members.map((m) => m.name).join(", ");
+        const more = support.count - support.members.length;
+        return (
+          <AvatarGroup role="img" aria-label={`Equipo de apoyo: ${names}${more > 0 ? ` y ${more} más` : ""}`}>
+            {support.members.map((member) => (
+              <Avatar key={member.id} size="sm" aria-hidden="true" title={member.name}>
+                <AvatarFallback>{initialsOf(member.name)}</AvatarFallback>
+              </Avatar>
+            ))}
+            {more > 0 ? <AvatarGroupCount aria-hidden="true">+{more}</AvatarGroupCount> : null}
+          </AvatarGroup>
+        );
+      }
       case "etapa": {
         const project = projectsById.get(row.id);
         const etapa = project && !project.needsEtapa ? (project.currentWorkflow ?? project.etapas.find((t) => t.current) ?? null) : null;
@@ -442,12 +514,111 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
   const miosGroup = filterGroups.find((g) => g.id === PORTFOLIO_FILTER_GROUP.mios)!;
   const pausadosGroup = filterGroups.find((g) => g.id === PORTFOLIO_FILTER_GROUP.pausados)!;
 
+  // FilterBar (sections on): Etapa chips, Solo míos and Incluir pausados as links that keep the URL shareable.
+  const hrefFor = (next: PortfolioFilters) => {
+    const search = portfolioFiltersSearch(next, new URLSearchParams(searchKey));
+    return `${pathname}${search ? `?${search}` : ""}`;
+  };
+  const filterChips: FiltersBarChip[] = [
+    ...etapaGroup.options.map((option) => {
+      const etapasNext = effective.etapas.includes(option.value)
+        ? effective.etapas.filter((k) => k !== option.value)
+        : [...effective.etapas, option.value];
+      return {
+        key: `etapa-${option.value}`,
+        label: option.label,
+        count: option.count,
+        pressed: effective.etapas.includes(option.value),
+        href: hrefFor({ ...filters, etapas: etapasNext }),
+        onSelect: () => toggleEtapa(option.value),
+      };
+    }),
+    {
+      key: "mios",
+      label: miosGroup.options[0]?.label ?? miosGroup.label,
+      pressed: filters.mios,
+      href: hrefFor({ ...filters, mios: !filters.mios }),
+      onSelect: () => toggleFlag("mios"),
+    },
+    {
+      key: "pausados",
+      label: pausadosGroup.options[0]?.label ?? pausadosGroup.label,
+      pressed: filters.pausados,
+      href: hrefFor({ ...filters, pausados: !filters.pausados }),
+      onSelect: () => toggleFlag("pausados"),
+    },
+  ];
+  const responsableItems: Record<string, string> = {
+    [ALL_RESPONSABLES]: ANALITICO_ALL_RESPONSABLES,
+    ...Object.fromEntries(staff.map((person) => [person.id, person.name])),
+  };
+  const responsableSelect = (
+    <Select
+      key="responsable"
+      items={responsableItems}
+      value={filters.responsable ?? ALL_RESPONSABLES}
+      onValueChange={(value) => {
+        const next = typeof value === "string" && value !== ALL_RESPONSABLES ? value : undefined;
+        update({ ...filters, responsable: next });
+      }}
+    >
+      <SelectTrigger aria-label="Responsable">
+        <SelectValue placeholder="Responsable" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL_RESPONSABLES}>{ANALITICO_ALL_RESPONSABLES}</SelectItem>
+        {staff.map((person) => (
+          <SelectItem key={person.id} value={person.id}>
+            {person.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  const mostrarSelect = (
+    <Select
+      key="mostrar"
+      items={Object.fromEntries(mostrarGroup.options.map((o) => [o.value, o.label]))}
+      value={filters.mostrar}
+      onValueChange={(value) => {
+        if (typeof value === "string") update({ ...filters, mostrar: value as PortfolioMostrar });
+      }}
+    >
+      <SelectTrigger aria-label={mostrarGroup.label}>
+        <SelectValue placeholder={mostrarGroup.label} />
+      </SelectTrigger>
+      <SelectContent>
+        {mostrarGroup.options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+
   const totalShown = visible.length;
   // The etapa bar: the Etapa filter's options (counts over the other filters), the empty ones left out.
   const segments = etapaGroup.options.filter((option) => (option.count ?? 0) > 0);
 
   const headerActions = (
     <>
+      {PROYECTOS_SECCIONES_ENABLED && listed.length > 0 ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button type="button" variant="outline" />}>{ANALITICO_COLUMNS_MENU_LABEL}</DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {extraColumns.map((column) => (
+              <DropdownMenuCheckboxItem
+                key={column.key}
+                checked={shownExtra.includes(column.key)}
+                onCheckedChange={() => toggleColumn(column.key)}
+              >
+                {column.label}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
       {listed.length > 0 ? <ExportMenu formats={["csv"] as const} onExport={handleExport} scaleClassName="scale-100" /> : null}
       {canCreateProject ? (
         <Button type="button" onClick={onNewProject}>
@@ -460,7 +631,11 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
 
   return (
     <div className="flex flex-col gap-5" data-slot="projects-analitico">
-      <PageHeader title={PROJECTS_TITLE} description={PORTFOLIO_ANALITICO_DESCRIPTION} actions={headerActions} />
+      <PageHeader
+        title={PROJECTS_TITLE}
+        description={PROYECTOS_SECCIONES_ENABLED ? PROYECTOS_PAGE_DESCRIPTION : PORTFOLIO_ANALITICO_DESCRIPTION}
+        actions={headerActions}
+      />
 
       {listed.length === 0 ? (
         <EmptyState
@@ -471,6 +646,13 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
         />
       ) : (
         <>
+          {PROYECTOS_SECCIONES_ENABLED ? (
+            <FiltersBar
+              chips={filterChips}
+              selects={[responsableSelect, mostrarSelect]}
+              search={{ value: filters.q, placeholder: ANALITICO_SEARCH_PROJECT_LABEL, onChange: handleSearch }}
+            />
+          ) : (
           <FilterCard
             groups={[mostrarGroup]}
             onChange={(groupId, value) => {
@@ -504,6 +686,7 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
               </>
             }
           />
+          )}
 
           <div className="flex flex-col gap-4">
             <KpiStrip items={kpis} />
@@ -573,18 +756,22 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
                   toggleAll={false}
                   label={PORTFOLIO_TABLE_LABEL}
                   tableId="proyectos-portafolio"
-                  columns={columns}
+                  columns={tableColumns}
                   groups={groups}
                   layout="table"
                   footerRow={table.totals}
                   getRowId={(row) => row.id}
                   getRowLabel={(row) => row.name}
-                  rowActions={deleteProject.canDelete ? (row) => deleteProject.rowActions({ id: row.id, name: row.name }) : undefined}
+                  rowActions={
+                    deleteProject.canDelete || PROYECTOS_SECCIONES_ENABLED
+                      ? (row) => [...statusActions.rowActions(row.id), ...deleteProject.rowActions({ id: row.id, name: row.name })]
+                      : undefined
+                  }
                   rowDetail={rowDetail}
                   renderCell={renderCell}
                   isRowNew={(row) => mountedAt - (createdAt.get(row.id) ?? 0) < NEW_ROW_MS}
                   isRowMuted={isRowMuted}
-                  sortable={[...PORTFOLIO_SORTABLE_COLUMNS].filter((key) => columns.some((c) => c.key === key))}
+                  sortable={[...PORTFOLIO_SORTABLE_COLUMNS].filter((key) => tableColumns.some((c) => c.key === key))}
                   sort={sort}
                   onSortChange={handleSort}
                 />

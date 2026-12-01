@@ -15,6 +15,8 @@ import {
 } from "@/components/widgets/route-skeletons";
 import { TaskSheetRoute, taskSheetHref } from "@/components/tareas/TaskSheet";
 import { useQuickAddCreate } from "@/components/tareas/quick-add-create";
+import { ClienteCard, InformacionGeneralCard } from "@/components/widgets/ResumenV2Cards";
+import { RESUMEN_V2_ENABLED } from "@/lib/proyectos-v2/flags";
 import { EsencialCard } from "@/components/widgets/EsencialCard";
 import { EsencialItemRow, type EsencialStatus } from "@/components/widgets/EsencialItemRow";
 import { QuickAddRow, type QuickAddDraft } from "@/components/widgets/QuickAddRow";
@@ -46,7 +48,11 @@ import { cn } from "@/lib/utils";
  * (server aggregates, prefetched by the page, so the first render makes no
  * call; never the task list, #1051).
  */
-export type ResumenEsencialLayoutProps = { data: ProjectSummaryInput };
+export type ResumenEsencialLayoutProps = {
+  data: ProjectSummaryInput;
+  /** Adds the Información general and Cliente cards (#1213); defaults to `RESUMEN_V2_ENABLED`. */
+  v2?: boolean;
+};
 
 export { RESUMEN_ESENCIAL_FILES, RESUMEN_ESENCIAL_NEXT_TASKS };
 export const SECTION_ERROR_TITLE = "No se pudo cargar esta sección";
@@ -472,7 +478,7 @@ function NextTasksSkeleton() {
 
 // ── Layout ───────────────────────────────────────────────────────────────────
 
-export function ResumenEsencialLayout({ data }: ResumenEsencialLayoutProps): ReactNode {
+export function ResumenEsencialLayout({ data, v2 = RESUMEN_V2_ENABLED }: ResumenEsencialLayoutProps): ReactNode {
   const id = data.project.id;
   const tareas = useQuery(proyectoResumenSummaryOptions(id));
   const summary = tareas.data ?? EMPTY_RESUMEN_SUMMARY;
@@ -492,6 +498,13 @@ export function ResumenEsencialLayout({ data }: ResumenEsencialLayoutProps): Rea
       ) : (
         <EtapaCard data={data} summary={summary} />
       )}
+
+      {v2 ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <InformacionGeneralCard data={data} />
+          <ClienteCard data={data} />
+        </div>
+      ) : null}
 
       <div className="flex flex-wrap items-start gap-4">
         <div className="flex min-w-0 flex-[2_1_480px] flex-col">

@@ -100,10 +100,10 @@ test.describe("Action error copy (production build)", () => {
     await loginAs(page, BASE_URL, REQUESTER_EMAIL, REQUESTER_PASSWORD);
 
     await page.goto(`${BASE_URL}/biblioteca/vacaciones`, { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("heading", { name: "Mis vacaciones", level: 1 })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: "Mi tiempo libre", level: 1 })).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole("button", { name: "Nueva solicitud" }).click();
-    const sheet = page.getByRole("dialog", { name: "Nueva solicitud" });
+    await page.getByRole("button", { name: "Solicitar tiempo libre" }).click();
+    const sheet = page.getByRole("dialog", { name: "Solicitar tiempo libre" });
     await expect(sheet).toBeVisible({ timeout: 15_000 });
     await sheet.getByLabel("Desde").fill(range.from);
     await sheet.getByLabel("Hasta").fill(range.to);

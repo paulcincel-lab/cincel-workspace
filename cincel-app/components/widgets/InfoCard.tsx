@@ -1,10 +1,11 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/shadcn/card";
+
 /**
- * Proyectos v2 contract stub (#1197; #1201 owns the body): a card head plus a
- * `<dl>` of icon, term and value rows, for Información general and Cliente.
- * Renders nothing for now.
+ * A card head plus a `<dl>` of icon, term and value rows, for Información
+ * general and Cliente (a company block above the contact rows).
  */
 export type InfoCardRow = { icon?: LucideIcon; term: string; value: ReactNode };
 
@@ -18,7 +19,30 @@ export type InfoCardProps = {
   className?: string;
 };
 
-export function InfoCard(props: InfoCardProps) {
-  void props;
-  return null;
+export function InfoCard({ title, rows, header, action, className }: InfoCardProps) {
+  return (
+    <Card data-slot="info-card" className={className}>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        {action ? <CardAction>{action}</CardAction> : null}
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {header}
+        {rows.length > 0 ? (
+          <dl className="flex flex-col gap-3">
+            {rows.map((row) => {
+              const Icon = row.icon;
+              return (
+                <div key={row.term} className="flex min-w-0 items-start gap-3 text-sm">
+                  {Icon ? <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" /> : null}
+                  <dt className="w-32 shrink-0 text-muted-foreground">{row.term}</dt>
+                  <dd className="min-w-0 flex-1 text-foreground [overflow-wrap:anywhere]">{row.value}</dd>
+                </div>
+              );
+            })}
+          </dl>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
 }

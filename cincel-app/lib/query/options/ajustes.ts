@@ -36,7 +36,15 @@ import type {
 } from "@/lib/types/ajustes-catalogs";
 import type { WorkflowDetail, WorkflowRef } from "@/lib/types/core";
 import type { AjustesFlujosPageData } from "@/lib/types/flows-admin";
+import { getAjustesVacacionesPageData } from "@/lib/actions/page-data/ajustes-actions";
+import { fetchHolidaysAction } from "@/lib/actions/vacation-policy-actions";
+import type { AjustesVacacionesPageData } from "@/lib/types/vacation-policy";
+import type { Holiday } from "@/lib/types/vacations-v2";
+import { getAjustesUbicacionesPageData } from "@/lib/actions/page-data/ajustes-actions";
+import type { AjustesUbicacionesPageData } from "@/lib/types/ajustes-ubicaciones";
 import { getAjustesMondayPageData } from "@/lib/actions/page-data/ajustes-actions";
+import { getAjustesFacturacionPageData } from "@/lib/actions/page-data/ajustes-actions";
+import type { AjustesFacturacionPageData } from "@/lib/types/billing";
 import type { AjustesMondayPageData } from "@/lib/loaders/ajustes-monday";
 import { seedMondayQueries } from "@/lib/query/options/monday";
 
@@ -194,6 +202,33 @@ export function ajustesPuestosOptions() {
   });
 }
 
+/** Ajustes › Vacaciones (#1192): the policy actions write into or invalidate it. */
+export function ajustesVacacionesOptions() {
+  return queryOptions<AjustesVacacionesPageData>({
+    queryKey: qk.ajustes.page("vacaciones"),
+    queryFn: () => getAjustesVacacionesPageData({}),
+    staleTime: STALE.ajustes,
+  });
+}
+
+/** The holidays of one year (Ajustes › Vacaciones). */
+export function vacationHolidaysOptions(year: number) {
+  return queryOptions<Holiday[]>({
+    queryKey: qk.vacations.holidays(year),
+    queryFn: () => fetchHolidaysAction({ year }),
+    staleTime: STALE.ajustes,
+  });
+}
+
+/** Ajustes › Ubicaciones (#1193): the work location actions invalidate it. */
+export function ajustesUbicacionesOptions() {
+  return queryOptions<AjustesUbicacionesPageData>({
+    queryKey: qk.ajustes.page("ubicaciones"),
+    queryFn: () => getAjustesUbicacionesPageData({}),
+    staleTime: STALE.ajustes,
+  });
+}
+
 export function ajustesEtapasOptions() {
   return queryOptions<AjustesEtapasPageData>({
     queryKey: qk.ajustes.page("etapas"),
@@ -241,6 +276,15 @@ export function ajustesMondayOptions() {
       seedMondayQueries(client, data);
       return data;
     },
+    staleTime: STALE.ajustes,
+  });
+}
+
+/** Ajustes › Facturación: the service's answers are cached for 5 minutes on the server, so 5 minutes stale here too. */
+export function ajustesFacturacionOptions() {
+  return queryOptions<AjustesFacturacionPageData>({
+    queryKey: qk.ajustes.page("facturacion"),
+    queryFn: () => getAjustesFacturacionPageData({}),
     staleTime: STALE.ajustes,
   });
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { FileText } from "lucide-react";
 
 import { EmptyState } from "@/components/shell/EmptyState";
@@ -9,12 +9,24 @@ import { ProjectNoEtapa } from "@/components/proyectos/ProjectNoEtapa";
 import { ErrorState } from "@/components/shell/ErrorState";
 import { Button } from "@/components/ui/shadcn/button";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
+import { NextUpList } from "@/components/widgets/NextUpList";
+import { ProjectProgressCard } from "@/components/widgets/ProjectProgressCard";
 import { QuickAddRow, type QuickAddCreated, type QuickAddDraft } from "@/components/widgets/QuickAddRow";
-import { NEUTRAL_TONE, ringOffset, etapaTone, type EtapaTone } from "@/components/widgets/resumen-tones";
+import {
+  ActividadTimeline,
+  ClienteCard,
+  FotosDeObraCard,
+  InformacionGeneralCard,
+  ResumenTeamCard,
+} from "@/components/widgets/ResumenV2Cards";
+import { NEUTRAL_TONE, etapaTone, type EtapaTone } from "@/components/widgets/resumen-tones";
 import { SCurveWidget } from "@/components/widgets/SCurveWidget";
 import { StatusDonutWidget } from "@/components/widgets/StatusDonutWidget";
 import { TeamLoadWidget } from "@/components/widgets/TeamLoadWidget";
 import { zonedIsoDate } from "@/lib/dates/zoned-formatters";
+import { etapaColorSlot } from "@/lib/etapas/compat";
+import { RESUMEN_V2_ENABLED } from "@/lib/proyectos-v2/flags";
+import { nextLabel, resumenActivity, tareasChipHref } from "@/lib/proyectos/resumen-v2";
 import {
   activityItems,
   fileTypeLabel,
@@ -73,6 +85,12 @@ export type ResumenVisualLayoutProps = {
   recentIds?: readonly string[];
   /** Clock of the relative dates; defaults to the first render's time. */
   now?: Date;
+  /** The Resumen of the proposal (#1213); defaults to `RESUMEN_V2_ENABLED`. */
+  v2?: boolean;
+  /** Checks a "Lo que sigue" item off (completes it) or back on; without it the check boxes only show. */
+  onToggleTask?(id: string, done: boolean): void;
+  /** `canUpload` of the Fotos de obra empty state (#1214). */
+  canUploadPhotos?: boolean;
 };
 
 const RESUMEN_TIMEZONE = "America/Mexico_City";
@@ -90,14 +108,67 @@ function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-function lowerFirst(text: string): string {
-  return text ? text.charAt(0).toLowerCase() + text.slice(1) : text;
-}
-
 function etapaLine(step: EtapaProgress): string {
   if (step.state === "done") return `${step.pct} %${step.open > 0 ? ` · ${plural(step.open, "pendiente", "pendientes")}` : ""}`;
   if (step.state === "current") return `${step.pct} % · en curso`;
   return step.startsOn ? `Inicia ${shortDate(step.startsOn)}` : "Sin iniciar";
+}
+
+// ── Etapa track ─────────────────────────────────────────────────────────────
+
+/** One bar per started etapa with its percentage, and "Siguiente: …" (the hero's track, also the v2 card's footer). */
+function EtapaTrack({
+  progress,
+  data,
+  nextEtapa,
+}: {
+  progress: EtapaProgress[];
+  data: ProjectSummaryInput;
+  nextEtapa: { name: string } | null;
+}) {
+  const { etapaCatalog } = data;
+  if (progress.length === 0) return null;
+  return (
+    <ol className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      {progress.map((step) => {
+        const stepTone = etapaTone(step.key, etapaCatalog);
+        return (
+          <li key={step.etapaId} className="flex min-w-0 flex-col gap-1.5">
+            <span
+              aria-hidden="true"
+              className={cn("block h-2 overflow-hidden rounded-full", step.state === "next" && "bg-muted")}
+              style={
+                step.state === "done"
+                  ? { background: stepTone.color }
+                  : step.state === "current"
+                    ? { background: stepTone.soft }
+                    : undefined
+              }
+            >
+              {step.state === "current" ? (
+                <span
+                  className="grow-x block h-full rounded-full"
+                  style={{ width: `${step.pct}%`, background: stepTone.color, ["--anim-delay" as string]: "300ms" }}
+                />
+              ) : null}
+            </span>
+            <span
+              className="truncate text-[13px] font-semibold"
+              style={{ color: step.state === "next" ? "var(--foreground)" : stepTone.ink }}
+            >
+              {step.label}
+            </span>
+            <span className="font-mono text-xs tabular-nums text-muted-foreground">{etapaLine(step)}</span>
+          </li>
+        );
+      })}
+      {nextEtapa ? (
+        <li data-slot="etapa-next" className="flex min-w-0 flex-col justify-end gap-1.5">
+          <span className="truncate text-[13px] text-muted-foreground">Siguiente: {nextEtapa.name}</span>
+        </li>
+      ) : null}
+    </ol>
+  );
 }
 
 // ── Hero ─────────────────────────────────────────────────────────────────────
@@ -114,121 +185,26 @@ function Hero({
   counts: { open: number; overdue: number; blocked: number };
 }) {
   const { project, portfolio, taskStats, schedule, etapaCatalog } = data;
-  const real = Math.max(0, Math.min(100, Math.round(portfolio?.real ?? project.progress)));
-  const plan = schedule && portfolio?.plan != null ? Math.round(portfolio.plan) : null;
   const current = progress.find((step) => step.state === "current") ?? null;
-  const nextEtapa = nextEtapaHint(etapaCatalog, project);
   const next = portfolio?.nextDelivery ?? null;
-  const chipBase = "inline-flex items-center rounded-full px-3 py-[5px] text-[13px] font-medium";
-
   return (
-    <section
-      aria-label="Avance del proyecto"
-      className={cn(CARD, "rise flex flex-wrap items-center justify-center gap-8 px-8 py-7 sm:justify-start")}
-      style={{ ...staggerStyle(0, SECTION_STEP_MS), backgroundImage: `radial-gradient(circle at 100% 0, ${tone.soft}, transparent 40%)` }}
-    >
-      <div className="relative size-40 flex-none">
-        <svg
-          width="160"
-          height="160"
-          viewBox="0 0 160 160"
-          role="img"
-          aria-label={plan === null ? `Avance ${real} %` : `Avance ${real} %, plan ${plan} %`}
-        >
-          <circle cx="80" cy="80" r="60" fill="none" stroke={tone.soft} strokeWidth="14" />
-          <circle
-            className="ring"
-            cx="80"
-            cy="80"
-            r="60"
-            fill="none"
-            stroke={tone.color}
-            strokeWidth="14"
-            strokeLinecap="round"
-            pathLength={100}
-            transform="rotate(-90 80 80)"
-            style={{ ["--ring-offset" as string]: ringOffset(real) } as CSSProperties}
-          />
-        </svg>
-        <div aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center gap-1">
-          <span className="font-mono text-[34px] font-semibold leading-none tabular-nums text-foreground">{real} %</span>
-          {plan !== null ? <span className="font-mono text-[11px] text-muted-foreground">PLAN {plan} %</span> : null}
-        </div>
-      </div>
-
-      <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-[18px]">
-        {progress.length > 0 ? (
-          <div className="flex flex-col gap-1">
-            <span className="text-[13px] text-muted-foreground">Etapa actual</span>
-            <span className="text-[22px] font-semibold" style={{ color: tone.ink }}>
-              {current ? [current.label, taskStats.currentPhase].filter(Boolean).join(" · ") : "Sin etapa asignada"}
-            </span>
-          </div>
-        ) : (
-          // No started etapa (#1043): no suggested track, the empty state with "Iniciar una etapa".
-          <ProjectNoEtapa projectId={project.id} etapas={etapaCatalog} />
-        )}
-
-        {progress.length > 0 ? (
-          <ol className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            {progress.map((step) => {
-              const stepTone = etapaTone(step.key, etapaCatalog);
-              return (
-                <li key={step.etapaId} className="flex min-w-0 flex-col gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className={cn("block h-2 overflow-hidden rounded-full", step.state === "next" && "bg-muted")}
-                    style={
-                      step.state === "done"
-                        ? { background: stepTone.color }
-                        : step.state === "current"
-                          ? { background: stepTone.soft }
-                          : undefined
-                    }
-                  >
-                    {step.state === "current" ? (
-                      <span
-                        className="grow-x block h-full rounded-full"
-                        style={{ width: `${step.pct}%`, background: stepTone.color, ["--anim-delay" as string]: "300ms" }}
-                      />
-                    ) : null}
-                  </span>
-                  <span
-                    className="truncate text-[13px] font-semibold"
-                    style={{ color: step.state === "next" ? "var(--foreground)" : stepTone.ink }}
-                  >
-                    {step.label}
-                  </span>
-                  <span className="font-mono text-xs tabular-nums text-muted-foreground">{etapaLine(step)}</span>
-                </li>
-              );
-            })}
-            {nextEtapa ? (
-              <li data-slot="etapa-next" className="flex min-w-0 flex-col justify-end gap-1.5">
-                <span className="truncate text-[13px] text-muted-foreground">Siguiente: {nextEtapa.name}</span>
-              </li>
-            ) : null}
-          </ol>
-        ) : null}
-
-        <ul className="flex flex-wrap gap-2" aria-label="Indicadores">
-          {counts.open > 0 ? (
-            <li className={cn(chipBase, "bg-muted text-foreground")}>{plural(counts.open, "tarea abierta", "tareas abiertas")}</li>
-          ) : null}
-          {counts.overdue > 0 ? (
-            <li className={cn(chipBase, "bg-tint-destructive text-destructive-ink")}>{plural(counts.overdue, "vencida", "vencidas")}</li>
-          ) : null}
-          {counts.blocked > 0 ? (
-            <li className={cn(chipBase, "bg-tint-warning text-warning-ink")}>{plural(counts.blocked, "bloqueada", "bloqueadas")}</li>
-          ) : null}
-          {next ? (
-            <li className={cn(chipBase, "bg-secondary text-secondary-foreground")}>
-              Próxima: {lowerFirst(next.title)} · <span className="ml-1 font-mono tabular-nums">{shortDate(next.date)}</span>
-            </li>
-          ) : null}
-        </ul>
-      </div>
-    </section>
+    <ProjectProgressCard
+      className="rise"
+      style={staggerStyle(0, SECTION_STEP_MS)}
+      progress={portfolio?.real ?? project.progress}
+      plan={schedule && portfolio?.plan != null ? portfolio.plan : null}
+      tone={tone}
+      etapa={current ? { name: current.label, colorSlot: null, fase: taskStats.currentPhase ?? null } : null}
+      next={next ? { label: next.title, date: next.date } : null}
+      open={counts.open}
+      overdue={counts.overdue}
+      blocked={counts.blocked}
+      steps={progress}
+      etapaCatalog={etapaCatalog}
+      nextEtapaName={nextEtapaHint(etapaCatalog, project)?.name ?? null}
+      // No started etapa (#1043): no suggested track, the empty state with "Iniciar una etapa".
+      noEtapa={<ProjectNoEtapa projectId={project.id} etapas={etapaCatalog} />}
+    />
   );
 }
 
@@ -544,6 +520,9 @@ export function ResumenVisualLayout({
   onNewTask,
   recentIds = [],
   now: nowProp,
+  v2 = RESUMEN_V2_ENABLED,
+  onToggleTask,
+  canUploadPhotos = false,
 }: ResumenVisualLayoutProps): ReactNode {
   const [firstRender] = useState(() => new Date());
   const now = nowProp ?? firstRender;
@@ -564,6 +543,106 @@ export function ResumenVisualLayout({
 
   const projectHref = `/proyectos/${encodeURIComponent(project.id)}`;
   const hasSCurve = data.schedule !== null;
+
+  if (v2) {
+    const real = Math.max(0, Math.min(100, Math.round(data.portfolio?.real ?? project.progress)));
+    const nextEtapa = nextEtapaHint(etapaCatalog, project);
+    const lines = resumenActivity(data, history.events, now);
+    const noEtapa = progress.length === 0;
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-3">
+          <div className="min-w-0 lg:col-span-2">
+            <ProjectProgressCard
+              progress={real}
+              etapa={current ? { name: current.label, colorSlot: etapaColorSlot(current.key), fase: data.taskStats.currentPhase } : null}
+              next={nextLabel(data.portfolio?.nextDelivery ?? null)}
+              open={heroCounts.open}
+              overdue={heroCounts.overdue}
+              openHref={tareasChipHref(project.id, "abiertas")}
+              overdueHref={tareasChipHref(project.id, "vencidas")}
+              footer={
+                noEtapa ? (
+                  <ProjectNoEtapa projectId={project.id} etapas={etapaCatalog} />
+                ) : (
+                  <EtapaTrack progress={progress} data={data} nextEtapa={nextEtapa} />
+                )
+              }
+            />
+          </div>
+          <FotosDeObraCard projectId={project.id} canUpload={canUploadPhotos} />
+
+          <InformacionGeneralCard data={data} />
+          <ClienteCard data={data} />
+          <ResumenTeamCard data={data} team={team} />
+
+          <SectionCard title="Tareas por estatus" index={1}>
+            <StatusDonutWidget
+              counts={counts}
+              empty={
+                <div className="flex flex-col items-start gap-3">
+                  <p className="text-sm text-muted-foreground">Este proyecto aún no tiene tareas</p>
+                  {canCreate ? (
+                    <Button type="button" onClick={onNewTask}>
+                      Nueva tarea
+                    </Button>
+                  ) : null}
+                </div>
+              }
+            />
+          </SectionCard>
+          <SectionCard title="Avance por etapa" index={2}>
+            {progress.length > 0 ? (
+              <EtapaBars progress={progress} data={data} />
+            ) : (
+              <p className="text-sm text-muted-foreground">{RESUMEN_NO_ETAPA}</p>
+            )}
+          </SectionCard>
+          <section aria-labelledby="resumen-visual-sigue" className="flex min-w-0 flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="resumen-visual-sigue" className="text-[15px] font-semibold text-foreground">
+                Lo que sigue
+              </h2>
+              <Link href={`${projectHref}/tareas`} className={LINK}>
+                Ver tareas →
+              </Link>
+            </div>
+            <NextUpList
+              items={next.map((task) => ({ id: task.id, title: task.title, dueOn: task.dueDate, done: false }))}
+              onToggle={onToggleTask}
+              onAdd={
+                canCreate
+                  ? (title) =>
+                      void onQuickAdd({
+                        title,
+                        projectId: project.id,
+                        etapaId: null,
+                        assigneeId: null,
+                        dueDate: null,
+                        priority: "media",
+                      })
+                  : undefined
+              }
+            />
+          </section>
+
+          <ActividadTimeline
+            lines={lines}
+            status={history.status}
+            onRetry={history.onRetry}
+            historyHref={`${projectHref}/ficha`}
+            className="lg:col-span-3"
+          />
+        </div>
+
+        {hasSCurve ? (
+          <SCurveWidget schedule={data.schedule} today={today} color={tone === NEUTRAL_TONE ? "var(--primary)" : tone.color} />
+        ) : null}
+
+        <FilesSection data={data} now={now} index={7} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">

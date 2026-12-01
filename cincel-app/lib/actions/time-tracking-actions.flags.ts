@@ -9,4 +9,8 @@ export const IMPLEMENTED = {
   clockOutAction: true,
   fetchTeamHoursAction: true,
   fetchMyWeekHoursAction: true,
+  changeLocationAction: true,
+  fetchWorkLocationPickerAction: true,
+  fetchMySegmentsAction: true,
+  correctSegmentAction: true,
 } as const;

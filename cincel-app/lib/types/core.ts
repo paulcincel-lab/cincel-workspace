@@ -299,6 +299,12 @@ export type Project = {
   status: ProjectStatus;
   currentWorkflowId: string | null;
   projectType: string | null;
+  /** Proyectos v2 (P12): the kind of project; absent = not read. */
+  projectKind?: "residencial" | "comercial" | "oficinas" | "otro" | null;
+  /** Square metres, as a decimal string; absent = not read. */
+  surfaceM2?: string | null;
+  scope?: "diseno" | "construccion" | "diseno_construccion" | "decoracion" | null;
+  description?: string | null;
   addressStreet: string | null;
   addressCity: string | null;
   addressState: string | null;
@@ -347,6 +353,12 @@ export type ProjectListItem = Project & {
   /** Active staff in `project_members`, by name (the full team avatars; "Solo míos"). */
   members: StaffRef[];
   taskCounts: { total: number; open: number; blocked: number };
+  /** Open tasks of the project (same number as `taskCounts.open`; the list row's "tareas abiertas"). Absent = 0. */
+  openTasks?: number;
+  /** Cover thumbnail route URL, versioned by `cover_updated_at`; null shows the initials. Absent = null. */
+  coverUrl?: string | null;
+  /** Active members other than the Responsable: the first 4 and how many there are. Absent = nobody. */
+  supportTeam?: { members: StaffRef[]; count: number };
 };
 
 /** Same audiences as task links: for the internal team or for the client. */
@@ -403,7 +415,7 @@ export type ProjectCreateStartOptions = {
    * when there is more than one. `defaultWorkflowId` is what a create in that
    * flow starts (its first etapa when its auto-start is on, else null).
    */
-  flows?: Array<{ id: string; name: string; isDefault: boolean; defaultWorkflowId: string | null }>;
+  flows?: Array<{ id: string; name: string; isDefault: boolean; defaultWorkflowId: string | null; workflowIds?: string[] }>;
 };
 
 export type ProjectInput = {
@@ -817,6 +829,10 @@ export type DriveFileMeta = {
   /** Bytes reported by Drive; null for Google-native documents, folders or before the first sync. */
   sizeBytes?: number | null;
   syncedAt: string | null;
+  /** Drive id of the folder the file sits in; a caller that doesn't know it leaves the stored one as is. */
+  parentFolderId?: string | null;
+  /** Drive `createdTime` (ISO); a caller that doesn't know it leaves the stored one as is. */
+  driveCreatedAt?: string | null;
 };
 
 export type DriveFileInput = Omit<DriveFileMeta, "id">;

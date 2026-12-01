@@ -495,4 +495,146 @@ describe.skipIf(!url)("vacations (test DB)", async () => {
       expect(mail.sent.some((m) => String(m.to) === `ana.${run}@cincel.example` && m.subject === "Tu solicitud de vacaciones fue aprobada")).toBe(true);
     });
   });
+
+  describe("Mi tiempo libre (#1192)", () => {
+    const holidayDate = "2031-07-09";
+    const holidayIds: string[] = [];
+    const ledgerRequestIds: string[] = [];
+
+    async function typeId(key: string): Promise<string> {
+      const [row] = await db.select({ id: schema.absenceTypes.id }).from(schema.absenceTypes).where(eq(schema.absenceTypes.key, key));
+      return row!.id;
+    }
+
+    beforeAll(async () => {
+      const [holiday] = await db
+        .insert(schema.holidays)
+        .values({ date: holidayDate, name: `Festivo ${run}`, kind: "empresa", halfDay: false })
+        .onConflictDoNothing()
+        .returning({ id: schema.holidays.id });
+      if (holiday) holidayIds.push(holiday.id);
+    });
+
+    afterAll(async () => {
+      if (ledgerRequestIds.length) {
+        await db.delete(schema.vacationLedger).where(inArray(schema.vacationLedger.requestId, ledgerRequestIds));
+      }
+      if (holidayIds.length) await db.delete(schema.holidays).where(inArray(schema.holidays.id, holidayIds));
+    });
+
+    it("counts a holiday in the range as one day less", async () => {
+      // Monday 7 to Friday 11 July 2031, with Wednesday 9 a holiday: 4 days.
+      const created = await actions.requestVacationAction({
+        absenceTypeId: await typeId("vacaciones"),
+        from: "2031-07-07",
+        to: "2031-07-11",
+      });
+      const [row] = await db.select().from(schema.vacationRequests).where(eq(schema.vacationRequests.id, created.id));
+      expect(row).toMatchObject({ days: 4, duration: "dia", status: "pendiente", kind: "vacaciones" });
+      expect(row?.absenceTypeId).toBe(await typeId("vacaciones"));
+    });
+
+    it("counts a half day as 0.5 and hours over the work day", async () => {
+      const half = await actions.requestVacationAction({
+        absenceTypeId: await typeId("permiso_con_goce"),
+        from: "2031-07-14",
+        to: "2031-07-14",
+        duration: "medio_dia",
+        half: "pm",
+      });
+      const [halfRow] = await db.select().from(schema.vacationRequests).where(eq(schema.vacationRequests.id, half.id));
+      expect(halfRow).toMatchObject({ days: 0.5, duration: "medio_dia", half: "pm" });
+
+      const hours = await actions.requestVacationAction({
+        absenceTypeId: await typeId("permiso_con_goce"),
+        from: "2031-07-15",
+        to: "2031-07-15",
+        duration: "horas",
+        fromTime: "09:00",
+        toTime: "11:00",
+      });
+      const [hoursRow] = await db.select().from(schema.vacationRequests).where(eq(schema.vacationRequests.id, hours.id));
+      expect(hoursRow?.days).toBeGreaterThan(0);
+      expect(hoursRow?.days).toBeLessThan(0.5);
+      expect(hoursRow?.fromTime?.slice(0, 5)).toBe("09:00");
+    });
+
+    it("refuses what the type does not allow", async () => {
+      // Vacaciones do not allow hours.
+      await expect(
+        actions.requestVacationAction({
+          absenceTypeId: await typeId("vacaciones"),
+          from: "2031-07-14",
+          to: "2031-07-14",
+          duration: "horas",
+          fromTime: "09:00",
+          toTime: "11:00",
+        }),
+      ).rejects.toThrow(/^DURATION_NOT_ALLOWED/);
+      // Incapacidad needs an attachment.
+      await expect(
+        actions.requestVacationAction({ absenceTypeId: await typeId("incapacidad_imss"), from: "2031-07-14", to: "2031-07-15" }),
+      ).rejects.toThrow(/^ATTACHMENT_REQUIRED/);
+    });
+
+    it("stores the attachment of an incapacidad and records the request in the history", async () => {
+      const created = await actions.requestVacationAction({
+        absenceTypeId: await typeId("incapacidad_imss"),
+        from: "2031-07-14",
+        to: "2031-07-15",
+        attachment: {
+          googleFileId: `file${run}abc`,
+          fileName: "incapacidad.pdf",
+          mimeType: "application/pdf",
+          iconLink: null,
+          thumbnailLink: null,
+          webViewLink: `https://drive.google.com/file/d/file${run}abc/view`,
+          syncedAt: null,
+        },
+      });
+      const [row] = await db.select().from(schema.vacationRequests).where(eq(schema.vacationRequests.id, created.id));
+      expect(row?.attachmentId).not.toBeNull();
+      const events = await db
+        .select({ field: schema.historyEvents.field, after: schema.historyEvents.afterValue })
+        .from(schema.historyEvents)
+        .where(and(eq(schema.historyEvents.entity, "vacation_request"), eq(schema.historyEvents.entityId, created.id)));
+      expect(events).toEqual([{ field: "status", after: "pendiente" }]);
+      if (row?.attachmentId) {
+        await db.delete(schema.vacationRequests).where(eq(schema.vacationRequests.id, created.id));
+        await db.delete(schema.driveFiles).where(eq(schema.driveFiles.id, row.attachmentId));
+      }
+    });
+
+    it("an inactive or unknown type is INVALID", async () => {
+      await expect(
+        actions.requestVacationAction({ absenceTypeId: randomUUID(), from: "2031-07-14", to: "2031-07-15" }),
+      ).rejects.toThrow(/^INVALID/);
+    });
+
+    it("cancelling an approved request that has not started returns its days (the ledger rows go)", async () => {
+      const id = await insertRequest(people.requester, { from: "2031-07-21", to: "2031-07-22", days: 2, status: "aprobada" });
+      ledgerRequestIds.push(id);
+      await db.insert(schema.vacationLedger).values({
+        staffId: people.requester,
+        kind: "tomado",
+        days: -2,
+        effectiveOn: "2031-07-21",
+        requestId: id,
+      });
+      await actions.cancelVacationRequestAction(id);
+      const rows = await db.select().from(schema.vacationLedger).where(eq(schema.vacationLedger.requestId, id));
+      expect(rows).toEqual([]);
+      const events = await db
+        .select({ before: schema.historyEvents.beforeValue, after: schema.historyEvents.afterValue })
+        .from(schema.historyEvents)
+        .where(and(eq(schema.historyEvents.entity, "vacation_request"), eq(schema.historyEvents.entityId, id)));
+      expect(events).toEqual([{ before: "aprobada", after: "cancelada" }]);
+    });
+
+    it("another person cannot cancel the request", async () => {
+      const id = await insertRequest(people.requester, { from: "2031-07-21", to: "2031-07-22", days: 2, status: "pendiente" });
+      as("colleague");
+      await expect(actions.cancelVacationRequestAction(id)).rejects.toThrow(/^FORBIDDEN/);
+    });
+  });
 });
