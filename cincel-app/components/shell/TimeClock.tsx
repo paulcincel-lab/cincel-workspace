@@ -115,7 +115,14 @@ export function formatRequiredFrom(date: string): string {
 }
 
 /** "3 h 12 min" (or "45 min") for a number of seconds. */
-export /** Pausa / Salida / Registrar entrada as in frame `Sidebar` (32 px, 12.5 px text). */
+export function formatHoursMinutes(totalSeconds: number): string {
+  const minutes = Math.max(0, Math.floor(totalSeconds / 60));
+  const hh = Math.floor(minutes / 60);
+  const mm = minutes % 60;
+  return hh > 0 ? `${hh} h ${mm} min` : `${mm} min`;
+}
+
+/** Pausa / Salida / Registrar entrada as in frame `Sidebar` (32 px, 12.5 px text). */
 const CLOCK_BUTTON = "h-8 flex-1 rounded-[9px] text-[12.5px]";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";

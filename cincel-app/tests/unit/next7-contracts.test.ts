@@ -14,8 +14,6 @@ import {
 } from "@/lib/metering/schemas";
 import { USAGE_FEATURES, usageLimitDedupeKey } from "@/lib/metering/types";
 import { canSeeOwnUsage } from "@/lib/metering/visibility";
-import * as ledgerRepo from "@/lib/repositories/vacation-ledger-repository";
-import * as metering from "@/lib/repositories/metering-repository";
 import * as locationRepo from "@/lib/repositories/work-location-repository";
 import { DEFAULT_WORK_LOCATION_SETTINGS, StoredWorkLocationSettingsSchema } from "@/lib/time-tracking/work-location-settings";
 import {
