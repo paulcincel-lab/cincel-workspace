@@ -2,11 +2,18 @@
 
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
-import { clockInAction, clockOutAction, pauseWorkAction, resumeWorkAction } from "@/lib/actions/time-tracking-actions";
+import {
+  changeLocationAction,
+  clockInAction,
+  clockOutAction,
+  pauseWorkAction,
+  resumeWorkAction,
+} from "@/lib/actions/time-tracking-actions";
 import { qk } from "@/lib/query/keys";
 import { useActionMutation } from "@/lib/query/mutation";
 import type { ActionResult } from "@/lib/types/schedule";
 import type { TimeEntrySource, TodayStatus } from "@/lib/types/redesign";
+import type { WorkLocationChoice } from "@/lib/types/work-location";
 
 /**
  * The clock writes of the shell (`TimeClock`, `ClockInPrompt`,
@@ -25,6 +32,20 @@ import type { TimeEntrySource, TodayStatus } from "@/lib/types/redesign";
  */
 export type ClockAction = "clockIn" | "pause" | "resume" | "clockOut";
 
+/**
+ * What a clock mutation takes: a plain action, a clock-in that says where the
+ * person works (#1193), or "Cambiar ubicación" (the status keeps its state,
+ * only the location line changes).
+ */
+export type ClockVars =
+  | ClockAction
+  | { action: "clockIn"; location: WorkLocationChoice | null }
+  | { action: "changeLocation"; location: WorkLocationChoice };
+
+function actionOf(vars: ClockVars): ClockAction | "changeLocation" {
+  return typeof vars === "string" ? vars : vars.action;
+}
+
 export type ClockMutationOptions = {
   /** `time_entries.source` of a clock-in. */
   source: TimeEntrySource;
@@ -37,12 +58,16 @@ export const CLOCK_INVALIDATIONS: readonly QueryKey[] = [
   qk.me.weekHours(),
   qk.ajustes.page("horario"),
   qk.personas.equipo(),
+  // The segments of the jornada (Mi espacio) change with every clock write (#1193).
+  qk.horario.segmentsAll(),
 ];
 
-function callClockAction(action: ClockAction, source: TimeEntrySource): Promise<ActionResult<TodayStatus>> {
-  switch (action) {
+function callClockAction(vars: ClockVars, source: TimeEntrySource): Promise<ActionResult<TodayStatus>> {
+  switch (actionOf(vars)) {
     case "clockIn":
-      return clockInAction({ source });
+      return clockInAction(typeof vars === "string" || vars.action !== "clockIn" ? { source } : { source, location: vars.location });
+    case "changeLocation":
+      return changeLocationAction({ location: (vars as { location: WorkLocationChoice }).location });
     case "pause":
       return pauseWorkAction();
     case "resume":
@@ -65,7 +90,7 @@ export function workedSecondsAt(snapshot: { status: TodayStatus; syncedAt: numbe
 }
 
 /** The status an action leads to, shown before the server answers. */
-export function optimisticStatus(action: ClockAction, previous: TodayStatus, syncedAt: number, at: number): TodayStatus {
+export function optimisticStatus(action: ClockAction | "changeLocation", previous: TodayStatus, syncedAt: number, at: number): TodayStatus {
   const workedSeconds = workedSecondsAt({ status: previous, syncedAt }, at);
   switch (action) {
     case "clockIn":
@@ -75,13 +100,16 @@ export function optimisticStatus(action: ClockAction, previous: TodayStatus, syn
     case "resume":
       return { ...previous, state: "on", workedSeconds };
     case "clockOut":
-      return { ...previous, state: "done", workedSeconds };
+      return { ...previous, state: "done", workedSeconds, location: null };
+    case "changeLocation":
+      return previous;
   }
 }
 
 type Snapshot = { previous: TodayStatus | undefined };
 
-async function applyOptimistic(qc: QueryClient, action: ClockAction): Promise<Snapshot> {
+async function applyOptimistic(qc: QueryClient, vars: ClockVars): Promise<Snapshot> {
+  const action = actionOf(vars);
   await qc.cancelQueries({ queryKey: qk.me.today() });
   const state = qc.getQueryState<TodayStatus>(qk.me.today());
   const previous = state?.data;
@@ -99,7 +127,7 @@ function rollback(qc: QueryClient, snap: Snapshot): void {
 }
 
 export function useClockMutation({ source, optimistic = false }: ClockMutationOptions) {
-  return useActionMutation<ClockAction, TodayStatus, Snapshot>((action) => callClockAction(action, source), {
+  return useActionMutation<ClockVars, TodayStatus, Snapshot>((vars) => callClockAction(vars, source), {
     setData: (qc, status) => qc.setQueryData(qk.me.today(), status),
     invalidate: CLOCK_INVALIDATIONS,
     optimistic: {

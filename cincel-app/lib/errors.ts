@@ -188,11 +188,21 @@ function codeText(code: string, context: ActionErrorContext): string {
       return "Ya registraste tu entrada hoy.";
     case "NOT_ON":
       return "Tu jornada no está en curso.";
+    case "LOCATION_REQUIRED":
+      return "Indica dónde trabajas hoy para iniciar la jornada.";
+    case "LOCATION_CHANGE_DISABLED":
+      return "Tu organización no permite cambiar la ubicación durante la jornada.";
     case "DISABLED":
       if (context.area === "cutto") return "La integración con Cutto aún no está disponible. Usa el enlace para abrir Cutto.";
       return "Esta función está desactivada.";
     case "OVERLAP":
       return "Ya tienes una solicitud en esas fechas.";
+    case "ATTACHMENT_REQUIRED":
+      return "Adjunta el comprobante: este tipo de ausencia lo requiere.";
+    case "DURATION_NOT_ALLOWED":
+      return "Este tipo de ausencia no permite pedir medio día ni por horas.";
+    case "NOTICE_REQUIRED":
+      return "Esta solicitud no cumple los días de anticipación que pide la política.";
     case "NOT_IMPLEMENTED":
       return "Esta función todavía no está disponible.";
     case "BILLING_UNAVAILABLE":

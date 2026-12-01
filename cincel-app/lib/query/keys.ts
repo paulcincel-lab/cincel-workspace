@@ -213,6 +213,8 @@ export const qk = {
     balance: (staffId: string) => ["vacations", "balance", staffId] as const,
     /** A person's ledger rows. */
     ledger: (staffId: string) => ["vacations", "ledger", staffId] as const,
+    /** Tiempo libre del equipo: the calendar of a month and the approvers' queue. */
+    team: (month: string) => ["vacations", "team", month] as const,
   },
   /** Consumo (#1187, #1190, #1191): admin screens and Mi consumo. */
   consumo: {
@@ -231,8 +233,16 @@ export const qk = {
     all: ["horario"] as const,
     /** The segments of the signed-in person's jornada of a day. */
     segments: (date: string) => ["horario", "segments", date] as const,
+    /** Every day's segments (prefix of `segments`), for the clock writes. */
+    segmentsAll: () => ["horario", "segments"] as const,
     /** The "Ubicaciones" report. */
     locationReport: (f: LocationReportFilters) => ["horario", "location-report", f] as const,
+    /** The people and puestos the report's filters offer. */
+    locationOptions: () => ["horario", "location-options"] as const,
+    /** The segment timeline of a person-day (the report's detail drawer). */
+    personDay: (staffId: string, date: string) => ["horario", "person-day", staffId, date] as const,
+    /** The places and policy of the location picker (sidebar, login, Mi espacio). */
+    picker: () => ["horario", "picker"] as const,
     sites: () => ["horario", "sites"] as const,
     /** `app_settings('work_location')`. */
     policy: () => ["horario", "policy"] as const,

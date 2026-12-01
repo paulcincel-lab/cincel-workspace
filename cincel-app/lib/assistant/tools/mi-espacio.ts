@@ -30,12 +30,14 @@ import {
   fetchMyTodayAction,
   fetchMyWeekHoursAction,
   fetchTeamHoursAction,
+  fetchWorkLocationPickerAction,
   pauseWorkAction,
 } from "@/lib/actions/time-tracking-actions";
 import { canViewTeamHours } from "@/lib/auth/permissions";
 import { actionErrorCode, actionErrorText } from "@/lib/errors";
 import { TIME_TRACKING_TIME_ZONE } from "@/lib/time-tracking/settings";
 import type { TeamHoursRow, TodayStatus } from "@/lib/types/redesign";
+import type { WorkLocationChoice, WorkLocationPickerData } from "@/lib/types/work-location";
 
 // ── Shared helpers ──────────────────────────────────────────────────────────
 
@@ -46,6 +48,8 @@ const TIME_TRACKING_COPY: Record<string, string> = {
   DISABLED: "El control de horario no está activo para ti.",
   ALREADY_ON: "Ya registraste tu entrada de hoy.",
   NOT_ON: "No tienes una jornada en curso.",
+  LOCATION_REQUIRED:
+    "Para iniciar tu jornada necesito saber dónde trabajas hoy: Oficina, Home office, Obra u Otro. Pregúntale al usuario y vuelve a intentarlo con la ubicación.",
 };
 
 function failure(err: unknown): ToolFailure {
@@ -216,20 +220,81 @@ const create_checklist = defineTool({
 
 // ── clock_in ────────────────────────────────────────────────────────────────
 
+const clockInSchema = z.object({
+  location: z
+    .object({
+      kind: z.enum(["oficina", "home_office", "obra", "otro"]).describe("Dónde trabaja hoy"),
+      site: z.string().optional().describe("Nombre del sitio de la empresa, para oficina"),
+      project: z.string().optional().describe("Nombre del proyecto, para obra"),
+      otherLabel: z.string().optional().describe('Texto libre para "otro", por ejemplo "Visita a proveedor"'),
+    })
+    .optional()
+    .describe("Dónde trabaja el usuario hoy. Pídesela si la organización lo requiere y no la dio."),
+});
+
+type ClockInLocation = NonNullable<z.infer<typeof clockInSchema>["location"]>;
+
+/** The place the user named, resolved against the sites and projects the picker offers; a failure lists the options. */
+function resolveLocation(location: ClockInLocation, data: WorkLocationPickerData): { ok: true; choice: WorkLocationChoice } | ToolFailure {
+  if (location.kind === "home_office") return { ok: true, choice: { kind: "home_office" } };
+  if (location.kind === "otro") {
+    const otherLabel = location.otherLabel?.trim();
+    if (!otherLabel) {
+      return { ok: false, error: "LOCATION_REQUIRED", message: 'Para "Otro" necesito saber dónde, por ejemplo "Visita a proveedor".' };
+    }
+    return { ok: true, choice: { kind: "otro", otherLabel } };
+  }
+  const offices = data.sites.filter((site) => site.kind === "oficina");
+  const options = location.kind === "oficina" ? offices.map((site) => ({ id: site.id, name: site.name })) : data.projects;
+  const wanted = normalize(location.kind === "oficina" ? (location.site ?? "") : (location.project ?? ""));
+  const noun = location.kind === "oficina" ? "sitio" : "proyecto";
+  let picked = options.length === 1 && !wanted ? options[0] : undefined;
+  if (wanted) {
+    const exact = options.filter((option) => normalize(option.name) === wanted);
+    const partial = exact.length ? exact : options.filter((option) => normalize(option.name).includes(wanted));
+    picked = partial.length === 1 ? partial[0] : undefined;
+    if (!picked) {
+      return {
+        ok: false,
+        error: partial.length > 1 ? "AMBIGUOUS" : "NOT_FOUND",
+        message: `No identifiqué el ${noun} "${wanted}". Opciones: ${options.map((option) => option.name).join(", ") || "ninguna"}.`,
+        candidates: options.map((option) => option.name),
+      };
+    }
+  }
+  if (!picked && options.length > 0) {
+    return {
+      ok: false,
+      error: "LOCATION_REQUIRED",
+      message: `¿En qué ${noun} trabaja hoy? Opciones: ${options.map((option) => option.name).join(", ")}.`,
+      candidates: options.map((option) => option.name),
+    };
+  }
+  return location.kind === "oficina"
+    ? { ok: true, choice: { kind: "oficina", siteId: picked?.id ?? null } }
+    : { ok: true, choice: { kind: "obra", projectId: picked?.id ?? null } };
+}
+
 const clock_in = defineTool({
   name: "clock_in",
   description:
-    "Registra la entrada del usuario (inicia su jornada). Solo funciona cuando el control de horario está activo para él.",
-  schema: z.object({}),
+    "Registra la entrada del usuario (inicia su jornada). Acepta dónde trabaja hoy (oficina, home office, obra u otro); si la organización lo requiere y falta, avisa para que se la preguntes. Solo funciona cuando el control de horario está activo para él.",
+  schema: clockInSchema,
   capability: () => true,
   available: () => TIME_TRACKING.clockInAction,
   confirm: false,
   write: true,
   summarize: toolSummaries.clock_in,
-  async run() {
+  async run(_ctx, input) {
     try {
-      const status = unwrapActionResult(await clockInAction({ source: "assistant" }));
-      return { ok: true, today: todaySummary(status) };
+      let location: WorkLocationChoice | null = null;
+      if (input.location) {
+        const resolved = resolveLocation(input.location, await fetchWorkLocationPickerAction());
+        if (!resolved.ok) return resolved;
+        location = resolved.choice;
+      }
+      const status = unwrapActionResult(await clockInAction(location ? { source: "assistant", location } : { source: "assistant" }));
+      return { ok: true, today: todaySummary(status), location: status.location ?? null };
     } catch (err) {
       return failure(err);
     }

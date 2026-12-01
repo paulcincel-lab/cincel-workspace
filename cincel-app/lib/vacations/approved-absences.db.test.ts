@@ -21,7 +21,7 @@ describe.skipIf(!url)("approvedAbsences (test DB)", async () => {
   const { db } = await import("@/lib/db/client");
   const schema = await import("@/lib/db/schema");
   const { inArray } = await import("drizzle-orm");
-  const { approvedAbsences } = await import("./approved-absences");
+  const { approvedAbsences, approvedAbsenceDates } = await import("./approved-absences");
 
   const staffIds: string[] = [];
   let ana = "";
@@ -113,5 +113,15 @@ describe.skipIf(!url)("approvedAbsences (test DB)", async () => {
 
   it("returns none for a range with no approved requests", async () => {
     expect(await approvedAbsences(db, { from: "2031-06-01", to: "2031-06-30", staffIds: [ana, beto] })).toEqual([]);
+  });
+
+  it("lists the dates really away, leaving out weekends and holidays", async () => {
+    const rows = await approvedAbsenceDates(
+      db,
+      { from: "2031-03-10", to: "2031-03-16", staffIds: [ana] },
+      { workDays: [1, 2, 3, 4, 5], holidays: [{ date: "2031-03-10", halfDay: false }] },
+    );
+    // Ana is away 5 to 11 March: Monday 10 is a holiday, Tuesday 11 counts.
+    expect(rows).toEqual([{ staffId: ana, date: "2031-03-11", kind: "vacaciones" }]);
   });
 });

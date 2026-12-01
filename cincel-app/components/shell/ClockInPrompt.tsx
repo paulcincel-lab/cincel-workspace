@@ -19,9 +19,13 @@ import { cachedDateTimeFormat, zonedIsoDate } from "@/lib/dates/zoned-formatters
 import { actionErrorCode } from "@/lib/errors";
 import { mutationErrorText } from "@/lib/query/mutation";
 import { meTodayOptions } from "@/lib/query/options/me";
+import { workLocationPickerOptions } from "@/lib/query/options/work-location";
+import { startNeedsPicker } from "@/lib/time-tracking/work-location-draft";
 import type { TodayStatus } from "@/lib/types/redesign";
 
 import { useClockMutation } from "./use-clock-mutation";
+import { useLocationAnswer } from "./WorkLocationDialog";
+import { WorkLocationPicker } from "./WorkLocationPicker";
 
 /**
  * First-login-of-the-day clock-in dialog (redesign FE §3.10, canvas
@@ -42,6 +46,9 @@ import { useClockMutation } from "./use-clock-mutation";
  *   layout); the clock-in writes its result into that entry
  *   (`useClockMutation`), so `TimeClock` updates at once, with no server
  *   render.
+ * - When the work-location policy asks (#1193), the dialog also asks "¿Dónde
+ *   trabajas hoy?" with the same picker as the sidebar; the answer goes with
+ *   the clock-in. "Solo si cambia" asks only without a default location.
  * - The same dialog shell as `FormDialog` (Base UI `Dialog`: focus trapped
  *   and returned, labelled by its title, described by its copy) with its own
  *   footer ("Ahora no" / "Cerrar"). Ignores the presentation style.
@@ -123,6 +130,10 @@ export function ClockInPrompt({ now, name }: ClockInPromptProps) {
   const qc = useQueryClient();
   const { data: status } = useQuery(meTodayOptions());
   const clockIn = useClockMutation({ source: "login" });
+  const asks = IMPLEMENTED.fetchWorkLocationPickerAction === true && status?.locationAsk !== undefined && status.locationAsk !== "nunca";
+  const picker = useQuery({ ...workLocationPickerOptions(), enabled: asks });
+  const answer = useLocationAnswer(picker.data, "remembered");
+  const needsPicker = asks && startNeedsPicker(status?.locationAsk, picker.data);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -180,7 +191,13 @@ export function ClockInPrompt({ now, name }: ClockInPromptProps) {
     setError(null);
     try {
       // The result lands in `me.today` (setQueryData), so every clock shows it.
-      await clockIn.mutateAsync("clockIn");
+      if (needsPicker) {
+        const location = await answer.confirm();
+        if (!location) return;
+        await clockIn.mutateAsync({ action: "clockIn", location });
+      } else {
+        await clockIn.mutateAsync("clockIn");
+      }
       if (!mounted.current) return;
       close();
     } catch (err) {
@@ -203,7 +220,7 @@ export function ClockInPrompt({ now, name }: ClockInPromptProps) {
     } finally {
       if (mounted.current) setPending(false);
     }
-  }, [clockIn, close, pending, qc]);
+  }, [answer, clockIn, close, needsPicker, pending, qc]);
 
   const firstName = name?.trim().split(/\s+/)[0] ?? "";
   const greeting = firstName ? `Buenos días, ${firstName}` : "Buenos días";
@@ -230,6 +247,22 @@ export function ClockInPrompt({ now, name }: ClockInPromptProps) {
               {formatPromptTime(clock)}
             </time>
           </p>
+          {needsPicker ? (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm font-medium">¿Dónde trabajas hoy?</p>
+              {picker.data && answer.draft ? (
+                <WorkLocationPicker
+                  data={picker.data}
+                  draft={answer.draft}
+                  onDraftChange={answer.setDraft}
+                  remember={{ checked: answer.remember, onCheckedChange: answer.setRemember }}
+                  disabled={pending}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">Cargando ubicaciones…</p>
+              )}
+            </div>
+          ) : null}
           {required && error === null ? (
             <p className="text-sm text-muted-foreground">El registro de entrada es obligatorio.</p>
           ) : null}
@@ -250,7 +283,12 @@ export function ClockInPrompt({ now, name }: ClockInPromptProps) {
               Ahora no
             </Button>
           ) : null}
-          <Button type="button" onClick={handleClockIn} disabled={pending} aria-busy={pending || undefined}>
+          <Button
+            type="button"
+            onClick={handleClockIn}
+            disabled={pending || (needsPicker && !answer.choice)}
+            aria-busy={pending || undefined}
+          >
             {pending ? (
               <LoaderCircleIcon aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
             ) : null}

@@ -45,7 +45,7 @@ function openDecision(name: string, decision: "Aprobar" | "Rechazar", note?: str
   fireEvent.click(screen.getByRole("button", { name: `${decision} solicitud de ${name}` }));
   const dialog = screen.getByRole("dialog");
   if (note !== undefined) {
-    fireEvent.change(within(dialog).getByLabelText("Nota (opcional)"), { target: { value: note } });
+    fireEvent.change(within(dialog).getByLabelText(/Nota \(opcional\)|Motivo del rechazo/), { target: { value: note } });
   }
   return dialog;
 }
@@ -152,13 +152,13 @@ describe("TeamRequests decide", () => {
     let resolve!: (value: unknown) => void;
     mocks.decide.mockReturnValue(new Promise((r) => (resolve = r)));
     const { client } = renderRequests();
-    const dialog = openDecision("Luis Méndez", "Rechazar");
+    const dialog = openDecision("Luis Méndez", "Rechazar", "No hay cobertura");
     fireEvent.click(within(dialog).getByRole("button", { name: "Rechazar" }));
     // The dialog still names the request; the table row is gone.
     await waitFor(() => expect(screen.queryByText("Luis Méndez")).toBeNull());
     expect(client.getQueryData<TeamRequestRow[]>(qk.vacations.pending())?.map((r) => r.id)).not.toContain("req-luis");
     await act(async () => resolve({ ok: true, data: { id: "req-luis", status: "rechazada" } }));
-    expect(mocks.decide).toHaveBeenCalledWith("req-luis", "rechazada", undefined);
+    expect(mocks.decide).toHaveBeenCalledWith("req-luis", "rechazada", "No hay cobertura");
     await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith("Solicitud rechazada"));
   });
 

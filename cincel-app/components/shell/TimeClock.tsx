@@ -9,9 +9,12 @@ import { IMPLEMENTED } from "@/lib/actions/time-tracking-actions.flags";
 import { cachedDateTimeFormat } from "@/lib/dates/zoned-formatters";
 import { actionErrorCode } from "@/lib/errors";
 import { meTodayOptions, ME_TODAY_REFETCH_MS } from "@/lib/query/options/me";
+import { workLocationPickerOptions } from "@/lib/query/options/work-location";
 import { mutationErrorText } from "@/lib/query/mutation";
 import { formatDayMonthYear, formatHours } from "@/lib/time-tracking/horario-copy";
 import { localDate, TIME_TRACKING_TIME_ZONE } from "@/lib/time-tracking/local-time";
+import { startNeedsPicker } from "@/lib/time-tracking/work-location-draft";
+import type { WorkLocationChoice } from "@/lib/types/work-location";
 import { cn } from "@/lib/utils";
 import type { TodayStatus } from "@/lib/types/redesign";
 import { Badge } from "@/components/ui/shadcn/badge";
@@ -21,6 +24,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/shadcn/
 import { Progress } from "@/components/ui/shadcn/progress";
 
 import { useClockMutation, workedSecondsAt, type ClockAction } from "./use-clock-mutation";
+import { WorkLocationDialog } from "./WorkLocationDialog";
 
 export { workedSecondsAt } from "./use-clock-mutation";
 
@@ -110,7 +114,8 @@ export function formatRequiredFrom(date: string): string {
   return formatDayMonthYear(date);
 }
 
-/** Pausa / Salida / Registrar entrada as in frame `Sidebar` (32 px, 12.5 px text). */
+/** "3 h 12 min" (or "45 min") for a number of seconds. */
+export /** Pausa / Salida / Registrar entrada as in frame `Sidebar` (32 px, 12.5 px text). */
 const CLOCK_BUTTON = "h-8 flex-1 rounded-[9px] text-[12.5px]";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
@@ -137,6 +142,8 @@ type ElapsedTimeProps = {
   syncedAt: number;
   /** `full`: timer plus progress bar. `short`: `HH:MM` only (mobile pill). */
   variant?: "full" | "short";
+  /** Work location label: shows "En jornada · {label} · 3 h 12 min" under the timer. */
+  locationLabel?: string | null;
 };
 
 /** True while the tab is visible (always true without a document). */
@@ -149,7 +156,7 @@ function tabVisible(): boolean {
  * component re-renders on a tick. The tick stops while the tab is hidden and
  * catches up at once when it shows again.
  */
-export function ElapsedTime({ status, syncedAt, variant = "full" }: ElapsedTimeProps) {
+export function ElapsedTime({ status, syncedAt, variant = "full", locationLabel = null }: ElapsedTimeProps) {
   // Null until the first tick: the first render counts from the sync instant, as the server did.
   const [tickedAt, setTickedAt] = useState<number | null>(null);
   const reducedMotion = useReducedMotion();
@@ -202,6 +209,11 @@ export function ElapsedTime({ status, syncedAt, variant = "full" }: ElapsedTimeP
       >
         {time}
       </div>
+      {locationLabel ? (
+        <p className="text-xs text-muted-foreground" data-testid="clock-location">
+          En jornada · {locationLabel} · {formatHoursMinutes(worked)}
+        </p>
+      ) : null}
       <Progress
         value={percent}
         aria-label="Avance de la jornada"
@@ -218,6 +230,15 @@ export function TimeClock({ variant = "card" }: TimeClockProps) {
   const [announcement, setAnnouncement] = useState("");
   const clock = useClockMutation({ source: "sidebar", optimistic: true });
   const pending = clock.isPending;
+  const state = status?.state;
+  // "¿Dónde trabajas hoy?" (#1193): the places only load when the policy asks or the person can change them.
+  const locationOn = ready && IMPLEMENTED.fetchWorkLocationPickerAction === true && IMPLEMENTED.changeLocationAction === true;
+  const asks = status?.locationAsk !== undefined && status.locationAsk !== "nunca";
+  const canChange = status?.allowChangeLocation === true && (state === "on" || state === "pausa");
+  const picker = useQuery({ ...workLocationPickerOptions(), enabled: locationOn && (asks || canChange) });
+  const [locationDialog, setLocationDialog] = useState<"start" | "change" | null>(null);
+  const [locationError, setLocationError] = useState<string | null>(null);
+
 
   function run(action: ClockAction) {
     if (pending) return;
@@ -244,6 +265,39 @@ export function TimeClock({ variant = "card" }: TimeClockProps) {
     });
   }
 
+  function startClockIn() {
+    if (locationOn && startNeedsPicker(status?.locationAsk, picker.data)) {
+      setLocationError(null);
+      setLocationDialog("start");
+      return;
+    }
+    run("clockIn");
+  }
+
+  async function confirmLocation(choice: WorkLocationChoice) {
+    const kind = locationDialog;
+    if (!kind) return;
+    setLocationError(null);
+    try {
+      const result = await clock.mutateAsync(
+        kind === "start" ? { action: "clockIn", location: choice } : { action: "changeLocation", location: choice },
+      );
+      setLocationDialog(null);
+      const done = Date.now();
+      if (kind === "start") {
+        const entry = result.startedAt ? formatEntryTime(result.startedAt) : formatEntryTime(new Date(done).toISOString());
+        setAnnouncement(`Entrada registrada a las ${entry}`);
+        toast.success(`Entrada registrada ${entry}`);
+      } else {
+        setAnnouncement(`Ubicación cambiada a ${result.location?.label ?? "la nueva ubicación"}`);
+      }
+    } catch (err) {
+      // ALREADY_ON: the server is ahead of this tab; me.today refetches quietly.
+      if (actionErrorCode(err) === "ALREADY_ON") setLocationDialog(null);
+      else setLocationError(mutationErrorText(err));
+    }
+  }
+
   if (!ready || !status || !status.enabled) return null;
 
   // Set whenever `status` is (hydration and `setQueryData` both stamp it).
@@ -260,6 +314,28 @@ export function TimeClock({ variant = "card" }: TimeClockProps) {
       : null;
   const idle = status.state === "off" || status.state === "done";
 
+  // Outside the body: the compact popover closes when focus moves into the dialog.
+  const locationDialogNode = (
+    <WorkLocationDialog
+      open={locationDialog !== null}
+      onOpenChange={(open) => {
+        if (!open) setLocationDialog(null);
+      }}
+      title={locationDialog === "change" ? "Cambiar ubicación" : "¿Dónde trabajas hoy?"}
+      description={
+        locationDialog === "change"
+          ? "Cerramos tu ubicación actual y empezamos la nueva a esta hora."
+          : "Elige dónde trabajas para registrar tu entrada."
+      }
+      confirmLabel={locationDialog === "change" ? "Cambiar ubicación" : "Registrar entrada"}
+      data={picker.data}
+      start={locationDialog === "change" ? null : "remembered"}
+      pending={pending}
+      error={locationError}
+      onConfirm={confirmLocation}
+    />
+  );
+
   const body = (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-1.5 text-muted-foreground">
@@ -270,11 +346,15 @@ export function TimeClock({ variant = "card" }: TimeClockProps) {
           {STATE_LABEL[status.state]}
         </Badge>
       </div>
-      <ElapsedTime status={status} syncedAt={syncedAt} />
+      <ElapsedTime
+        status={status}
+        syncedAt={syncedAt}
+        locationLabel={locationOn && status.location && !idle ? status.location.label : null}
+      />
       <p className="text-[11.5px] text-muted-foreground">{subLine}</p>
       <div className="flex gap-1.5">
         {idle ? (
-          <Button className={CLOCK_BUTTON} disabled={pending} onClick={() => run("clockIn")}>
+          <Button className={CLOCK_BUTTON} disabled={pending} onClick={startClockIn}>
             Registrar entrada
           </Button>
         ) : (
@@ -303,7 +383,19 @@ export function TimeClock({ variant = "card" }: TimeClockProps) {
           </>
         )}
       </div>
-      {/* Slot for the work location line and "Cambiar ubicación" (#1193). */}
+      {locationOn && canChange ? (
+        <Button
+          variant="outline"
+          className={CLOCK_BUTTON}
+          disabled={pending}
+          onClick={() => {
+            setLocationError(null);
+            setLocationDialog("change");
+          }}
+        >
+          Cambiar ubicación
+        </Button>
+      ) : null}
       {optionalUntil ? <p className="text-[11px] text-muted-foreground">{optionalUntil}</p> : null}
       <span role="status" aria-live="polite" className="sr-only">
         {announcement}
@@ -313,30 +405,36 @@ export function TimeClock({ variant = "card" }: TimeClockProps) {
 
   if (variant === "compact") {
     return (
-      <Popover>
-        <PopoverTrigger
-          render={<Button variant="outline" className="min-h-11 gap-2 rounded-full" />}
-          aria-label={`Jornada: ${STATE_LABEL[status.state]}`}
-        >
-          <Clock aria-hidden="true" className="size-4" strokeWidth={1.8} />
-          <ElapsedTime status={status} syncedAt={syncedAt} variant="short" />
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-72 p-4" aria-label="Jornada">
-          {body}
-        </PopoverContent>
-      </Popover>
+      <>
+        <Popover>
+          <PopoverTrigger
+            render={<Button variant="outline" className="min-h-11 gap-2 rounded-full" />}
+            aria-label={`Jornada: ${STATE_LABEL[status.state]}`}
+          >
+            <Clock aria-hidden="true" className="size-4" strokeWidth={1.8} />
+            <ElapsedTime status={status} syncedAt={syncedAt} variant="short" />
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-72 p-4" aria-label="Jornada">
+            {body}
+          </PopoverContent>
+        </Popover>
+        {locationDialogNode}
+      </>
     );
   }
 
   return (
-    <Card
-      size="sm"
-      role="region"
-      aria-label="Jornada"
-      data-state={status.state}
-      className="rounded-[14px] shadow-xs data-[state=on]:ring-success/40"
-    >
-      <CardContent>{body}</CardContent>
-    </Card>
+    <>
+      <Card
+        size="sm"
+        role="region"
+        aria-label="Jornada"
+        data-state={status.state}
+        className="rounded-[14px] shadow-xs data-[state=on]:ring-success/40"
+      >
+        <CardContent>{body}</CardContent>
+      </Card>
+      {locationDialogNode}
+    </>
   );
 }

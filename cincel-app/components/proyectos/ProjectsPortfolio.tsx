@@ -13,10 +13,9 @@ import { ProjectsVisualLayout } from "@/components/widgets/ProjectsVisualLayout"
 import { ProjectsSections } from "@/components/proyectos/ProjectsSections";
 import { ProyectosTerminados } from "@/components/proyectos/ProyectosTerminados";
 import { ProspectosSection } from "@/components/proyectos/ProspectosSection";
-import { NUEVO_PROYECTO_V2_ENABLED } from "@/lib/proyectos-v2/flags";
 import { submitProjectCreateAction, updateProjectAction } from "@/lib/actions/projects-actions";
 import { resolveProspectsCapabilities } from "@/lib/auth/permissions";
-import { PROSPECTOS_ENABLED, PROYECTOS_SECCIONES_ENABLED } from "@/lib/proyectos-v2/flags";
+import { NUEVO_PROYECTO_V2_ENABLED, PROSPECTOS_ENABLED, PROYECTOS_SECCIONES_ENABLED } from "@/lib/proyectos-v2/flags";
 import { SECCION_PARAM, parseSection } from "@/lib/proyectos-v2/sections";
 import { selectAuthenticatedUser, useSessionStore } from "@/lib/stores/session-store";
 import { isStrippedActionError, useActionMutation } from "@/lib/query/mutation";

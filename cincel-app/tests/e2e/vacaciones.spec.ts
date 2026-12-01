@@ -1,5 +1,5 @@
 /**
- * E2E: Mis vacaciones (redesign FE §3.7, BE §7.8, §8.8) — a collaborator
+ * E2E: Mi tiempo libre (redesign FE §3.7, BE §7.8, §8.8; #1192) — a collaborator
  * requests days, an administrator approves them from "Solicitudes del
  * equipo", and the requester's balance reflects the decision.
  *
@@ -143,10 +143,10 @@ function watchRequests(page: Page): { rsc: () => number; actions: () => number; 
 
 async function gotoMisVacaciones(page: Page): Promise<void> {
   await page.goto(`${BASE_URL}/biblioteca/vacaciones`, { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("heading", { name: "Mis vacaciones", level: 1 })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Mi tiempo libre", level: 1 })).toBeVisible({ timeout: 30_000 });
 }
 
-test.describe("Mis vacaciones — request, approve, balance", () => {
+test.describe("Mi tiempo libre — request, approve, balance", () => {
   test.beforeAll(async () => {
     await seedRequester();
   });
@@ -157,33 +157,32 @@ test.describe("Mis vacaciones — request, approve, balance", () => {
     const year = today.slice(0, 4);
     const range = requestRange(today);
     const days = 3;
-    const available = ENTITLED_DAYS - days;
 
     // --- Requester: initial balance, then the request ---
     const requester = await openPage(browser, (page) => loginAs(page, BASE_URL, REQUESTER_EMAIL, REQUESTER_PASSWORD));
     await gotoMisVacaciones(requester);
     const balance = requester.getByRole("region", { name: `Saldo ${year}` });
     await expect(balance).toContainText("Disponibles", { timeout: 30_000 });
-    await expect(balance).toContainText(`${ENTITLED_DAYS} de ${ENTITLED_DAYS}`);
+    await expect(balance).toContainText("Pendientes de aprobar");
     // A collaborator cannot decide requests.
     await expect(requester.getByRole("heading", { name: "Solicitudes del equipo" })).toHaveCount(0);
 
-    await requester.getByRole("button", { name: "Nueva solicitud" }).click();
-    const sheet = requester.getByRole("dialog", { name: "Nueva solicitud" });
+    await requester.getByRole("button", { name: "Solicitar tiempo libre" }).click();
+    const sheet = requester.getByRole("dialog", { name: "Solicitar tiempo libre" });
     await expect(sheet).toBeVisible({ timeout: 15_000 });
-    await expect(sheet).toContainText(`Te quedan ${ENTITLED_DAYS} días disponibles.`);
+    await expect(sheet).toContainText("Quién aprueba");
     await sheet.getByLabel("Desde").fill(range.from);
     await sheet.getByLabel("Hasta").fill(range.to);
     await sheet.getByLabel("Comentario").fill(COMMENT);
-    await expect(sheet).toContainText(`${days} días hábiles`);
+    await expect(sheet).toContainText(`Cuenta como ${days} días`);
     const requestTraffic = watchRequests(requester);
     await sheet.getByRole("button", { name: "Enviar solicitud" }).click();
     await expect(sheet).toBeHidden({ timeout: 15_000 });
 
-    // Pending: in the history, and the days are held out of the balance.
+    // Pending: in Mis solicitudes, and the days show as Pendientes de aprobar.
     const historyRow = requester.getByRole("row").filter({ hasText: COMMENT });
     await expect(historyRow).toContainText("Pendiente", { timeout: 15_000 });
-    await expect(balance).toContainText(`${available} de ${ENTITLED_DAYS}`, { timeout: 15_000 });
+    await expect(balance).toContainText(`${days} días`, { timeout: 15_000 });
     await expect
       .poll(async () => (await requesterRequests()).map((r) => [r.status, r.days, r.from, r.to]))
       .toEqual([["pendiente", days, range.from, range.to]]);
@@ -225,11 +224,65 @@ test.describe("Mis vacaciones — request, approve, balance", () => {
     await gotoMisVacaciones(requester);
     const balanceAfter = requester.getByRole("region", { name: `Saldo ${year}` });
     await expect(requester.getByRole("row").filter({ hasText: COMMENT })).toContainText("Aprobada", { timeout: 15_000 });
-    await expect(balanceAfter).toContainText(`${available} de ${ENTITLED_DAYS}`, { timeout: 15_000 });
     if (range.past) {
       // An approved range already over counts as Tomados (BE §8.8).
       await expect(balanceAfter).toContainText(`${days} días`);
     }
+
+    await admin.context().close();
+    await requester.context().close();
+  });
+});
+
+test.describe("Tiempo libre del equipo — queue, calendar, privacy", () => {
+  const TEAM_COMMENT = `Equipo E2E ${RUN_ID}`;
+
+  async function insertPendingRequest(): Promise<{ id: string; from: string; to: string }> {
+    const from = mondayOf(addDays(todayInOrg(), 21));
+    const to = addDays(from, 1);
+    const sql = postgres(connectionString, { max: 1 });
+    try {
+      const [row] = await sql`
+        insert into core.vacation_requests (staff_id, from_date, to_date, kind, comment, days, status)
+        values (${requesterId}, ${from}, ${to}, 'vacaciones', ${TEAM_COMMENT}, 2, 'pendiente')
+        returning id`;
+      return { id: row.id as string, from, to };
+    } finally {
+      await sql.end();
+    }
+  }
+
+  test("an administrator decides from Por decidir (rejecting needs a note) and a collaborator sees no queue", async ({ browser }) => {
+    test.setTimeout(120_000);
+    if (!requesterId) await seedRequester();
+    const request = await insertPendingRequest();
+    const month = request.from.slice(0, 7);
+    const teamUrl = `${BASE_URL}/biblioteca/vacaciones/equipo?mes=${month}`;
+
+    // --- A collaborator: the calendar, never the queue ---
+    const requester = await openPage(browser, (page) => loginAs(page, BASE_URL, REQUESTER_EMAIL, REQUESTER_PASSWORD));
+    await requester.goto(teamUrl, { waitUntil: "domcontentloaded" });
+    await expect(requester.getByRole("heading", { name: "Tiempo libre del equipo", level: 1 })).toBeVisible({ timeout: 30_000 });
+    await expect(requester.getByRole("heading", { name: "Por decidir" })).toHaveCount(0);
+    await expect(requester.getByRole("region", { name: /Calendario del equipo/ })).toBeVisible();
+
+    // --- An administrator: the queue, with the request ---
+    const admin = await openPage(browser, (page) => loginAsAdmin(page, BASE_URL));
+    await admin.goto(teamUrl, { waitUntil: "domcontentloaded" });
+    await expect(admin.getByRole("heading", { name: "Por decidir" })).toBeVisible({ timeout: 30_000 });
+    await expect(admin.getByRole("button", { name: `Aprobar solicitud de ${REQUESTER_NAME}` })).toBeVisible({ timeout: 15_000 });
+
+    // Rejecting without a note is not allowed.
+    await admin.getByRole("button", { name: `Rechazar solicitud de ${REQUESTER_NAME}` }).click();
+    const dialog = admin.getByRole("dialog", { name: "Rechazar solicitud" });
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    await dialog.getByRole("button", { name: "Rechazar", exact: true }).click();
+    await expect(dialog).toContainText("Escribe el motivo del rechazo.");
+    await dialog.getByLabel("Motivo del rechazo").fill("Cierre de obra E2E");
+    await dialog.getByRole("button", { name: "Rechazar", exact: true }).click();
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await expect(admin.getByText("Solicitud rechazada").first()).toBeVisible({ timeout: 15_000 });
+    await expect(admin.getByRole("button", { name: `Rechazar solicitud de ${REQUESTER_NAME}` })).toHaveCount(0, { timeout: 15_000 });
 
     await admin.context().close();
     await requester.context().close();

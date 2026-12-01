@@ -17,6 +17,7 @@ export const CRON_JOB_NAMES = [
   "proposals-expire",
   "support-github-sync",
   "sync-metering",
+  "vacation-ledger",
 ] as const;
 export type CronJobName = (typeof CRON_JOB_NAMES)[number];
 

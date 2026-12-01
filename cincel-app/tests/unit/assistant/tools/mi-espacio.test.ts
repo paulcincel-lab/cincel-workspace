@@ -30,6 +30,7 @@ const h = vi.hoisted(() => ({
   clockOutAction: vi.fn(),
   fetchTeamHoursAction: vi.fn(),
   fetchMyWeekHoursAction: vi.fn(),
+  fetchWorkLocationPickerAction: vi.fn(),
 }));
 
 vi.mock("@/lib/actions/my-space-actions.flags", () => ({ IMPLEMENTED: h.mySpace }));
@@ -48,6 +49,7 @@ vi.mock("@/lib/actions/time-tracking-actions", () => ({
   clockOutAction: h.clockOutAction,
   fetchTeamHoursAction: h.fetchTeamHoursAction,
   fetchMyWeekHoursAction: h.fetchMyWeekHoursAction,
+  fetchWorkLocationPickerAction: h.fetchWorkLocationPickerAction,
 }));
 
 import { mondayOf, tools } from "@/lib/assistant/tools/mi-espacio";
@@ -216,6 +218,62 @@ describe("tool runs", () => {
     const out = await byName("clock_in").definition.run(runCtx, {} as never);
     expect(h.clockInAction).toHaveBeenCalledWith({ source: "assistant" });
     expect(out).toMatchObject({ ok: true, today: { state: "on", workedHours: 1.5 } });
+  });
+
+  describe("clock_in location (#1193)", () => {
+    const SITE = { id: "site-1", name: "Sede Centro", kind: "oficina", projectId: null, radiusM: 150, lat: null, lng: null, active: true, address: null };
+    const PICKER = {
+      ask: "siempre",
+      allowChange: true,
+      verifyEnabled: false,
+      verifyRequired: false,
+      sites: [SITE],
+      projects: [
+        { id: "p-1", name: "Casa Lomas" },
+        { id: "p-2", name: "Torre Norte" },
+      ],
+      defaultChoice: null,
+    };
+
+    it("passes home office without reading the places", async () => {
+      h.clockInAction.mockResolvedValue({ ...TODAY_ON, location: { kind: "home_office", label: "Home office", detail: null, since: "x" } });
+      h.fetchWorkLocationPickerAction.mockResolvedValue(PICKER);
+      const out = await byName("clock_in").definition.run(runCtx, { location: { kind: "home_office" } } as never);
+      expect(h.clockInAction).toHaveBeenCalledWith({ source: "assistant", location: { kind: "home_office" } });
+      expect(out).toMatchObject({ ok: true, location: { kind: "home_office" } });
+    });
+
+    it("resolves the project by name and the only office without one", async () => {
+      h.clockInAction.mockResolvedValue(TODAY_ON);
+      h.fetchWorkLocationPickerAction.mockResolvedValue(PICKER);
+      await byName("clock_in").definition.run(runCtx, { location: { kind: "obra", project: "casa lomas" } } as never);
+      expect(h.clockInAction).toHaveBeenLastCalledWith({ source: "assistant", location: { kind: "obra", projectId: "p-1" } });
+      await byName("clock_in").definition.run(runCtx, { location: { kind: "oficina" } } as never);
+      expect(h.clockInAction).toHaveBeenLastCalledWith({ source: "assistant", location: { kind: "oficina", siteId: "site-1" } });
+    });
+
+    it("lists the options when the project is missing or unknown, and writes nothing", async () => {
+      h.fetchWorkLocationPickerAction.mockResolvedValue(PICKER);
+      const missing = await byName("clock_in").definition.run(runCtx, { location: { kind: "obra" } } as never);
+      expect(missing).toMatchObject({ ok: false, error: "LOCATION_REQUIRED", candidates: ["Casa Lomas", "Torre Norte"] });
+      const unknown = await byName("clock_in").definition.run(runCtx, { location: { kind: "obra", project: "Plaza" } } as never);
+      expect(unknown).toMatchObject({ ok: false, error: "NOT_FOUND" });
+      expect(h.clockInAction).not.toHaveBeenCalled();
+    });
+
+    it("needs the text of otro", async () => {
+      h.fetchWorkLocationPickerAction.mockResolvedValue(PICKER);
+      const out = await byName("clock_in").definition.run(runCtx, { location: { kind: "otro" } } as never);
+      expect(out).toMatchObject({ ok: false, error: "LOCATION_REQUIRED" });
+      expect(h.clockInAction).not.toHaveBeenCalled();
+    });
+
+    it("asks for the location when the policy requires it and none was given", async () => {
+      h.clockInAction.mockRejectedValue(new Error("LOCATION_REQUIRED: ¿Dónde trabajas hoy?"));
+      const out = await byName("clock_in").definition.run(runCtx, {} as never);
+      expect(out).toMatchObject({ ok: false, error: "LOCATION_REQUIRED" });
+      expect((out as { message: string }).message).toMatch(/dónde trabaja/);
+    });
   });
 
   it("clock_in explains when time tracking is disabled", async () => {

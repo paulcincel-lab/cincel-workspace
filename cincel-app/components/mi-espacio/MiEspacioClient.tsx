@@ -15,6 +15,7 @@ import { sortNotes } from "@/lib/my-space/note-ui";
 import { flattenPages, meNotesOptions } from "@/lib/query/options/mi-espacio";
 
 import { GmailReader } from "./GmailReader";
+import { JornadaSegments } from "./JornadaSegments";
 import { NoteEditor } from "./NoteEditor";
 import { NEW_NOTE, NOTE_PARAM, THREAD_PARAM, replaceMiEspacioParam } from "./search-params";
 
@@ -125,6 +126,9 @@ export function MiEspacioClient(props: MiEspacioClientProps) {
           analitico={() => <MiEspacioAnalitico notice={notice} reader={reader} />}
         />
       </Suspense>
+      <div className="mt-6">
+        <JornadaSegments />
+      </div>
       {editor}
     </>
   );

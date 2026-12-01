@@ -89,3 +89,41 @@ export type LocationReport = {
 export type SegmentWithPauses = Pick<TimeEntrySegment, "startedAt" | "endedAt" | "locationKind"> & {
   pauses: Array<{ from: string; to: string | null }>;
 };
+
+/** "Siempre / Solo si cambia / Nunca": whether the start of the jornada asks for the location. */
+export type WorkLocationAsk = "siempre" | "solo_si_cambia" | "nunca";
+
+/** Where the open segment of today's jornada takes place (sidebar line). */
+export type TodayLocation = {
+  kind: WorkLocationKind;
+  /** "Oficina", "Home office", "Obra" or the free text of "Otro". */
+  label: string;
+  /** The site or project name, when there is one. */
+  detail: string | null;
+  /** When the open segment started. */
+  since: string;
+};
+
+/** What the location picker needs: the policy, the places to choose from and the person's default. */
+export type WorkLocationPickerData = {
+  ask: WorkLocationAsk;
+  allowChange: boolean;
+  /** Admin turned the browser check on. */
+  verifyEnabled: boolean;
+  /** The check is required for Oficina and Obra. */
+  verifyRequired: boolean;
+  /** Active sites, offices and obras: the picker offers the offices; the radius check reads both. */
+  sites: WorkSite[];
+  projects: Array<{ id: string; name: string }>;
+  /** The person's default location (puesto or person), pre-selected. */
+  defaultChoice: WorkLocationChoice | null;
+};
+
+/** A segment with the names of its site and project, for Mi espacio. */
+export type SegmentView = TimeEntrySegment & { siteName: string | null; projectName: string | null };
+
+/** The signed-in person's jornadas of one day with their segments. */
+export type MyDaySegments = {
+  date: string;
+  entries: Array<{ entryId: string; startedAt: string; endedAt: string | null; segments: SegmentView[] }>;
+};

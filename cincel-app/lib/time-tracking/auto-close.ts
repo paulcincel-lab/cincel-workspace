@@ -1,7 +1,7 @@
 /**
  * Cron work of `auto-close-jornadas` (redesign BE §8.7, §9.5, §13):
  *
- * 1. Auto-close: every open entry whose local time reached `autoCloseAt` of
+ * 1. Auto-close (its open location segment closes at the same instant): every open entry whose local time reached `autoCloseAt` of
  *    its `workDate` (or `dayEnd` when `autoCloseAt` is null), or whose
  *    `workDate` is before today, is closed at that instant, its open pause
  *    closed at the same instant, `closed_by = 'auto_close'`, `flagged = true`,
@@ -16,6 +16,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import { staffAccessRole } from "@/lib/auth/access-role";
 import { cronRuns, staff, timeEntries } from "@/lib/db/schema";
+import { closeOpenSegmentOf } from "@/lib/repositories/time-entry-segments-repository";
 import type { TimeEntryPause } from "@/lib/db/schema/time";
 import { notify } from "@/lib/notifications/notify";
 import type { OwnerDb } from "@/lib/repositories/owner-scoped";
@@ -150,6 +151,8 @@ export async function autoCloseOpenEntries(db: OwnerDb, settings: TimeTrackingSe
       .where(and(eq(timeEntries.id, entry.id), isNull(timeEntries.endedAt)))
       .returning({ id: timeEntries.id });
     if (!closed) continue;
+    // The open segment of the jornada closes at the same instant (#1193).
+    await closeOpenSegmentOf(entry.id, at.toISOString(), db);
     closedCount += 1;
     await notify(db, [entry.staffId], {
       kind: "sistema",

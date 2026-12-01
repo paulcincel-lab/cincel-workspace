@@ -25,9 +25,13 @@ import type { AjustesFlujosPageData } from "@/lib/types/flows-admin";
 import { parseInput } from "@/lib/validation/project-flow";
 import { TeamHoursInputSchema } from "@/lib/validation/redesign";
 import { getSessionAccess } from "@/lib/auth/session";
+import { loadAjustesUbicaciones } from "@/lib/loaders/ajustes-ubicaciones";
+import type { AjustesUbicacionesPageData } from "@/lib/types/ajustes-ubicaciones";
 import { loadAjustesMonday, type AjustesMondayPageData } from "@/lib/loaders/ajustes-monday";
 import { loadAjustesFacturacion } from "@/lib/loaders/ajustes-facturacion";
 import type { AjustesFacturacionPageData } from "@/lib/types/billing";
+import { loadAjustesVacaciones } from "@/lib/loaders/ajustes-vacaciones";
+import type { AjustesVacacionesPageData } from "@/lib/types/vacation-policy";
 import {
   loadAjustesEstatus,
   loadAjustesPermisos,
@@ -139,6 +143,18 @@ export async function getAjustesMondayPageData(input: z.input<typeof EmptyInput>
 export async function getAjustesEstatusPageData(input: z.input<typeof EmptyInput> = {}): Promise<AjustesEstatusPageData> {
   parseInput(EmptyInput, input);
   return loadAjustesEstatus(await requireCapabilityUser());
+}
+
+/** Ajustes › Vacaciones: policy, absence types, holidays of the year and the Saldos table. `canDecideVacations`, else FORBIDDEN. */
+export async function getAjustesVacacionesPageData(input: z.input<typeof EmptyInput> = {}): Promise<AjustesVacacionesPageData> {
+  parseInput(EmptyInput, input);
+  return loadAjustesVacaciones(await requireCapabilityUser());
+}
+
+/** Ajustes › Ubicaciones: policy, sites, people and puestos of the defaults. `canManageTimeTracking`, else FORBIDDEN. */
+export async function getAjustesUbicacionesPageData(input: z.input<typeof EmptyInput> = {}): Promise<AjustesUbicacionesPageData> {
+  parseInput(EmptyInput, input);
+  return loadAjustesUbicaciones(await requireCapabilityUser());
 }
 
 /** Ajustes › Puestos: the puestos and the etapas with their fases. Administrador, else FORBIDDEN. */

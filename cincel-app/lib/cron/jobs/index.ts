@@ -10,3 +10,4 @@ import "./calendar-meetings-resync";
 import "./proposals-expire";
 import "./support-github-sync";
 import "./sync-metering";
+import "./vacation-ledger";

@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 
 import { formatDay, VACATION_KIND_LABEL } from "@/components/biblioteca/vacation-format";
@@ -112,6 +113,7 @@ function TeamRequestsSection({ month, viewerStaffId }: Omit<TeamRequestsProps, "
   const requests = useQuery(pendingVacationsOptions(month)).data ?? NO_REQUESTS;
   const [target, setTarget] = useState<{ request: TeamRequestRow; decision: Decision } | null>(null);
   const [note, setNote] = useState("");
+  const [noteError, setNoteError] = useState<string | null>(null);
 
   const decision = useActionMutation<DecideVars, VacationRequest, { previous: PendingVacationRequest[] | null | undefined }>(decide, {
     optimistic: {
@@ -145,6 +147,7 @@ function TeamRequestsSection({ month, viewerStaffId }: Omit<TeamRequestsProps, "
 
   function open(request: TeamRequestRow, decision: Decision) {
     setNote("");
+    setNoteError(null);
     setTarget({ request, decision });
   }
 
@@ -155,6 +158,10 @@ function TeamRequestsSection({ month, viewerStaffId }: Omit<TeamRequestsProps, "
   async function submit() {
     if (!target) return;
     const trimmed = note.trim();
+    if (target.decision === "rechazada" && !trimmed) {
+      setNoteError("Escribe el motivo del rechazo.");
+      return;
+    }
     try {
       await decision.mutateAsync({ request: target.request, decision: target.decision, ...(trimmed ? { note: trimmed } : {}) });
     } catch {
@@ -173,6 +180,9 @@ function TeamRequestsSection({ month, viewerStaffId }: Omit<TeamRequestsProps, "
           Solicitudes del equipo
         </h2>
         <p className="text-sm text-muted-foreground">Las solicitudes pendientes, de la más antigua a la más reciente.</p>
+        <Link href="/biblioteca/vacaciones/equipo" className="text-sm font-medium text-foreground underline underline-offset-4">
+          Ver el calendario y la cobertura del equipo
+        </Link>
       </div>
 
       {rows.length === 0 ? (
@@ -223,15 +233,19 @@ function TeamRequestsSection({ month, viewerStaffId }: Omit<TeamRequestsProps, "
           onSubmit={submit}
           submitLabel={copy.submit}
           pending={pending}
+          error={noteError}
         >
           <div className="flex flex-col gap-2">
-            <Label htmlFor={noteId}>Nota (opcional)</Label>
+            <Label htmlFor={noteId}>{target?.decision === "rechazada" ? "Motivo del rechazo" : "Nota (opcional)"}</Label>
             <Textarea
               id={noteId}
               value={note}
               maxLength={NOTE_MAX}
               placeholder="La verá la persona que pidió los días."
-              onChange={(event) => setNote(event.target.value)}
+              onChange={(event) => {
+                setNote(event.target.value);
+                if (noteError) setNoteError(null);
+              }}
             />
           </div>
         </FormDialog>

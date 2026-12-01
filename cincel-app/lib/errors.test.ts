@@ -77,6 +77,8 @@ describe("actionErrorText", () => {
       ["EXPIRED", "Esta confirmación venció. Vuelve a intentarlo."],
       ["ALREADY_ON", "Ya registraste tu entrada hoy."],
       ["NOT_ON", "Tu jornada no está en curso."],
+      ["LOCATION_REQUIRED", "Indica dónde trabajas hoy para iniciar la jornada."],
+      ["LOCATION_CHANGE_DISABLED", "Tu organización no permite cambiar la ubicación durante la jornada."],
       ["DISABLED", "Esta función está desactivada."],
       ["OVERLAP", "Ya tienes una solicitud en esas fechas."],
       ["NOT_IMPLEMENTED", "Esta función todavía no está disponible."],

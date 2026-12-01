@@ -65,6 +65,8 @@ export const ACTION_RESULT_MUTATIONS: Readonly<Record<string, readonly string[]>
     "pauseWorkAction",
     "resumeWorkAction",
     "clockOutAction",
+    "changeLocationAction",
+    "correctSegmentAction",
   ],
   "my-space-actions": [
     "createNoteAction",

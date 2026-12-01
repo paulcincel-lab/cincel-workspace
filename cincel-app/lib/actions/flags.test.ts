@@ -69,6 +69,10 @@ const REDESIGN_ACTIONS: Record<string, readonly string[]> = {
     "clockOutAction",
     "fetchTeamHoursAction",
     "fetchMyWeekHoursAction",
+    "changeLocationAction",
+    "fetchWorkLocationPickerAction",
+    "fetchMySegmentsAction",
+    "correctSegmentAction",
   ],
   vacations: [
     "fetchMyVacationsAction",
@@ -126,8 +130,8 @@ function exportedNames(mod: Module): string[] {
 }
 
 describe("redesign action flags", () => {
-  it("lists the 76 actions of the contract", () => {
-    expect(Object.values(REDESIGN_ACTIONS).flat()).toHaveLength(76);
+  it("lists the 80 actions of the contract", () => {
+    expect(Object.values(REDESIGN_ACTIONS).flat()).toHaveLength(80);
   });
 
   for (const [domain, names] of Object.entries(REDESIGN_ACTIONS)) {

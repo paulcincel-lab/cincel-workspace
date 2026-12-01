@@ -45,6 +45,17 @@ const clock = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/time-tracking/clock", () => clock);
 
+/** The work-location rules (#1193) have their own tests; here only how the actions call them. */
+const location = vi.hoisted(() => ({
+  withLocation: vi.fn(async (status: unknown) => status),
+  resolveStartChoice: vi.fn(async () => null as unknown),
+  changeWorkLocation: vi.fn(async () => []),
+  pickerData: vi.fn(async () => ({ ask: "nunca" })),
+  mySegments: vi.fn(async (_staffId: string, date: string) => ({ date, entries: [] })),
+  correctSegment: vi.fn(async () => ({ id: "seg-1" })),
+}));
+vi.mock("@/lib/time-tracking/work-location-service", () => location);
+
 const weekHours = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/time-tracking/week-hours", () => ({ weekHours }));
 const approvedAbsences = vi.hoisted(() => vi.fn());
@@ -55,7 +66,11 @@ import { IMPLEMENTED } from "./time-tracking-actions.flags";
 
 const {
   clockInAction,
+  changeLocationAction,
   clockOutAction,
+  correctSegmentAction,
+  fetchMySegmentsAction,
+  fetchWorkLocationPickerAction,
   fetchMyTodayAction,
   fetchMyWeekHoursAction,
   fetchTimeTrackingSettingsAction,
@@ -229,10 +244,29 @@ describe("clock writes", () => {
       for (const user of [COLLABORATOR, ADMIN, DIRECTOR]) {
         currentUser.value = user;
         await call();
-        expect(impl).toHaveBeenLastCalledWith({ marker: "db" }, user.member.id, ...(name === "clockInAction" ? ["sidebar"] : []), NOW);
+        expect(impl).toHaveBeenLastCalledWith({ marker: "db" }, user.member.id, ...(name === "clockInAction" ? ["sidebar", NOW, null] : [NOW]));
       }
     });
   }
+
+  it("clockInAction passes the validated location to the clock", async () => {
+    location.resolveStartChoice.mockResolvedValueOnce({ kind: "home_office", siteId: null, projectId: null, otherLabel: null, verification: "sin_verificar" });
+    await clockInAction({ source: "login", location: { kind: "home_office" } });
+    expect(location.resolveStartChoice).toHaveBeenCalledWith({ kind: "home_office" }, "staff-colab", { marker: "db" });
+    expect(clock.clockIn).toHaveBeenLastCalledWith({ marker: "db" }, "staff-colab", "login", NOW, expect.objectContaining({ kind: "home_office" }));
+  });
+
+  it("clockInAction starts nothing when the policy refuses the missing location", async () => {
+    location.resolveStartChoice.mockRejectedValueOnce(new Error("LOCATION_REQUIRED: ¿Dónde trabajas hoy?"));
+    await expect(clockInAction({ source: "sidebar" })).rejects.toThrow(/^LOCATION_REQUIRED/);
+    expect(clock.clockIn).not.toHaveBeenCalled();
+  });
+
+  it("clockInAction rejects an invalid location shape with INVALID", async () => {
+    await expect(clockInAction({ source: "sidebar", location: { kind: "casa" as never } })).rejects.toThrow(/^INVALID/);
+    await expect(clockInAction({ source: "sidebar", location: { kind: "obra", projectId: "no-uuid" } })).rejects.toThrow(/^INVALID/);
+    expect(clock.clockIn).not.toHaveBeenCalled();
+  });
 
   it("clockInAction rejects an unknown source with INVALID", async () => {
     await expect(clockInAction({ source: "email" as never })).rejects.toThrow(/^INVALID/);
@@ -272,6 +306,46 @@ describe("clock writes", () => {
       promptAtLogin: false,
       enabled: true,
     });
+  });
+});
+
+describe("work location actions (#1193)", () => {
+  const PROJECT = "7f2b3c1a-0d4e-4f6a-8b9c-1a2b3c4d5e6f";
+
+  it("changeLocationAction changes the caller's own jornada and returns the status", async () => {
+    await changeLocationAction({ location: { kind: "obra", projectId: PROJECT } });
+    expect(location.changeWorkLocation).toHaveBeenCalledWith({ marker: "db" }, "staff-colab", { kind: "obra", projectId: PROJECT }, NOW, "sidebar");
+    expect(location.withLocation).toHaveBeenCalled();
+  });
+
+  it("changeLocationAction needs tracking on and a valid answer", async () => {
+    store(settings({ enabled: false }));
+    await expect(changeLocationAction({ location: { kind: "home_office" } })).rejects.toThrow(/^DISABLED/);
+    store(settings({ enabled: true }));
+    await expect(changeLocationAction({ location: { kind: "nowhere" as never } })).rejects.toThrow(/^INVALID/);
+    expect(location.changeWorkLocation).not.toHaveBeenCalled();
+  });
+
+  it("changeLocationAction passes NOT_ON and LOCATION_CHANGE_DISABLED through", async () => {
+    location.changeWorkLocation.mockRejectedValueOnce(new Error("NOT_ON"));
+    await expect(changeLocationAction({ location: { kind: "home_office" } })).rejects.toThrow(/^NOT_ON/);
+    location.changeWorkLocation.mockRejectedValueOnce(new Error("LOCATION_CHANGE_DISABLED: ubicación"));
+    await expect(changeLocationAction({ location: { kind: "home_office" } })).rejects.toThrow(/^LOCATION_CHANGE_DISABLED/);
+  });
+
+  it("the picker and the segments read with the session's own staff id, never an input", async () => {
+    await fetchWorkLocationPickerAction();
+    expect(location.pickerData).toHaveBeenCalledWith("staff-colab", { marker: "db" });
+    await fetchMySegmentsAction({ date: "2026-11-09", staffId: "staff-admin" } as never);
+    expect(location.mySegments).toHaveBeenCalledWith("staff-colab", "2026-11-09", { marker: "db" });
+    await expect(fetchMySegmentsAction({ date: "ayer" })).rejects.toThrow(/^INVALID/);
+  });
+
+  it("correctSegmentAction corrects as the session's staff and validates the input", async () => {
+    const segmentId = "9d1c5e2b-3a4f-4b6c-8d7e-0f1a2b3c4d5e";
+    await correctSegmentAction({ segmentId, location: { kind: "home_office" } });
+    expect(location.correctSegment).toHaveBeenCalledWith({ marker: "db" }, "staff-colab", segmentId, { kind: "home_office" });
+    await expect(correctSegmentAction({ segmentId: "x", location: { kind: "home_office" } })).rejects.toThrow(/^INVALID/);
   });
 });
 

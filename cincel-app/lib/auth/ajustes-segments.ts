@@ -9,6 +9,7 @@ import type { AuthenticatedUser } from "@/lib/auth/auth-service";
 import {
   canManageAppearance,
   canManageGeneralSettings,
+  canDecideVacations,
   canManageTimeTracking,
   canViewBilling,
   canViewTeamHours,
@@ -20,6 +21,8 @@ export type AjustesAdminSegment =
   | "tema"
   | "menu"
   | "horario"
+  | "ubicaciones"
+  | "vacaciones"
   | "etapas"
   | "flujos"
   | "puestos"
@@ -36,6 +39,8 @@ export const AJUSTES_ADMIN_SEGMENTS: readonly AjustesAdminSegment[] = [
   "tema",
   "menu",
   "horario",
+  "ubicaciones",
+  "vacaciones",
   "etapas",
   "flujos",
   "puestos",
@@ -74,6 +79,10 @@ export const AJUSTES_SEGMENT_CAPABILITY: Readonly<Record<AjustesAdminSegment, Aj
   // Ajustes › Menú: which menu elements are visible to everyone; administrators only.
   menu: (user) => isSettingsAdministrator(user),
   horario: (user) => canManageTimeTracking(user) || canViewTeamHours(user),
+  // Ajustes › Ubicaciones (#1193): sites, rules, defaults and privacy of the work location; Administrador, like Control de horario settings.
+  ubicaciones: (user) => canManageTimeTracking(user),
+  // Ajustes › Vacaciones (#1192): the same people who decide vacations.
+  vacaciones: (user) => canDecideVacations(user),
   etapas: (user) => PROJECT_FLOW_SETTINGS_PAGES.etapas && isSettingsAdministrator(user),
   // Ajustes › Flujos: same rule as Etapas y fases (it edits how those etapas chain).
   flujos: (user) => PROJECT_FLOW_SETTINGS_PAGES.etapas && isSettingsAdministrator(user),

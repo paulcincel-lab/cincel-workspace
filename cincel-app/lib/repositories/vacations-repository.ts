@@ -4,7 +4,7 @@ import { and, asc, eq, gte, inArray, isNull, lte, ne, sql, type SQL } from "driz
 import type { AuthenticatedUser } from "@/lib/auth/auth-service";
 import { staffAccessRole } from "@/lib/auth/access-role";
 import { canDecideVacations } from "@/lib/auth/permissions";
-import { appSettings, staff, staffProfiles, vacationRequests } from "@/lib/db/schema";
+import { appSettings, driveFiles, staff, staffProfiles, vacationRequests } from "@/lib/db/schema";
 import type { FlowTx } from "@/lib/project-flow/db";
 import type { OwnerDb } from "@/lib/repositories/owner-scoped";
 import type { VacationStatus } from "@/lib/types/redesign";
@@ -67,7 +67,13 @@ export async function findOwnOverlaps(
 
 export async function insertVacationRequest(
   db: OwnerDb,
-  values: Pick<typeof vacationRequests.$inferInsert, "staffId" | "fromDate" | "toDate" | "kind" | "comment" | "days">,
+  values: Pick<typeof vacationRequests.$inferInsert, "staffId" | "fromDate" | "toDate" | "kind" | "comment" | "days"> &
+    Partial<
+      Pick<
+        typeof vacationRequests.$inferInsert,
+        "absenceTypeId" | "duration" | "half" | "fromTime" | "toTime" | "attachmentId"
+      >
+    >,
 ): Promise<VacationRequestRow> {
   const [row] = await db.insert(vacationRequests).values(values).returning();
   return row!;
@@ -76,7 +82,9 @@ export async function insertVacationRequest(
 export async function updateVacationRequest(
   db: OwnerDb,
   id: string,
-  patch: Partial<Pick<VacationRequestRow, "status" | "decidedBy" | "decidedAt" | "decisionNote">>,
+  patch: Partial<
+    Pick<VacationRequestRow, "status" | "decidedBy" | "decidedAt" | "decisionNote" | "secondDecidedBy" | "secondDecidedAt">
+  >,
 ): Promise<VacationRequestRow> {
   const [row] = await db
     .update(vacationRequests)
@@ -91,7 +99,7 @@ export async function listPendingRequests(
   db: OwnerDb,
   opts: { excludeStaffId?: string } = {},
 ): Promise<(VacationRequestRow & { name: string })[]> {
-  const where: SQL[] = [eq(vacationRequests.status, "pendiente")];
+  const where: SQL[] = [inArray(vacationRequests.status, ["pendiente", "en_segunda_revision"])];
   if (opts.excludeStaffId) where.push(ne(vacationRequests.staffId, opts.excludeStaffId));
   const rows = await db
     .select({ request: vacationRequests, name: staff.name, lastName: staff.lastName })
@@ -237,4 +245,14 @@ export async function saveVacationSettings(
         .onConflictDoUpdate({ target: staffProfiles.staffId, set: { vacationDays: days, updatedAt: new Date() } });
     }
   }
+}
+
+/** File names of Drive files by id (the attachment names of Mis solicitudes). */
+export async function listDriveFileNames(db: OwnerDb, ids: string[]): Promise<Map<string, string | null>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ id: driveFiles.id, fileName: driveFiles.fileName })
+    .from(driveFiles)
+    .where(inArray(driveFiles.id, ids));
+  return new Map(rows.map((r) => [r.id, r.fileName]));
 }
