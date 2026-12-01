@@ -35,7 +35,6 @@ import type { ProjectFilters } from "@/lib/repositories/projects-repository";
 import { OrderedIdsSchema, ProjectSpaceNameSchema, UuidSchema, parseInput } from "@/lib/validation/project-flow";
 import { portfolioFor } from "@/lib/projects/portfolio";
 import type { ProjectDeleteResult, ProjectRestoreResult } from "@/lib/types/project-delete";
-import { notImplementedResult } from "@/lib/stubs";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { projects } from "@/lib/db/schema";

@@ -39,7 +39,8 @@ export function daysText(n: number): string {
 
 /** Días festivos: LFT seed, add one company day and import (#1192). */
 export function VacacionesHolidays({ initialYear }: { initialYear: number }) {
-  const [year, setYear] = useState(initialYear);
+  const [yearOffset, setYearOffset] = useState(0);
+  const year = initialYear + yearOffset;
   const [dialog, setDialog] = useState<"add" | "import" | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [form, setForm] = useState({ date: "", name: "", halfDay: false });
@@ -111,13 +112,13 @@ export function VacacionesHolidays({ initialYear }: { initialYear: number }) {
       }
     >
       <div className="flex items-center gap-2">
-        <Button type="button" variant="outline" size="sm" aria-label="Año anterior" onClick={() => setYear((y) => y - 1)}>
+        <Button type="button" variant="outline" size="sm" aria-label="Año anterior" onClick={() => setYearOffset((o) => o - 1)}>
           ‹
         </Button>
         <span className="text-sm font-medium tabular-nums" aria-live="polite">
           {year}
         </span>
-        <Button type="button" variant="outline" size="sm" aria-label="Año siguiente" onClick={() => setYear((y) => y + 1)}>
+        <Button type="button" variant="outline" size="sm" aria-label="Año siguiente" onClick={() => setYearOffset((o) => o + 1)}>
           ›
         </Button>
       </div>

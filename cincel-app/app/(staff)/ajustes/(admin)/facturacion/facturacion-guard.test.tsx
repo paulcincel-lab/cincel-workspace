@@ -11,6 +11,7 @@ vi.mock("@/lib/auth/permissions", () => ({
   canManageTimeTracking: () => false,
   canViewTeamHours: () => false,
   canViewUsage: () => false,
+  canDecideVacations: () => false,
 }));
 
 const NOT_FOUND = "NEXT_NOT_FOUND";

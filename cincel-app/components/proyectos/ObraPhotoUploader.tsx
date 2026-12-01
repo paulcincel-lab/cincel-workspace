@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Dropzone } from "@/components/patterns/Dropzone";
-import { OBRA_PHOTO_ACCEPT, OBRA_PHOTO_MAX_BYTES, obraPhotoFileError } from "@/lib/proyectos-v2/obra-photos";
+import { OBRA_PHOTO_ACCEPT, OBRA_PHOTO_MAX_BYTES, obraPhotoFileError } from "@/lib/proyectos-v2/obra-photos-rules";
 import { useUploadObraPhotoMutation } from "@/lib/proyectos-v2/obra-photos-mutations";
 
 /**

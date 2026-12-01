@@ -29,8 +29,6 @@ import {
 } from "@/lib/vacations/policy";
 import { countVacationDays } from "@/lib/vacations/working-days";
 
-const NOT_IMPLEMENTED = { ok: false, error: "NOT_IMPLEMENTED" };
-
 describe("Consumo", () => {
   it("the client answers empty without calling a service", async () => {
     const client = getMeteringClient();
