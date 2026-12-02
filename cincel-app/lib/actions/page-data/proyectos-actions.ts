@@ -25,13 +25,11 @@ import type { PortalActivityRow } from "@/lib/types/portal";
 import {
   loadProyectoResumen,
   loadProyectoResumenSummary,
-  loadProyectoTareasSummary,
   loadProjectCreateStartOptions,
   loadProyectosPage,
   type ProyectosPageData,
 } from "@/lib/loaders/proyectos";
 import type { ProjectSummaryInput } from "@/lib/proyectos/project-summary";
-import type { ProyectoTareasSummary } from "@/lib/proyectos/project-tasks-by-fase";
 import type { ResumenTareasSummary } from "@/lib/proyectos/resumen-summary";
 import type { ProjectCreateStartOptions } from "@/lib/types/core";
 import { suggestAssignee, type AssigneeSuggestion } from "@/lib/proyectos/assignee-suggestion";
@@ -155,20 +153,6 @@ export async function getProyectoResumenData(
 export async function getProyectoResumenSummary(input: z.input<typeof ProyectoTareasInput>): Promise<ResumenTareasSummary | null> {
   const parsed = parseInput(ProyectoTareasInput, input);
   return loadProyectoResumenSummary(await requireCapabilityUser(), parsed);
-}
-
-const ProyectoTareasSummaryInput = z.object({
-  id: UuidSchema,
-  responsable: z.union([z.literal("sin"), UuidSchema]).nullable(),
-  q: z.string().max(200),
-});
-
-/** `qk.proyectos.tareasSummary(id, f)` (#1051): the Tareas tab's counts; null for a project out of scope or deleted. */
-export async function getProyectoTareasSummary(
-  input: z.input<typeof ProyectoTareasSummaryInput>,
-): Promise<ProyectoTareasSummary | null> {
-  const parsed = parseInput(ProyectoTareasSummaryInput, input);
-  return loadProyectoTareasSummary(await requireCapabilityUser(), parsed);
 }
 
 // ── Resumen Analítico quick-add hint (#997) ──────────────────────────────────

@@ -38,6 +38,7 @@ The Proyectos area covers a project's whole life: a **prospecto** that is quick 
 | P10 | Team load level | From the members' load against `staff.capacity`: Baja under 60 %, Media 60–90 %, Alta over 90 %. Hidden when no member has a capacity (ADR 0006). |
 | P11 | Actividad reciente | The project's own events plus its tasks' status changes and completions and Drive uploads (logged as `history_events` from now on). Three are shown; "Ver actividad completa" opens the existing history. |
 | P12 | Project type | New enum `project_kind` `residencial | comercial | oficinas | otro`, backfilled from `project_type`; `project_type` stays as free text for the "Otro" detail. |
+| P13 | Project Tareas tab | Removed (2026-12-02): the project page has no Tareas tab and no "+ Nueva tarea" header button. A project's tasks are on the main Tareas page filtered by project, `/tareas?proyecto=<id>`; the Resumen "Ver tareas →" link and the open/overdue chips point there, and `/proyectos/<id>/tareas` redirects. Tabs: Resumen, Cronograma, Archivos, Clientes (when allowed), Ficha. |
 | P13 | Prospect value | New `estimated_value_mxn`, visible with `canManageProspects`. `contract_amount_mxn` stays the admin-only contract amount. |
 
 ## Data model (Phase 0, one generated migration)

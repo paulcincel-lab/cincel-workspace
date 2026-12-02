@@ -7,7 +7,7 @@
  */
 import type { GroupMetric, HeatRule } from "@/components/widgets/GroupedTable";
 import type { KpiStripItem } from "@/components/widgets/KpiStrip";
-import { formatDueDate } from "@/lib/proyectos/project-tasks-by-fase";
+import { formatDueDate } from "@/lib/tareas/due-date";
 import type { TareasMostrar } from "@/lib/tareas/query";
 import { CLEAR_LABEL } from "@/components/widgets/editable-cell";
 import {

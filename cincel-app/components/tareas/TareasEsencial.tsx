@@ -26,7 +26,7 @@ import {
   tareasFacetsOptions,
   tareasListInfiniteOptions,
 } from "@/lib/query/options/tareas";
-import { formatDueDate, isTaskLate } from "@/lib/proyectos/project-tasks-by-fase";
+import { formatDueDate, isTaskLate } from "@/lib/tareas/due-date";
 import { useNewTaskUi } from "@/lib/stores/new-task-store";
 import { useQuickAddRecent } from "@/lib/stores/quick-add-store";
 import { selectAuthenticatedUser, useSessionStore } from "@/lib/stores/session-store";

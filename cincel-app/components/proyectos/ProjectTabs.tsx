@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, type ReactNode } from "react";
-import { ChevronLeft, Ellipsis, Plus } from "lucide-react";
+import { ChevronLeft, Ellipsis } from "lucide-react";
 
 import {
   MOBILE_PROJECT_SECTIONS,
@@ -12,7 +12,7 @@ import {
 } from "@/components/proyectos/ProjectSectionNav";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { headerSubtitle, projectStatusBadge } from "@/lib/proyectos/resumen-v2";
-import { Button, buttonVariants } from "@/components/ui/shadcn/button";
+import { buttonVariants } from "@/components/ui/shadcn/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,8 +22,7 @@ import {
 } from "@/components/ui/shadcn/dropdown-menu";
 import { PROJECT_DELETE_LABEL } from "@/components/proyectos/project-delete-copy";
 import { useDeleteProject } from "@/components/proyectos/use-delete-project";
-import { resolveActivitiesCapabilities, resolveProjectsCapabilities } from "@/lib/auth/permissions";
-import { useNewTaskUi } from "@/lib/stores/new-task-store";
+import { resolveProjectsCapabilities } from "@/lib/auth/permissions";
 import { selectAuthenticatedUser, useSessionStore } from "@/lib/stores/session-store";
 import type { ProjectStatus, StaffRef, WorkflowRef } from "@/lib/types/core";
 import type { ProjectRef } from "@/lib/types/redesign";
@@ -44,16 +43,11 @@ export type ProjectTabsProps = {
     /** Shows the status Badge next to the title (the Resumen of the proposal, #1213). */
     status?: ProjectStatus | null;
   };
-  active: "resumen" | "tareas" | "cronograma" | "archivos" | "clientes" | "ficha";
-  counts: { tareas: number; archivos: number; clientes: number };
+  active: "resumen" | "cronograma" | "archivos" | "clientes" | "ficha";
+  counts: { archivos: number; clientes: number };
   /** `portal.manageAccess`, resolved on the server: shows the Clientes tab. */
   canManagePortal: boolean;
 };
-
-/** "Nueva tarea" opens the new-task dialog on `/tareas` with the project preset (FE §2.1, §4.5). */
-export function newTaskHref(projectId: string): string {
-  return `/tareas?${new URLSearchParams({ proyecto: projectId, nueva: "1" }).toString()}`;
-}
 
 /** "Reporte" → the printable Cronograma report. */
 export function reportHref(projectId: string): string {
@@ -96,12 +90,10 @@ function ProjectDeleteMenu({ project, children }: { project: { id: string; name:
 /**
  * Project header + tabs, shared by every project tab: back link
  * "← Proyectos", the name, the
- * subtitle "{client} · Entrega final: {fecha}" with the status Badge, actions "Nueva
- * tarea" (opens the new-task sheet with the project, only with
- * `activities.canCreateActivity`), then the tabs
- * (extends `ProjectSectionNav`): Resumen, Tareas, Cronograma, Archivos,
+ * subtitle "{client} · Entrega final: {fecha}" with the status Badge, then the tabs
+ * (extends `ProjectSectionNav`): Resumen, Cronograma, Archivos,
  * Clientes (only with `portal.manageAccess`) and Ficha. On phones (frame
- * `MovilProyecto`) the back link is an icon, the tabs keep Resumen · Tareas ·
+ * `MovilProyecto`) the back link is an icon, the tabs keep Resumen ·
  * Archivos and the rest (plus "Reporte") move to "Más opciones".
  */
 export function ProjectTabs({ project, active, counts, canManagePortal }: ProjectTabsProps) {
@@ -109,9 +101,6 @@ export function ProjectTabs({ project, active, counts, canManagePortal }: Projec
   const statusBadge = projectStatusBadge(project.status);
   const subtitle = headerSubtitle(project);
   const user = useSessionStore(selectAuthenticatedUser);
-  // No signed-in user (not yet seeded) means no create permission.
-  const canCreate = useMemo(() => (user ? resolveActivitiesCapabilities(user).canCreateActivity : false), [user]);
-  const openCreate = () => useNewTaskUi.getState().openNewTask({ projectId: project.id }, "proyecto");
   const backHref = "/proyectos";
   const moreLinks = projectSectionLinks(project.id, { showClientes: canManagePortal }).filter(
     (link) => !MOBILE_PROJECT_SECTIONS.includes(link.section)
@@ -121,11 +110,6 @@ export function ProjectTabs({ project, active, counts, canManagePortal }: Projec
   const phoneOnly = canDeleteProject ? "md:hidden" : undefined;
   const menuItems = (
     <>
-      {canCreate ? (
-        <DropdownMenuItem className={phoneOnly} onClick={openCreate}>
-          Nueva tarea
-        </DropdownMenuItem>
-      ) : null}
       {moreLinks.map((link) => (
         <DropdownMenuItem key={link.section} className={phoneOnly} render={<Link href={link.href} />}>
           {link.label}
@@ -163,14 +147,6 @@ export function ProjectTabs({ project, active, counts, canManagePortal }: Projec
               {statusBadge ? <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge> : null}
             </div>
             {subtitle ? <p className="text-[15px] text-muted-foreground">{subtitle}</p> : null}
-          </div>
-          <div className="flex items-center gap-2">
-            {canCreate ? (
-              <Button type="button" onClick={openCreate} className="hidden md:inline-flex">
-                <Plus data-icon="inline-start" aria-hidden="true" />
-                Nueva tarea
-              </Button>
-            ) : null}
           </div>
           {canDeleteProject ? (
             <ProjectDeleteMenu project={project}>{menuItems}</ProjectDeleteMenu>

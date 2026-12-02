@@ -169,8 +169,8 @@ describe("Resumen, the single view", () => {
     fotos.mockReturnValue(new Promise(() => {}));
     renderResumen();
     const card = screen.getByRole("region", { name: "Avance del proyecto" });
-    expect(within(card).getByRole("link", { name: /tareas abiertas/ }).getAttribute("href")).toBe("/proyectos/p1/tareas?mostrar=abiertas");
-    expect(within(card).getByRole("link", { name: /vencidas/ }).getAttribute("href")).toBe("/proyectos/p1/tareas?mostrar=vencidas");
+    expect(within(card).getByRole("link", { name: /tareas abiertas/ }).getAttribute("href")).toBe("/tareas?proyecto=p1&mostrar=abiertas");
+    expect(within(card).getByRole("link", { name: /vencidas/ }).getAttribute("href")).toBe("/tareas?proyecto=p1&mostrar=vencidas");
   });
 
   it("hides the Cliente card without access to the contacts", () => {

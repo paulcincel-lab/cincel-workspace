@@ -11,12 +11,11 @@ import { listHistoryPage, type HistoryPage } from "@/lib/repositories/history-re
 import { getImportData } from "@/lib/repositories/import-repository";
 import * as projectSpacesRepository from "@/lib/repositories/project-spaces-repository";
 import * as projectsRepository from "@/lib/repositories/projects-repository";
-import { hasProjectTaskWithoutEtapa, listTaskRows } from "@/lib/repositories/tasks-repository";
+import { hasProjectTaskWithoutEtapa } from "@/lib/repositories/tasks-repository";
 import { todayInAppTimeZone } from "@/lib/project-flow/admin-tasks";
-import { summarizeProjectTasks, type ProyectoTareasSummary } from "@/lib/proyectos/project-tasks-by-fase";
 import { EMPTY_RESUMEN_SUMMARY, type ResumenTareasSummary } from "@/lib/proyectos/resumen-summary";
 import { resumenTaskAggregates } from "@/lib/proyectos/resumen-summary-repository";
-import type { ImportData, ProjectDetail, ProjectSpace, TaskKind, TaskListRow } from "@/lib/types/core";
+import type { ImportData, ProjectDetail, ProjectSpace } from "@/lib/types/core";
 // Cronograma (5c, #961)
 import type { ScheduleViewData } from "@/lib/actions/schedule-actions";
 import { scheduleToday } from "@/lib/cronograma/today";
@@ -278,17 +277,6 @@ export type ProyectosPageData = {
   today: string;
 };
 
-/** `qk.proyectos.tab(id, 'tareas')`: the project Tareas tab. */
-export type ProyectoTareasData = {
-  /** One slim read; admin tasks only for `canSeeAdminData`. */
-  tasks: TaskListRow[];
-  /** `canSeeAdminData`: the tab shows the "Administración" group. */
-  includeAdmin: boolean;
-};
-
-/** Every task kind: an administrator's Tareas tab also lists the admin tasks (BE §8.6). */
-const ADMIN_TAREAS_KINDS: TaskKind[] = ["workflow", "usuario", "admin"];
-
 /**
  * `/proyectos` for `user`: the projects, their portfolio rows, the etapas and
  * the create dialog's flags. Without `canViewProjects`, empty lists. The
@@ -384,48 +372,10 @@ export async function loadProyectoResumen(user: AuthenticatedUser, input: { id: 
 }
 
 /**
- * The project Tareas tab of `input.id`: one slim task read (subtasks
- * included; the tab counts them on their parent). Null without
- * `canViewProjects`, for an id that is not a UUID, or for a missing or
- * deleted project. Without `canViewActivities`, no tasks.
- */
-export async function loadProyectoTareas(user: AuthenticatedUser, input: { id: string }): Promise<ProyectoTareasData | null> {
-  const project = await visibleProject(user, input.id);
-  if (!project) return null;
-  const includeAdmin = canSeeAdminData(user);
-  if (!resolveActivitiesCapabilities(user).canViewActivities) return { tasks: [], includeAdmin };
-  const tasks = await listTaskRows(
-    { projectId: project.id, ...(includeAdmin ? { kind: ADMIN_TAREAS_KINDS } : {}) },
-    viewerScopeOf(user),
-  );
-  return { tasks, includeAdmin };
-}
-
-/**
- * `qk.proyectos.tareasSummary(id, { responsable, q })` loader (#1051): the
- * project Tareas tab's groups, chip counts and Responsable options, so the
- * tab loads only the rows it shows (`qk.tareas.list`, 30 a page). Null like
- * `loadProyectoTareas`; without `canViewActivities`, an empty summary.
- */
-export async function loadProyectoTareasSummary(
-  user: AuthenticatedUser,
-  input: { id: string; responsable: string | null; q: string },
-): Promise<ProyectoTareasSummary | null> {
-  const data = await loadProyectoTareas(user, { id: input.id });
-  if (!data) return null;
-  return summarizeProjectTasks(data.tasks, {
-    includeAdmin: data.includeAdmin,
-    today: todayInAppTimeZone(),
-    responsable: input.responsable,
-    q: input.q,
-  });
-}
-
-/**
  * `qk.proyectos.resumenSummary(id)` loader (#1051): every task number of the
  * Resumen (KPIs, etapas and fases, team load, "Lo que sigue") as SQL
  * aggregates, four grouped statements, so the Resumen never reads the
- * project's task list. Null like `loadProyectoTareas`; without
+ * project's task list. Null for a project out of scope or deleted; without
  * `canViewActivities`, an empty summary.
  */
 export async function loadProyectoResumenSummary(

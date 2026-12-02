@@ -37,27 +37,25 @@ afterEach(() => {
 });
 
 describe("projectSectionLinks", () => {
-  it("adds Resumen and Tareas, puts Ficha last and carries the counts", () => {
-    const links = projectSectionLinks("p1", { counts: { tareas: 39, archivos: 48, clientes: 2 } });
-    expect(links.map((l) => l.section)).toEqual(["resumen", "tareas", "cronograma", "archivos", "ficha"]);
+  it("has no Tareas tab, puts Ficha last and carries the counts", () => {
+    const links = projectSectionLinks("p1", { counts: { archivos: 48, clientes: 2 } });
+    expect(links.map((l) => l.section)).toEqual(["resumen", "cronograma", "archivos", "ficha"]);
     expect(links[0].href).toBe("/proyectos/p1");
-    expect(links.find((l) => l.section === "tareas")?.count).toBe(39);
     expect(links.find((l) => l.section === "archivos")?.count).toBe(48);
     expect(links.find((l) => l.section === "cronograma")?.count).toBeUndefined();
   });
 
   it("adds Clientes before Ficha only when asked", () => {
     const links = projectSectionLinks("p1", { showClientes: true });
-    expect(links.map((l) => l.section)).toEqual(["resumen", "tareas", "cronograma", "archivos", "clientes", "ficha"]);
+    expect(links.map((l) => l.section)).toEqual(["resumen", "cronograma", "archivos", "clientes", "ficha"]);
     expect(links.find((l) => l.section === "clientes")?.href).toBe("/proyectos/p1/clientes");
   });
 });
 
 describe("activeProjectSection", () => {
-  it("reads the bare project URL as Resumen and /tareas as Tareas", () => {
+  it("reads the bare project URL as Resumen", () => {
     expect(activeProjectSection("/proyectos/p1")).toBe("resumen");
     expect(activeProjectSection("/proyectos/p1/")).toBe("resumen");
-    expect(activeProjectSection("/proyectos/p1/tareas")).toBe("tareas");
   });
 
   it("reads the section from the path", () => {
@@ -72,6 +70,7 @@ describe("activeProjectSection", () => {
   it("returns null outside a project section", () => {
     expect(activeProjectSection("/proyectos")).toBeNull();
     expect(activeProjectSection("/proyectos/p1/otra")).toBeNull();
+    expect(activeProjectSection("/proyectos/p1/tareas")).toBeNull();
     expect(activeProjectSection(null)).toBeNull();
   });
 });

@@ -50,7 +50,7 @@ vi.mock("@/components/proyectos/ProjectTabs", () => ({
   ProjectTabs: (props: {
     active: string;
     project: { name: string };
-    counts: { tareas: number; archivos: number; clientes: number };
+    counts: { archivos: number; clientes: number };
   }) => (
     <div
       data-testid="tabs"
@@ -90,7 +90,7 @@ import ProjectPage from "./page";
 const SHELL = {
   detail: { id: PID },
   project: { id: PID, name: "Local Espinopapa", etapa: null },
-  counts: { tareas: 1, archivos: 0, clientes: 0 },
+  counts: { archivos: 0, clientes: 0 },
   canManagePortal: false,
 };
 const RESUMEN = {

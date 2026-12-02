@@ -293,7 +293,7 @@ export function ProjectResumenView({ data }: ProjectResumenViewProps) {
           <h2 id="resumen-sigue" className="text-[15px] font-semibold text-foreground">
             Lo que sigue
           </h2>
-          <Link href={`${projectHref}/tareas`} className={LINK}>
+          <Link href={`/tareas?proyecto=${encodeURIComponent(projectId)}`} className={LINK}>
             Ver tareas →
           </Link>
         </div>

@@ -161,9 +161,9 @@ export function headerSubtitle(project: { clientName?: string | null; endDate?: 
   return [client || null, end ? `Entrega final: ${end}` : null].filter(Boolean).join(" · ");
 }
 
-/** The project Tareas tab with a filter: `mostrar=abiertas` or `mostrar=vencidas` (the URL filters of Tareas). */
+/** The main Tareas page filtered by project and by `mostrar=abiertas` or `mostrar=vencidas`. */
 export function tareasChipHref(projectId: string, kind: "abiertas" | "vencidas"): string {
-  return `/proyectos/${encodeURIComponent(projectId)}/tareas?mostrar=${kind}`;
+  return `/tareas?proyecto=${encodeURIComponent(projectId)}&mostrar=${kind}`;
 }
 
 // ── Actividad ───────────────────────────────────────────────────────────────
