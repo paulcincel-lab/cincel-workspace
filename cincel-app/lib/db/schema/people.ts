@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   date,
@@ -32,6 +33,8 @@ export const staff = core.table(
     availability: text("availability"),
     // Hire date (YYYY-MM-DD) an admin fills in; vacation seniority is computed from it. Null = not set.
     hireDate: date("hire_date"),
+    // Direct lead who approves this person's time off under approver `lider_directo` (#1192). Null = none set.
+    leaderId: uuid("leader_id").references((): AnyPgColumn => staff.id, { onDelete: "set null" }),
     active: boolean("active").notNull().default(true),
     // Manual order in Equipo (#452); null = not placed yet, listed after the placed ones by name.
     sortOrder: integer("sort_order"),
@@ -49,6 +52,8 @@ export const staff = core.table(
   },
   (t) => [
     check("staff_capacity_check", sql`${t.capacity} >= 0`),
+    check("staff_leader_not_self_check", sql`${t.leaderId} is null or ${t.leaderId} <> ${t.id}`),
+    index("idx_staff_leader").on(t.leaderId).where(sql`${t.leaderId} is not null`),
     uniqueIndex("staff_name_lower_uq")
       .on(sql`lower(${t.name})`)
       .where(sql`${t.deletedAt} is null`),
