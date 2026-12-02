@@ -85,6 +85,7 @@ export function personaDetailFixture(viewer: { canSeeAdminData: boolean; canView
       updatedAt: "2026-11-01T16:00:00.000Z",
       googleManaged: false,
       lastLoginAt: null,
+      hireDate: null,
       accessRevokedAt: null,
       accessRevokedReason: null,
       positions: [{ id: "p-res", name: "Residente de obra" }],

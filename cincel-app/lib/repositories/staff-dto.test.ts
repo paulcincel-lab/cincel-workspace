@@ -23,6 +23,7 @@ const base: StaffRow = {
   role: "Arquitecto Senior",
   capacity: 0,
   availability: null,
+  hireDate: null,
   active: true,
   sortOrder: null,
   googleSub: null,

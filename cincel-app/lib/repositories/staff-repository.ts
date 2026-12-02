@@ -46,6 +46,7 @@ export function toStaff(row: StaffRow): Staff {
     role: row.role,
     capacity: row.capacity,
     availability: row.availability,
+    hireDate: row.hireDate,
     active: row.active,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -149,6 +150,7 @@ const STAFF_TRACKED_FIELDS = [
   "role",
   "capacity",
   "availability",
+  "hireDate",
   "active",
 ] as const;
 
@@ -373,6 +375,7 @@ function toStaffValues(input: StaffInput) {
     role: clean(input.role),
     capacity: input.capacity ?? 0,
     availability: clean(input.availability),
+    hireDate: clean(input.hireDate),
     active: input.active ?? true,
   };
 }
@@ -415,6 +418,7 @@ export async function updateStaff(
     role: patch.role === undefined ? before.role : patch.role,
     capacity: patch.capacity ?? before.capacity,
     availability: patch.availability === undefined ? before.availability : patch.availability,
+    hireDate: patch.hireDate === undefined ? before.hireDate : patch.hireDate,
     active: patch.active ?? before.active,
   });
 

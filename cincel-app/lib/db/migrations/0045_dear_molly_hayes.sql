@@ -1,0 +1,1 @@
+ALTER TABLE "core"."staff" ADD COLUMN "hire_date" date;
