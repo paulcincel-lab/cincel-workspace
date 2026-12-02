@@ -27,6 +27,8 @@ export type MemberDraft = {
   positionIds: string[];
   capacity: number;
   availability: TeamAvailability;
+  /** Fecha de ingreso (YYYY-MM-DD, "" = sin fecha). Only administrators edit it. */
+  hireDate: string;
 };
 
 /**

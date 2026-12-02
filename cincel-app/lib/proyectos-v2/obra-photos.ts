@@ -101,7 +101,25 @@ export type UploadDeps = FolderDeps & {
   now?: () => Date;
 };
 
-export type UploadedPhoto = { file: DriveFile; name: string };
+export type UploadedPhoto = { file: DriveFile; name: string; folderId: string };
+
+/** The drive_files cache columns for an uploaded photo, including the folder it went to and Drive's createdTime. */
+export function obraPhotoCacheValues(uploaded: DriveFile, folderId: string, now: Date) {
+  const size = uploaded.size === undefined ? null : Number(uploaded.size);
+  const created = uploaded.createdTime ? new Date(uploaded.createdTime) : null;
+  return {
+    fileName: uploaded.name,
+    mimeType: uploaded.mimeType,
+    parentFolderId: folderId,
+    iconLink: uploaded.iconLink ?? null,
+    thumbnailLink: uploaded.thumbnailLink ?? null,
+    webViewLink: uploaded.webViewLink ?? null,
+    sizeBytes: Number.isFinite(size) ? size : null,
+    driveCreatedAt: created && !Number.isNaN(created.getTime()) ? created : null,
+    syncedAt: now,
+    updatedAt: now,
+  };
+}
 
 /**
  * Validates the bytes, strips the metadata, makes sure the folder exists and
@@ -129,5 +147,5 @@ export async function uploadObraPhotoToDrive(
     size: clean.bytes.byteLength,
     fields: "id,name,mimeType,parents,size,modifiedTime,createdTime,webViewLink,iconLink,thumbnailLink",
   });
-  return { file: uploaded, name };
+  return { file: uploaded, name, folderId };
 }

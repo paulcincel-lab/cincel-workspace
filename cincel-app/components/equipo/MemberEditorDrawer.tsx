@@ -57,6 +57,8 @@ interface MemberEditorDrawerProps {
   saving?: boolean;
   /** Google-linked member (#657): shows "Entra con Google" instead of the password controls. */
   googleAccess?: GoogleAccessState | null;
+  /** Administrador only: shows the editable **Fecha de ingreso** field. */
+  canEditHireDate?: boolean;
 }
 
 /** Slide-in modal form for adding or editing a team member. */
@@ -78,6 +80,7 @@ export function MemberEditorDrawer({
   canRecheckAccess = false,
   saving = false,
   googleAccess = null,
+  canEditHireDate = false,
 }: MemberEditorDrawerProps) {
   const canSave = editingId === null ? teamCapabilities.canCreateCollaborator : teamCapabilities.canEditCollaborator;
 
@@ -226,6 +229,17 @@ export function MemberEditorDrawer({
                   }}
                 />
               </FormField>
+
+              {canEditHireDate ? (
+                <FormField>
+                  <Label className="mb-2 block">Fecha de ingreso</Label>
+                  <Input
+                    type="date"
+                    value={draft.hireDate}
+                    onChange={(event) => onChangeDraft((current) => ({ ...current, hireDate: event.target.value }))}
+                  />
+                </FormField>
+              ) : null}
 
               <FormField>
                 <Label className="mb-2 block">Disponibilidad</Label>

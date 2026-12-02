@@ -12,6 +12,8 @@ import {
   resolvePositionsCapabilities,
   resolveTeamCapabilities,
 } from "@/lib/auth/permissions";
+import { isAdministratorRole } from "@/lib/data/roles";
+import { setHireDate } from "@/lib/vacations/person-balances";
 import type { FlowExecutor } from "@/lib/project-flow/db";
 import { flowError } from "@/lib/project-flow/errors";
 import * as positionsRepository from "@/lib/repositories/positions-repository";
@@ -315,6 +317,9 @@ async function saveMemberActionImpl(input: MemberEditorInput): Promise<StaffDeta
   if (parsed.staffId === null && !caps.canCreateCollaborator) throw new Error("FORBIDDEN: staff create");
   if (parsed.staffId !== null && !caps.canEditCollaborator) throw new Error("FORBIDDEN: staff edit");
   if (parsed.credential && !caps.canChangeCollaboratorAccess) throw new Error("FORBIDDEN: staff access");
+  // Fecha de ingreso: only Administrador sets or changes it (re-checked below against the stored value).
+  const isAdmin = isAdministratorRole(user.access);
+  if (parsed.staffId === null && parsed.staff.hireDate && !isAdmin) throw new Error("FORBIDDEN: hire date");
 
   const fields: StaffInput = {
     name: parsed.staff.name,
@@ -328,15 +333,22 @@ async function saveMemberActionImpl(input: MemberEditorInput): Promise<StaffDeta
   };
 
   let renamedSelf = false;
+  let hireDateToSet = null as { staffId: string; date: string } | null;
   const staffId = await db.transaction(async (tx) => {
     let id: string;
     if (parsed.staffId === null) {
       id = (await staffRepository.createStaff(fields, user.member.id, tx)).id;
+      if (parsed.staff.hireDate) hireDateToSet = { staffId: id, date: parsed.staff.hireDate };
     } else {
       id = parsed.staffId;
       const before = await staffRepository.getStaffRoleLock(id, tx);
       if (!before) throw new Error("NOT_FOUND: staff");
       if (await isRoleLocked(id, fields, tx)) throw new Error(GOOGLE_MANAGED_ERROR);
+      if (parsed.staff.hireDate !== undefined && (parsed.staff.hireDate ?? null) !== (before.hireDate ?? null)) {
+        if (!isAdmin) throw new Error("FORBIDDEN: hire date");
+        // First time it is set: the vacation ledger starts from it.
+        if (!before.hireDate && parsed.staff.hireDate) hireDateToSet = { staffId: id, date: parsed.staff.hireDate };
+      }
       await staffRepository.updateStaff(id, fields, user.member.id, tx);
       renamedSelf = id === user.member.id;
     }
@@ -355,6 +367,8 @@ async function saveMemberActionImpl(input: MemberEditorInput): Promise<StaffDeta
     }
     return id;
   });
+
+  if (hireDateToSet) await setHireDate(hireDateToSet.staffId, hireDateToSet.date);
 
   // The viewer's own name shows in the shell (avatar menu) on every page.
   if (renamedSelf) revalidatePath("/", "layout");

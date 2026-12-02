@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireCapabilityUserMock, loadThumbMock, capabilitiesMock } = vi.hoisted(() => ({
+const { requireCapabilityUserMock, loadThumbMock, capabilitiesMock, loadPhotoMock } = vi.hoisted(() => ({
+  loadPhotoMock: vi.fn(),
   requireCapabilityUserMock: vi.fn(),
   loadThumbMock: vi.fn(),
   capabilitiesMock: vi.fn(),
@@ -9,7 +10,7 @@ const { requireCapabilityUserMock, loadThumbMock, capabilitiesMock } = vi.hoiste
 vi.mock("@/lib/auth/permissions", () => ({ resolveProjectsCapabilities: capabilitiesMock }));
 
 vi.mock("@/lib/auth/session", () => ({ requireCapabilityUser: requireCapabilityUserMock }));
-vi.mock("@/lib/proyectos-v2/cover-app", () => ({ loadProjectCoverThumb: loadThumbMock }));
+vi.mock("@/lib/proyectos-v2/cover-app", () => ({ loadProjectCoverThumb: loadThumbMock, loadProjectPhotoThumb: loadPhotoMock }));
 
 import { NextRequest } from "next/server";
 import { GET } from "./route";
@@ -25,6 +26,7 @@ const ctx = () => ({ params: Promise.resolve({ id: PID }) });
 beforeEach(() => {
   requireCapabilityUserMock.mockReset();
   loadThumbMock.mockReset();
+  loadPhotoMock.mockReset();
   requireCapabilityUserMock.mockResolvedValue({
     member: { id: "staff-1", role: "Administrador" },
     email: "ana@cincel.mx",
@@ -69,6 +71,27 @@ describe("GET /api/proyectos/[id]/cover", () => {
   it("answers 404 when there is no cover and no photo", async () => {
     loadThumbMock.mockResolvedValue(null);
     expect((await GET(req(), ctx())).status).toBe(404);
+  });
+
+  it("serves the requested photo of the project, not the cover", async () => {
+    loadPhotoMock.mockResolvedValue(thumb);
+    const res = await GET(req("?w=256&photo=abc&v=1"), ctx());
+    expect(res.status).toBe(200);
+    expect(loadPhotoMock).toHaveBeenCalledWith(PID, "abc", 256);
+    expect(loadThumbMock).not.toHaveBeenCalled();
+    expect(res.headers.get("Cache-Control")).toBe("private, max-age=31536000, immutable");
+  });
+
+  it("answers 404 for a photo that belongs to another project", async () => {
+    loadPhotoMock.mockResolvedValue(null);
+    expect((await GET(req("?w=256&photo=other&v=1"), ctx())).status).toBe(404);
+    expect(loadThumbMock).not.toHaveBeenCalled();
+  });
+
+  it("serves the cover when there is no photo param", async () => {
+    await GET(req("?w=256&v=1"), ctx());
+    expect(loadThumbMock).toHaveBeenCalledWith(PID, 256);
+    expect(loadPhotoMock).not.toHaveBeenCalled();
   });
 
   it("answers 502 when Drive or the resize fails", async () => {

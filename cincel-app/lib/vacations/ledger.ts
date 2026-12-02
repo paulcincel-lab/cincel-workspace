@@ -166,7 +166,11 @@ export function dueLedgerEntries(input: {
 
   // 1. The grant of the period that started, closing the one before.
   const grant = dueGrant(policy, startDate, today);
-  if (grant && !known.has(`otorgado:${staffId}:${grant.on}`)) {
+  // Anniversaries up to the opening balance are already inside it: only later ones accrue.
+  const opening = openingEffectiveOn(entries, staffId);
+  if (grant && opening !== null && grant.on <= opening) {
+    // nothing to grant for this period
+  } else if (grant && !known.has(`otorgado:${staffId}:${grant.on}`)) {
     // Days left when the period closes; negative balances are not carried.
     const left = Math.max(0, round2(entries.filter((e) => e.effectiveOn < grant.on).reduce((sum, e) => sum + e.days, 0)));
     if (left > 0) {
@@ -204,4 +208,62 @@ export function dueLedgerEntries(input: {
   }
 
   return out;
+}
+
+/** Reason of the opening entry written when a hire date is set for the first time. */
+export const OPENING_REASON = "Saldo inicial";
+
+/** `source_key` of the opening entry of `staffId` (one per person, so writing it twice adds nothing). */
+export function openingSourceKey(staffId: string): string {
+  return `saldo-inicial:${staffId}`;
+}
+
+/** The day the opening entry of `staffId` is effective on; null when the person has none. */
+export function openingEffectiveOn(entries: Array<Pick<VacationLedgerEntry, "sourceKey" | "effectiveOn">>, staffId: string): string | null {
+  const key = openingSourceKey(staffId);
+  return entries.find((e) => e.sourceKey === key)?.effectiveOn ?? null;
+}
+
+/** True when the person's balance is the ledger one: a hire date and an opening entry. Everyone else keeps the old balance. */
+export function usesLedgerBalance(input: {
+  hireDate: string | null;
+  entries: Array<Pick<VacationLedgerEntry, "sourceKey" | "effectiveOn">>;
+  staffId: string;
+}): boolean {
+  return !!input.hireDate && openingEffectiveOn(input.entries, input.staffId) !== null;
+}
+
+/** The ledger balance in the shape of the old one, for the screens that show `VacationBalance`. */
+export function legacyAsLedgerBalance(input: {
+  balance: { entitled: number; taken: number; pending: number; available: number };
+}): LedgerBalance {
+  const { entitled, taken, pending, available } = input.balance;
+  return { seniorityYears: 0, daysPerYear: entitled, available, taken, pending, expiring: null };
+}
+
+type OpeningRow = NewLedgerEntry & { reason: string };
+
+/**
+ * The opening entry for a person whose hire date was just set: it brings the
+ * ledger sum at `today` to `oldAvailable` (the balance they saw, without the
+ * days of requests still waiting), so nothing changes for them; the cron then
+ * accrues only the anniversaries after `today`. Empty when the person already
+ * has one. The table does not accept a 0-day row, so an already equal ledger
+ * gets a pair of 0.01 / -0.01 rows that still mark the opening.
+ */
+export function openingEntries(input: {
+  staffId: string;
+  entries: VacationLedgerEntry[];
+  oldAvailable: number;
+  today: string;
+}): OpeningRow[] {
+  const { staffId, entries, today } = input;
+  if (openingEffectiveOn(entries, staffId) !== null) return [];
+  const delta = round2(input.oldAvailable - balanceAt(entries, today));
+  const base = { staffId, effectiveOn: today, expiresOn: null, reason: OPENING_REASON };
+  if (delta !== 0) return [{ ...base, kind: "ajuste", days: delta, sourceKey: openingSourceKey(staffId) }];
+  return [
+    { ...base, kind: "ajuste", days: 0.01, sourceKey: openingSourceKey(staffId) },
+    { ...base, kind: "ajuste", days: -0.01, sourceKey: `${openingSourceKey(staffId)}:cierre` },
+  ];
 }

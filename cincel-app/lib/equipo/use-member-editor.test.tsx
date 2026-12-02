@@ -76,6 +76,7 @@ describe("useMemberEditor", () => {
         phone: null,
         capacity: 8,
         availability: "Disponible",
+        hireDate: null,
       },
       profile: expect.objectContaining({ nationality: "Mexicana", curp: null }),
       positionIds: ["00000000-0000-4000-8000-0000000000p1"],

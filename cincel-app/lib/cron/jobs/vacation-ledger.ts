@@ -2,7 +2,9 @@
  * Cron job `vacation-ledger` (#1192). Once per local day (window
  * `vacation-ledger:<YYYY-MM-DD>`): grants the days of each work anniversary
  * (or of 1 January with the calendar-year period), carries over what the
- * policy allows and expires the carry-over that ran out. Rows carry a
+ * policy allows and expires the carry-over that ran out. Only people with a
+ * hire date and their opening entry (`setHireDate`) are included; the rest
+ * keep the old balance. Rows carry a
  * `source_key`, so a repeated run adds nothing.
  */
 import { registerJob, type CronJob } from "@/lib/cron/registry";
@@ -12,7 +14,7 @@ import { getVacationPolicy } from "@/lib/repositories/vacation-policy-repository
 import { appendLedgerEntries, listLedgerEntriesFor, listStaffForLedger } from "@/lib/repositories/vacation-ledger-repository";
 import { TIME_TRACKING_TIME_ZONE } from "@/lib/time-tracking/local-time";
 import type { VacationLedgerEntry } from "@/lib/types/vacations-v2";
-import { dueLedgerEntries } from "@/lib/vacations/ledger";
+import { dueLedgerEntries, usesLedgerBalance } from "@/lib/vacations/ledger";
 
 /** Adds the ledger rows due on `today` for every active person; returns how many it added. */
 export async function runVacationLedger(db: OwnerDb, today: string): Promise<number> {
@@ -30,6 +32,9 @@ export async function runVacationLedger(db: OwnerDb, today: string): Promise<num
 
   const rows: Parameters<typeof appendLedgerEntries>[0] = [];
   for (const person of people) {
+    // No hire date: not listed. A hire date without its opening entry yet: wait for it,
+    // so the first run cannot grant days on top of the balance the person already saw.
+    if (!person.startDate || !usesLedgerBalance({ hireDate: person.startDate, entries: byStaff.get(person.staffId) ?? [], staffId: person.staffId })) continue;
     const due = dueLedgerEntries({ entries: byStaff.get(person.staffId) ?? [], policy, staff: person, today });
     for (const row of due) rows.push({ ...row, requestId: null, reason: null, createdBy: null });
   }

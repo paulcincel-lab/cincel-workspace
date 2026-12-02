@@ -73,13 +73,13 @@ export async function googleManagedStaffIds(ids: string[], executor: FlowExecuto
 export async function getStaffRoleLock(
   id: string,
   executor: FlowExecutor = db
-): Promise<{ role: string | null; googleManaged: boolean } | null> {
+): Promise<{ role: string | null; googleManaged: boolean; hireDate?: string | null } | null> {
   const [row] = await executor
-    .select({ role: staff.role, googleSub: staff.googleSub })
+    .select({ role: staff.role, googleSub: staff.googleSub, hireDate: staff.hireDate })
     .from(staff)
     .where(and(eq(staff.id, id), isNull(staff.deletedAt)))
     .limit(1);
-  return row ? { role: row.role, googleManaged: row.googleSub !== null } : null;
+  return row ? { role: row.role, googleManaged: row.googleSub !== null, hireDate: row.hireDate } : null;
 }
 
 type StaffPositionsDto = Required<Pick<Staff, "positions" | "candidatePhases">>;

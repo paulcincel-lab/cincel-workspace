@@ -1,10 +1,10 @@
 import "server-only";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import sharp from "sharp";
 
 import { db } from "@/lib/db/client";
-import { driveThumbs, projects } from "@/lib/db/schema";
+import { driveFiles, driveThumbs, projects } from "@/lib/db/schema";
 import { createDriveAdmin, DRIVE_SCOPE, isDriveNotFound, type DriveAdmin } from "@/lib/google/drive-admin";
 import { getServiceAccountTokenSource } from "@/lib/google/service-account";
 import { staffProjectAncestry } from "@/lib/google/staff-files-app";
@@ -115,6 +115,26 @@ export async function loadProjectCoverThumb(projectId: string, width: CoverWidth
   const fileId = await coverResolver.resolve(projectId, project);
   if (!fileId) return null;
   return getCoverThumb(fileId, width, thumbDeps);
+}
+
+/**
+ * The cached thumbnail of one "Fotos de obra" photo, named by its `drive_files`
+ * row. Only a photo that is an image inside this project's photos folder
+ * counts (the same rule `loadObraPhotos` lists by); anything else is null.
+ */
+export async function loadProjectPhotoThumb(projectId: string, photoRowId: string, width: CoverWidth) {
+  if (!UUID_RE.test(projectId) || !UUID_RE.test(photoRowId)) return null;
+  const [row] = await db
+    .select({ googleFileId: driveFiles.googleFileId })
+    .from(projects)
+    .innerJoin(
+      driveFiles,
+      and(eq(driveFiles.parentFolderId, projects.photosFolderId), sql`${driveFiles.mimeType} like 'image/%'`),
+    )
+    .where(and(eq(projects.id, projectId), isNull(projects.deletedAt), eq(driveFiles.id, photoRowId)))
+    .limit(1);
+  if (!row) return null;
+  return getCoverThumb(row.googleFileId, width, thumbDeps);
 }
 
 /** Is the file a live image inside the project's Drive folder? */

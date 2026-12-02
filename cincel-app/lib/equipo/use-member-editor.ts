@@ -7,6 +7,7 @@ import { resolveTeamCapabilities, type TeamCapabilities } from "@/lib/auth/permi
 import {
   DEFAULT_SYSTEM_ACCESS_ROLE,
   hasDefaultSystemAdministratorAccess,
+  isAdministratorRole,
   normalizeSystemAccessRole,
 } from "@/lib/data/roles";
 import { fetchStaffDetailAction, saveMemberAction } from "@/lib/actions/staff-actions";
@@ -67,6 +68,7 @@ export const emptyMemberDraft: MemberDraft = {
   positionIds: [],
   capacity: 8,
   availability: "Disponible",
+  hireDate: "",
 };
 
 interface UseMemberEditorArgs {
@@ -106,6 +108,8 @@ export function useMemberEditor({ authenticatedUser, onSaved }: UseMemberEditorA
     () => resolveTeamCapabilities(authenticatedUser),
     [authenticatedUser]
   );
+
+  const canEditHireDate = isAdministratorRole(authenticatedUser?.access);
 
   const isPrimaryAdminMember = (member: Pick<Staff, "email">): boolean =>
     hasDefaultSystemAdministratorAccess(member.email);
@@ -223,6 +227,7 @@ export function useMemberEditor({ authenticatedUser, onSaved }: UseMemberEditorA
       positionIds: detail.positions?.map((p) => p.id) ?? [],
       capacity: detail.capacity,
       availability: detail.availability ?? "Disponible",
+      hireDate: detail.hireDate ?? "",
     });
     setFormError("");
     setShowEditor(true);
@@ -296,6 +301,8 @@ export function useMemberEditor({ authenticatedUser, onSaved }: UseMemberEditorA
         phone: draft.phone.trim() || null,
         capacity: draft.capacity,
         availability: draft.availability,
+        // Only administrators send it; the action re-checks.
+        ...(canEditHireDate ? { hireDate: draft.hireDate.trim() || null } : {}),
       },
       profile: {
         birthDate: draft.birthDate.trim() || null,
@@ -333,6 +340,7 @@ export function useMemberEditor({ authenticatedUser, onSaved }: UseMemberEditorA
 
   return {
     teamCapabilities,
+    canEditHireDate,
     isPrimaryAdminMember,
     isSelfProtectedAdmin,
     showEditor,

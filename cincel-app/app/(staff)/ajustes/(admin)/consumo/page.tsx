@@ -1,10 +1,15 @@
 import { ConsumoClient } from "@/components/ajustes/ConsumoClient";
+import { isSettingsAdministrator } from "@/lib/auth/ajustes-segments";
 import { canViewUsage } from "@/lib/auth/permissions";
 import { requirePageCapability } from "@/lib/auth/session";
 import { loadConsumoReport } from "@/lib/loaders/consumo";
+import { loadUsageLimits } from "@/lib/loaders/consumo-limites";
+import { loadUsageVisibility } from "@/lib/loaders/consumo-visibilidad";
 import { parseConsumoFilters } from "@/lib/metering/usage-report";
 import { Hydrate } from "@/lib/query/hydrate";
 import { consumoReportOptions } from "@/lib/query/options/consumo";
+import { usageLimitsOptions } from "@/lib/query/options/consumo-limites";
+import { usageVisibilityOptions } from "@/lib/query/options/consumo-visibilidad";
 import { getQueryClient, prefetch } from "@/lib/query/server";
 import { CONSUMO_SECTIONS } from "@/lib/shell/settings-sections/consumo";
 import { visibleSettingsSections } from "@/lib/shell/settings-sections/visible";
@@ -37,6 +42,11 @@ export default async function AjustesConsumoPage({ searchParams }: { searchParam
   const sections = visibleSettingsSections(CONSUMO_SECTIONS, user);
   const qc = getQueryClient();
   await prefetch(qc, consumoReportOptions(filters), () => loadConsumoReport(user, filters));
+  if (isSettingsAdministrator(user)) await prefetch(qc, usageLimitsOptions(), () => loadUsageLimits(user));
+  // The visibility section is admin-only; its loader refuses anyone else.
+  if (sections.some((s) => s.name === "visibilidad")) {
+    await prefetch(qc, usageVisibilityOptions(), () => loadUsageVisibility(user));
+  }
 
   return (
     <Hydrate qc={qc}>

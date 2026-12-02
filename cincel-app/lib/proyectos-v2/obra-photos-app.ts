@@ -11,7 +11,7 @@ import type { ObraPhoto } from "@/lib/types/proyectos-v2";
 
 import { coverResolver } from "./cover-app";
 import { projectCoverUrl } from "./cover-url";
-import { OBRA_PHOTO_ERRORS, uploadObraPhotoToDrive } from "./obra-photos";
+import { OBRA_PHOTO_ERRORS, obraPhotoCacheValues, uploadObraPhotoToDrive } from "./obra-photos";
 import { sanitizeObraPhoto } from "./obra-photos-sanitize";
 
 /** App side of the Fotos de obra upload (#1214): database, service account Drive and sharp. */
@@ -46,7 +46,7 @@ export async function uploadObraPhotoForProject(
   const admin = getDrive();
   if (!admin) throw new Error(OBRA_PHOTO_ERRORS.driveUnavailable);
 
-  const { file: uploaded, name } = await uploadObraPhotoToDrive(
+  const { file: uploaded, name, folderId } = await uploadObraPhotoToDrive(
     { internalFolderId: project.internalFolderId, photosFolderId: project.photosFolderId },
     file,
     {
@@ -59,18 +59,8 @@ export async function uploadObraPhotoForProject(
   );
 
   const now = new Date();
-  const size = uploaded.size === undefined ? null : Number(uploaded.size);
   await db.transaction(async (tx) => {
-    const cached = {
-      fileName: uploaded.name,
-      mimeType: uploaded.mimeType,
-      iconLink: uploaded.iconLink ?? null,
-      thumbnailLink: uploaded.thumbnailLink ?? null,
-      webViewLink: uploaded.webViewLink ?? null,
-      sizeBytes: Number.isFinite(size) ? size : null,
-      syncedAt: now,
-      updatedAt: now,
-    };
+    const cached = obraPhotoCacheValues(uploaded, folderId, now);
     await tx
       .insert(driveFiles)
       .values({ googleFileId: uploaded.id, ...cached })
