@@ -4,9 +4,11 @@ import type { AuthenticatedUser } from "@/lib/auth/auth-service";
 import { canDecideVacations } from "@/lib/auth/permissions";
 import { localIsoDate } from "@/lib/dashboard/task-trend";
 import { db } from "@/lib/db/client";
+import { listAbsenceTypes, listLedgerEntries } from "@/lib/repositories/vacation-ledger-repository";
+import { getVacationPolicy, listBalancePeople } from "@/lib/repositories/vacation-policy-repository";
 import * as vacationsRepository from "@/lib/repositories/vacations-repository";
 import type { VacationRequestRow } from "@/lib/repositories/vacations-repository";
-import { getTimeTrackingSettings, TIME_TRACKING_TIME_ZONE } from "@/lib/time-tracking/settings";
+import { TIME_TRACKING_TIME_ZONE } from "@/lib/time-tracking/settings";
 import type {
   PendingVacationRequest,
   TeamAbsence,
@@ -14,7 +16,9 @@ import type {
   VacationRequest,
   VacationSettingsView,
 } from "@/lib/types/redesign";
-import { entitledDays, monthRange, vacationBalance } from "@/lib/vacations/balance";
+import { canDecideUnderApprover } from "@/lib/vacations/approvers";
+import { monthRange } from "@/lib/vacations/balance";
+import { loadPersonBalances, pendingDeductingDays } from "@/lib/vacations/person-balances";
 
 /**
  * The vacation reads (redesign BE §7.8) as `(user, input) => data`: the
@@ -53,18 +57,24 @@ export async function readMyVacations(user: AuthenticatedUser): Promise<MyVacati
   const staffId = user.member.id;
   const now = vacationsToday();
   const year = now.slice(0, 4);
-  const [rows, settings, me, daysPerYear] = await Promise.all([
+  const [rows, people, entries, policy, types] = await Promise.all([
     vacationsRepository.listVacationRequests(db, { from: `${year}-01-01`, to: `${year}-12-31`, staffIds: [staffId] }),
-    getTimeTrackingSettings(),
-    vacationsRepository.getStaffForVacations(db, staffId),
-    vacationsRepository.getOrgDaysPerYear(db),
+    listBalancePeople(db),
+    listLedgerEntries(staffId, db),
+    getVacationPolicy(db),
+    listAbsenceTypes({}, db),
   ]);
-  const balance = vacationBalance({
-    entitled: entitledDays(me?.vacationDays, daysPerYear),
-    requests: rows.map((r) => ({ from: r.fromDate, to: r.toDate, status: r.status, days: r.days })),
-    today: now,
-    workDays: settings.workDays,
-  });
+  const person = people.find((p) => p.staffId === staffId) ?? { staffId, startDate: null, overrideDays: null };
+  // Same source as Mi tiempo libre: the old balance without a hire date, the ledger with one.
+  const deductsByType = new Map(types.map((t) => [t.id, t.deductsVacation]));
+  const pendingDays = pendingDeductingDays(rows, deductsByType);
+  const resolved = (
+    await loadPersonBalances({ people: [person], entries, policy, today: now, pendingDays: new Map([[staffId, pendingDays]]) })
+  ).get(staffId);
+  const ledger = resolved?.balance;
+  const balance: VacationBalance = ledger
+    ? { entitled: ledger.daysPerYear, taken: ledger.taken, pending: ledger.pending, available: ledger.available }
+    : { entitled: 0, taken: 0, pending: 0, available: 0 };
   const requests = [...rows]
     .sort((a, b) => (a.fromDate === b.fromDate ? 0 : a.fromDate < b.fromDate ? 1 : -1))
     .map(toVacationDto);
@@ -91,6 +101,9 @@ export async function readTeamAbsences(user: AuthenticatedUser, month: string): 
 /** Pending requests of other people, oldest first. `FORBIDDEN` for a non-decider. */
 export async function readPendingVacationRequests(user: AuthenticatedUser): Promise<PendingVacationRequest[]> {
   assertVacationDecider(user);
+  // Under "direccion" only Dirección sees the queue; the others get an empty list.
+  const policy = await getVacationPolicy(db);
+  if (!canDecideUnderApprover(policy.approval.approver, user.access)) return [];
   // A decider never decides their own request, so it is not listed here.
   const rows = await vacationsRepository.listPendingRequests(db, { excludeStaffId: user.member.id });
   return rows.map((r) => ({ ...toVacationDto(r), staffId: r.staffId, name: r.name, days: r.days }));

@@ -3,7 +3,7 @@
  * `holidays` and `vacation_ledger`. Authorization is checked by the actions.
  * Existing request reads and writes stay in `vacations-repository.ts`.
  */
-import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db/client";
 import { absenceTypes, holidays, staff, vacationLedger } from "@/lib/db/schema";
@@ -233,17 +233,14 @@ export async function deleteLedgerEntriesForRequest(
 }
 
 /**
- * Active people for the daily job with the day their seniority counts from.
- * There is no hire-date column yet: it is the day the person was created.
+ * Active people for the daily job with the day their seniority counts from:
+ * `staff.hire_date`. People without one are not listed (they keep the old balance).
  */
 export async function listStaffForLedger(executor: OwnerDb = db): Promise<{ staffId: string; startDate: string | null }[]> {
   const rows = await executor
-    .select({
-      id: staff.id,
-      startDate: sql<string>`to_char(${staff.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`,
-    })
+    .select({ id: staff.id, hireDate: staff.hireDate })
     .from(staff)
-    .where(and(eq(staff.active, true), isNull(staff.deletedAt)))
-    .orderBy(asc(staff.createdAt), asc(staff.id));
-  return rows.map((r) => ({ staffId: r.id, startDate: r.startDate }));
+    .where(and(eq(staff.active, true), isNull(staff.deletedAt), isNotNull(staff.hireDate)))
+    .orderBy(asc(staff.hireDate), asc(staff.id));
+  return rows.map((r) => ({ staffId: r.id, startDate: r.hireDate }));
 }

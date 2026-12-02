@@ -154,7 +154,7 @@ export async function getStaffForVacations(
 }
 
 /** Active staff whose access role passes `canDecideVacations` (Administrador, Dirección). */
-export async function listDeciders(db: OwnerDb): Promise<{ id: string; name: string; email: string | null }[]> {
+export async function listDeciders(db: OwnerDb): Promise<{ id: string; name: string; email: string | null; access: NonNullable<ReturnType<typeof staffAccessRole>> }[]> {
   const rows = await db
     .select({ id: staff.id, name: staff.name, lastName: staff.lastName, email: staff.email, role: staff.role })
     .from(staff)
@@ -180,7 +180,7 @@ export async function listDeciders(db: OwnerDb): Promise<{ id: string; name: str
       };
       return canDecideVacations(user);
     })
-    .map((row) => ({ id: row.id, name: staffFullName(row), email: row.email }));
+    .map((row) => ({ id: row.id, name: staffFullName(row), email: row.email, access: staffAccessRole(row.role, row.email)! }));
 }
 
 /** The org `daysPerYear` (`app_settings('vacations')`), or the default when missing or unreadable. */

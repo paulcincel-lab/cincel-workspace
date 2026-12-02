@@ -82,6 +82,7 @@ const draft: MemberDraft = {
   positionIds: ["p1"],
   capacity: 8,
   availability: "Disponible",
+  hireDate: "",
 } as MemberDraft;
 
 function renderDrawer(

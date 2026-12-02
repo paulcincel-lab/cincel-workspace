@@ -5,6 +5,8 @@
  * photo. `v` only versions the URL, so the answer is `immutable` with an ETag.
  *   - no staff session                                  -> 401
  *   - no access to projects, unknown project, no photo  -> 404 (the UI shows initials)
+ *   - `photo=<drive_files row>` serves that "Fotos de obra" photo instead of the
+ *     cover, only when it belongs to the project; any other photo -> 404
  *   - width other than 128, 256 or 640                  -> 400
  *   - Drive or image failure                            -> 502
  */
@@ -13,7 +15,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { resolveProjectsCapabilities } from "@/lib/auth/permissions";
 import { requireCapabilityUser } from "@/lib/auth/session";
 import { coverThumbResponse } from "@/lib/proyectos-v2/cover";
-import { loadProjectCoverThumb } from "@/lib/proyectos-v2/cover-app";
+import { loadProjectCoverThumb, loadProjectPhotoThumb } from "@/lib/proyectos-v2/cover-app";
 import { isCoverWidth } from "@/lib/proyectos-v2/cover-url";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +38,8 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   if (!isCoverWidth(width)) return NextResponse.json({ error: "invalid_width" }, { status: 400, headers: NO_STORE });
 
   try {
-    const thumb = await loadProjectCoverThumb(id, width);
+    const photo = request.nextUrl.searchParams.get("photo");
+    const thumb = photo ? await loadProjectPhotoThumb(id, photo, width) : await loadProjectCoverThumb(id, width);
     if (!thumb) return NextResponse.json({ error: "NOT_FOUND" }, { status: 404, headers: NO_STORE });
     return coverThumbResponse(thumb, request.headers.get("if-none-match"));
   } catch (error) {

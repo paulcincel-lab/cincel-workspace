@@ -7,7 +7,7 @@ import * as vacationsRepository from "@/lib/repositories/vacations-repository";
 import type { VacationRequestRow } from "@/lib/repositories/vacations-repository";
 import { getTimeTrackingSettings } from "@/lib/time-tracking/settings";
 import type { AbsenceType } from "@/lib/types/vacations-v2";
-import { ledgerBalance } from "@/lib/vacations/ledger";
+import { loadPersonBalances, pendingDeductingDays } from "@/lib/vacations/person-balances";
 import { vacationsToday } from "@/lib/vacations/reads";
 import type { MyTimeOff, TimeOffRequest } from "@/lib/vacations/time-off";
 
@@ -68,13 +68,12 @@ export async function readMyTimeOff(staffId: string): Promise<MyTimeOff> {
   );
 
   // Days of open requests that come off the vacation balance.
-  const pendingDays = rows
-    .filter((r) => r.status === "pendiente" || r.status === "en_segunda_revision")
-    .filter((r) => (r.absenceTypeId ? typeById.get(r.absenceTypeId)?.deductsVacation : r.kind === "vacaciones"))
-    .reduce((sum, r) => sum + r.days, 0);
+  const pendingDays = pendingDeductingDays(rows, new Map(allTypes.map((t) => [t.id, t.deductsVacation])));
 
-  const startDate = people.find((p) => p.staffId === staffId)?.startDate ?? null;
-  const balance = ledgerBalance({ entries, policy, startDate, today, pendingDays });
+  // Without a hire date this is the old balance; with one (and its opening entry), the ledger.
+  const person = people.find((p) => p.staffId === staffId) ?? { staffId, startDate: null, overrideDays: null };
+  const resolved = await loadPersonBalances({ people: [person], entries, policy, today, pendingDays: new Map([[staffId, pendingDays]]) });
+  const balance = resolved.get(staffId)!.balance;
 
   const permisoIds = new Set(allTypes.filter((t) => t.key === PERMISO_CON_GOCE_KEY).map((t) => t.id));
   const permisoDays = rows

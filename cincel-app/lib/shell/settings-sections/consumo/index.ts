@@ -6,14 +6,18 @@
  */
 import type { SettingsSectionEntry } from "@/lib/shell/settings-sections";
 
+import { consumoAlertasSection } from "./alertas";
 import { consumoFiltrosSection } from "./filtros";
 import { consumoGraficasSection } from "./graficas";
 import { consumoIndicadoresSection } from "./indicadores";
 import { consumoPersonasSection } from "./personas";
+import { consumoVisibilidadSection } from "./visibilidad";
 
 export const CONSUMO_SECTIONS: readonly SettingsSectionEntry[] = [
   consumoFiltrosSection,
   consumoIndicadoresSection,
   consumoGraficasSection,
   consumoPersonasSection,
+  consumoAlertasSection,
+  consumoVisibilidadSection,
 ];

@@ -15,8 +15,9 @@ import {
 } from "@/lib/repositories/team-time-off-repository";
 import { getTimeTrackingSettings } from "@/lib/time-tracking/settings";
 import type { AbsenceType } from "@/lib/types/vacations-v2";
+import { canDecideUnderApprover } from "@/lib/vacations/approvers";
 import { monthRange } from "@/lib/vacations/balance";
-import { ledgerBalance } from "@/lib/vacations/ledger";
+import { loadPersonBalances } from "@/lib/vacations/person-balances";
 import { vacationsToday } from "@/lib/vacations/reads";
 import {
   areaConflicts,
@@ -87,7 +88,7 @@ export async function readTeamTimeOff(user: AuthenticatedUser, month: string): P
     .map((t, index) => ({ id: t.id, name: t.name, colorSlot: typeColorSlot(index) }))
     .filter((t) => viewer.canDecide || visibleTypeIds.has(t.id));
 
-  const queue = viewer.canDecide
+  const queue = viewer.canDecide && canDecideUnderApprover(policy.approval.approver, user.access)
     ? await buildQueue({ viewer, queueRows, types, people, policy, workDays: settings.workDays, holidays: calendarHolidays })
     : [];
 
@@ -129,7 +130,20 @@ async function buildQueue(input: {
     listLedgerEntriesFor(staffIds, db),
     listBalancePeople(db),
   ]);
-  const startOf = new Map(balancePeople.map((p) => [p.staffId, p.startDate]));
+  const balanceOf = await loadPersonBalances({
+    people: balancePeople.filter((p) => staffIds.includes(p.staffId)),
+    entries: ledger,
+    policy,
+    today,
+    pendingDays: new Map(
+      staffIds.map((id) => [
+        id,
+        queueRows
+          .filter((r) => r.staffId === id && (typeOfRequest(r, types)?.deductsVacation ?? r.kind === "vacaciones"))
+          .reduce((sum, r) => sum + r.days, 0),
+      ]),
+    ),
+  });
   const personOf = new Map(people.map((p) => [p.staffId, p]));
 
   return queueRows.map((row): TimeOffQueueItem => {
@@ -156,16 +170,7 @@ async function buildQueue(input: {
     // The balance if this request and the person's other waiting requests that deduct vacation are approved.
     let balanceAfter: number | null = null;
     if (deducts) {
-      const pendingDays = queueRows
-        .filter((r) => r.staffId === row.staffId && (typeOfRequest(r, types)?.deductsVacation ?? r.kind === "vacaciones"))
-        .reduce((sum, r) => sum + r.days, 0);
-      balanceAfter = ledgerBalance({
-        entries: ledger.filter((e) => e.staffId === row.staffId),
-        policy,
-        startDate: startOf.get(row.staffId) ?? null,
-        today,
-        pendingDays,
-      }).available;
+      balanceAfter = balanceOf.get(row.staffId)?.balance.available ?? null;
     }
 
     const second = row.status === "en_segunda_revision";

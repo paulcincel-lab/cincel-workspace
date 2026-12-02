@@ -147,6 +147,7 @@ export function EquipoView({ people, emails, counts, canCreate, canAssign, canCr
           googleManaged={editor.editingGoogleManaged}
           googleAccess={editor.editingGoogleAccess}
           canRecheckAccess={isAdministrator}
+          canEditHireDate={editor.canEditHireDate}
         />
       ) : null}
     </div>

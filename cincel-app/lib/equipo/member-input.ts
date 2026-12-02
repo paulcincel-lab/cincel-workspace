@@ -23,7 +23,11 @@ export const MemberStaffInputSchema = z.object({
   hireDate: z
     .string()
     .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "INVALID_DATE")
+    .refine((v) => {
+      const d = new Date(`${v}T00:00:00Z`);
+      return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+    }, "INVALID_DATE")
     .nullable()
     .optional(),
 });

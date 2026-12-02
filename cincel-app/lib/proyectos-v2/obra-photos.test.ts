@@ -9,6 +9,7 @@ import {
   PHOTOS_FOLDER_NAME,
   detectPhotoKind,
   ensurePhotosFolder,
+  obraPhotoCacheValues,
   obraPhotoFileError,
   obraPhotoName,
   uploadObraPhotoToDrive,
@@ -143,5 +144,43 @@ describe("uploadObraPhotoToDrive", () => {
       OBRA_PHOTO_ERRORS.malformed,
     );
     expect(d.drive.uploadResumable).not.toHaveBeenCalled();
+  });
+});
+
+describe("obraPhotoCacheValues", () => {
+  it("records the folder used and Drive's createdTime", () => {
+    const now = new Date("2026-12-01T00:00:00Z");
+    const values = obraPhotoCacheValues(
+      { id: "f1", name: "a.jpg", mimeType: "image/jpeg", size: "42", createdTime: "2026-11-30T10:00:00.000Z" },
+      "folder-1",
+      now,
+    );
+    expect(values.parentFolderId).toBe("folder-1");
+    expect(values.driveCreatedAt).toEqual(new Date("2026-11-30T10:00:00.000Z"));
+    expect(values.sizeBytes).toBe(42);
+  });
+
+  it("leaves driveCreatedAt empty when Drive sends no usable createdTime", () => {
+    const base = { id: "f1", name: "a.jpg", mimeType: "image/jpeg" };
+    expect(obraPhotoCacheValues(base, "x", new Date()).driveCreatedAt).toBeNull();
+    expect(obraPhotoCacheValues({ ...base, createdTime: "nope" }, "x", new Date()).driveCreatedAt).toBeNull();
+  });
+});
+
+describe("uploadObraPhotoToDrive folderId", () => {
+  it("returns the folder the upload used", async () => {
+    const uploadResumable = vi.fn(async () => ({ id: "p1", name: "n", mimeType: "image/jpeg" }));
+    const deps = {
+      drive: { get: vi.fn(), list: vi.fn(async () => ({ files: [] })), createFolder: vi.fn(async () => folder("new-folder")), uploadResumable },
+      sanitize: async () => ({ bytes: JPEG, kind: "jpeg" as const }),
+      savePhotosFolderId: vi.fn(async () => {}),
+    } as unknown as UploadDeps;
+    const res = await uploadObraPhotoToDrive(
+      { internalFolderId: "int", photosFolderId: null },
+      { name: "a.jpg", type: "image/jpeg", bytes: JPEG },
+      deps,
+    );
+    expect(res.folderId).toBe("new-folder");
+    expect(uploadResumable).toHaveBeenCalledWith(expect.objectContaining({ parentId: "new-folder" }));
   });
 });

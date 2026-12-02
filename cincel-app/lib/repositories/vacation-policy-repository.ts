@@ -34,8 +34,8 @@ export async function saveVacationPolicy(policy: VacationPolicy, executor: Owner
 export type BalancePerson = {
   staffId: string;
   name: string;
-  /** ISO date the person started; `staff.created_at` until the staff table has a start date. */
-  startDate: string;
+  /** `staff.hire_date`; null when it is not set (the person keeps the old balance). Never `created_at`. */
+  startDate: string | null;
   /** `staff_profiles.vacation_days`, the per-person override that stays. */
   overrideDays: number | null;
 };
@@ -47,7 +47,7 @@ export async function listBalancePeople(executor: OwnerDb = db): Promise<Balance
       id: staff.id,
       name: staff.name,
       lastName: staff.lastName,
-      createdAt: staff.createdAt,
+      hireDate: staff.hireDate,
       overrideDays: staffProfiles.vacationDays,
     })
     .from(staff)
@@ -57,7 +57,7 @@ export async function listBalancePeople(executor: OwnerDb = db): Promise<Balance
   return rows.map((row) => ({
     staffId: row.id,
     name: staffFullName(row),
-    startDate: row.createdAt.toISOString().slice(0, 10),
+    startDate: row.hireDate ?? null,
     overrideDays: row.overrideDays ?? null,
   }));
 }

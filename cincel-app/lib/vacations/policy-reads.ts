@@ -4,7 +4,7 @@ import { db } from "@/lib/db/client";
 import * as ledgerRepository from "@/lib/repositories/vacation-ledger-repository";
 import * as policyRepository from "@/lib/repositories/vacation-policy-repository";
 import type { AjustesVacacionesPageData, VacationBalanceRow } from "@/lib/types/vacation-policy";
-import { ledgerBalance } from "@/lib/vacations/ledger";
+import { loadPersonBalances } from "@/lib/vacations/person-balances";
 import { vacationsToday } from "@/lib/vacations/reads";
 
 /** The Saldos rows of `staffIds` (everyone when omitted): ledger balance per active person. */
@@ -16,16 +16,12 @@ export async function loadBalanceRows(staffIds?: string[]): Promise<VacationBala
     db,
   );
   const today = vacationsToday();
+  const balances = await loadPersonBalances({ people: chosen, entries, policy, today });
   return chosen.map((person) => ({
     staffId: person.staffId,
     name: person.name,
     overrideDays: person.overrideDays,
-    balance: ledgerBalance({
-      entries: entries.filter((e) => e.staffId === person.staffId),
-      policy,
-      startDate: person.startDate,
-      today,
-    }),
+    balance: balances.get(person.staffId)!.balance,
   }));
 }
 

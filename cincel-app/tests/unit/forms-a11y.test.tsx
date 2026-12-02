@@ -109,6 +109,7 @@ describe("form fields have accessible names", () => {
       positionIds: [],
       capacity: 8,
       availability: "Disponible",
+      hireDate: "",
     } as unknown as MemberDraft;
     render(
       <MemberEditorDrawer
