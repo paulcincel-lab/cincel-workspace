@@ -19,6 +19,13 @@ export const MemberStaffInputSchema = z.object({
   phone: optionalText(40),
   capacity: z.number().int().min(1).max(1000),
   availability: optionalText(120),
+  /** YYYY-MM-DD; null clears it, left out keeps the current value. */
+  hireDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
 });
 
 export const MemberProfileInputSchema = z.object({

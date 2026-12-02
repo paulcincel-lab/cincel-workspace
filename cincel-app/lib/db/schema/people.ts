@@ -30,6 +30,8 @@ export const staff = core.table(
     role: text("role"),
     capacity: integer("capacity").notNull().default(0),
     availability: text("availability"),
+    // Hire date (YYYY-MM-DD) an admin fills in; vacation seniority is computed from it. Null = not set.
+    hireDate: date("hire_date"),
     active: boolean("active").notNull().default(true),
     // Manual order in Equipo (#452); null = not placed yet, listed after the placed ones by name.
     sortOrder: integer("sort_order"),

@@ -324,6 +324,7 @@ async function saveMemberActionImpl(input: MemberEditorInput): Promise<StaffDeta
     phone: parsed.staff.phone,
     capacity: parsed.staff.capacity,
     availability: parsed.staff.availability,
+    ...(parsed.staff.hireDate !== undefined ? { hireDate: parsed.staff.hireDate } : {}),
   };
 
   let renamedSelf = false;

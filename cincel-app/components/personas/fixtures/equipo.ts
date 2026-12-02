@@ -20,6 +20,7 @@ export function staffFixture(patch: Partial<Staff> & Pick<Staff, "id" | "name">)
     updatedAt: "2026-01-05T15:00:00.000Z",
     googleManaged: false,
     lastLoginAt: null,
+    hireDate: null,
     accessRevokedAt: null,
     accessRevokedReason: null,
     positions: [],

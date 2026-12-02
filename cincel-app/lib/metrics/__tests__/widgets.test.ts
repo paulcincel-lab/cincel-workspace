@@ -128,6 +128,7 @@ function makeStaff(overrides: Partial<Staff> = {}): Staff {
     updatedAt: "2026-01-01T00:00:00.000Z",
     googleManaged: false,
     lastLoginAt: null,
+    hireDate: null,
     accessRevokedAt: null,
     accessRevokedReason: null,
     positions: [],

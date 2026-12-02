@@ -48,6 +48,8 @@ export type Staff = {
   role: string | null;
   capacity: number;
   availability: string | null;
+  /** Hire date (YYYY-MM-DD) set by an admin; null = not set. */
+  hireDate: string | null;
   active: boolean;
   createdAt: string;
   updatedAt: string;
@@ -106,6 +108,7 @@ export type StaffInput = {
   role?: string | null;
   capacity?: number;
   availability?: string | null;
+  hireDate?: string | null;
   active?: boolean;
 };
 
