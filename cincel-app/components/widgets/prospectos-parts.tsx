@@ -15,24 +15,22 @@ import {
 import type { AnyCellEdit, CanEdit } from "@/components/widgets/editable-cell";
 
 /**
- * Shared parts of the three Prospectos layouts (#1211). Markup that differs
- * per Estilo lives in `ProspectosVisualLayout`, `ProspectosEsencialLayout` and
- * `ProspectosAnaliticoLayout`; the Estado badge, the Próximo paso line, the
- * row menu entries and the props they all take live here.
+ * Parts of the Prospectos table (#1211): the Estado badge, the Próximo paso
+ * line, the row menu entries and the props `ProspectosView` takes.
  */
 
-/** What every layout takes: the rows after the stage tile and search, and what a row can do. */
+/** What the table takes: the rows after the stage tile and search, and what a row can do. */
 export type ProspectosLayoutProps = {
   rows: ProspectRow[];
   /** Rows before the filters: tells "no prospects yet" from "nothing matches". */
   totalCount: number;
-  /** The quick-add line for the layout (a table row, or a card above the list). */
-  quickAdd: (variant: "row" | "card", colSpan?: number) => ReactNode;
+  /** The quick-add line: the first table row, spanning `colSpan` columns. */
+  quickAdd: (colSpan: number) => ReactNode;
   /** Ids of the rows just added: they animate in. */
   recentIds: readonly string[];
   /** The menu entries of a row; empty for a row still being created. */
   actions(row: ProspectRow, index: number): TableRowAction[];
-  /** Inline edits of the Analítico table's Estado and Próximo paso cells. */
+  /** Inline edits of the table's Estado and Próximo paso cells. */
   edits: { stage: AnyCellEdit<ProspectRow>; nextStep: AnyCellEdit<ProspectRow> };
   canEdit: CanEdit<ProspectRow>;
 };

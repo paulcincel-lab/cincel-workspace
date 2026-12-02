@@ -8,7 +8,6 @@ import { proyectoShellOptions } from "@/lib/query/options/proyectos-shell";
 export type ProjectShellTabsProps = {
   projectId: string;
   active: ProjectTabsProps["active"];
-  showEstilo?: boolean;
 };
 
 /**
@@ -17,7 +16,7 @@ export type ProjectShellTabsProps = {
  * reuses it. Renders nothing once the project is gone (the page shows the
  * not-found state on the server).
  */
-export function ProjectShellTabs({ projectId, active, showEstilo = false }: ProjectShellTabsProps) {
+export function ProjectShellTabs({ projectId, active }: ProjectShellTabsProps) {
   const { data: shell } = useSuspenseQuery(proyectoShellOptions(projectId));
   if (!shell) return null;
   return (
@@ -26,7 +25,6 @@ export function ProjectShellTabs({ projectId, active, showEstilo = false }: Proj
       active={active}
       counts={shell.counts}
       canManagePortal={shell.canManagePortal}
-      showEstilo={showEstilo}
     />
   );
 }

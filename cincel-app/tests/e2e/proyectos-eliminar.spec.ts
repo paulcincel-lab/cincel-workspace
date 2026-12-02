@@ -1,5 +1,5 @@
 /**
- * E2E: delete a project (#1050). From the Proyectos Analítico row menu, with
+ * E2E: delete a project (#1050). From the Proyectos list row menu, with
  * the typed name when it has open tasks; "Deshacer" brings it back with its
  * tasks. From the project header menu, then "Restaurar" in Ajustes ›
  * Proyectos eliminados.
@@ -63,9 +63,9 @@ test.describe("Proyectos · Eliminar", () => {
     await loginAsAdmin(page, BASE_URL);
   });
 
-  test("deletes from the Analítico row menu after typing the name; Deshacer brings it back", async ({ page }) => {
+  test("deletes from the list row menu after typing the name; Deshacer brings it back", async ({ page }) => {
     const { projectId, name } = await seedProject();
-    await page.goto(`${BASE_URL}/proyectos?estilo=analitico`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${BASE_URL}/proyectos`, { waitUntil: "domcontentloaded" });
 
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: `Acciones de «${name}»` }).click();

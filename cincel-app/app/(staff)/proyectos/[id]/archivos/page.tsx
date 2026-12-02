@@ -58,7 +58,7 @@ function StateCard({ title, message }: { title: string; message: string }) {
 }
 
 /**
- * `ProjectTabs` + the Archivos tab in three styles (FE §3.5), prefetched in
+ * `ProjectTabs` + the Archivos tab, prefetched in
  * parallel (Query Migration 5d, #962): `proyectos.shell(id)` and
  * `proyectos.archivos(id, folder)`. The root listing seeds the shell's
  * Archivos count, so Drive is listed once per page (none with `?folder=` for
@@ -93,7 +93,6 @@ async function renderArchivosTab({
   }
   if (!folderId) seedArchivosCount(qc, projectId, files);
 
-  // `ListPage` renders the tab's `EstiloSwitch` (FE §4.11), so `ProjectTabs` doesn't repeat it.
   return (
     <Hydrate qc={qc}>
       <ProjectArchivosView projectId={projectId} />

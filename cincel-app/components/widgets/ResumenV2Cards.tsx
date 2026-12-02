@@ -40,8 +40,8 @@ import { cn } from "@/lib/utils";
 /**
  * Proyecto · Resumen v2 cards (#1213): Información general, Cliente, the
  * team card, the Fotos de obra carousel and the three-line Actividad
- * reciente. Shared by the three Estilos (Esencial and Analítico take the
- * first two); the data comes from `lib/proyectos/resumen-v2.ts`.
+ * reciente, the cards of the single Resumen (`ProjectResumenView`); the
+ * data comes from `lib/proyectos/resumen-v2.ts`.
  */
 
 const INFO_ICON: Record<InfoFactKey, LucideIcon> = {

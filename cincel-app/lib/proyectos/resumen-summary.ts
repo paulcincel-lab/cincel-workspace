@@ -7,7 +7,6 @@
  * from task rows; the numbers are the same). Counts read top-level tasks
  * (subtasks count on their parent), as before.
  */
-import type { PresentationStyle } from "@/lib/types/redesign";
 import type { Group, GroupMetric } from "@/components/widgets/GroupedTable";
 import type { KpiStripItem } from "@/components/widgets/KpiStrip";
 import type { TareasListFilters } from "@/lib/query/keys";
@@ -557,20 +556,6 @@ export function resumenGroupLists(
       count: g.count,
       filters: resumenGroupListFilters(data.project.id, g.etapa?.key ?? null, { hideCompleted, includeAdmin: summary.includeAdmin }),
     }));
-}
-
-/**
- * The groups whose first page the page prefetches for the style it renders:
- * every group with rows in Analítico ("Tareas por etapa" is an Analítico
- * table), none in Visual and Esencial.
- */
-export function resumenPrefetchLists(
-  style: PresentationStyle,
-  data: Pick<ProjectSummaryInput, "project" | "etapaCatalog">,
-  summary: ResumenTareasSummary,
-  hideCompleted: boolean,
-): { id: string; count: number; filters: TareasListFilters }[] {
-  return style === "analitico" ? resumenGroupLists(data, summary, hideCompleted) : [];
 }
 
 /** `resumenKpis` from the summary. */

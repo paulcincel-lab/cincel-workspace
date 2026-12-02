@@ -51,7 +51,7 @@ test.describe("Proyecto · Resumen y pestañas", () => {
     await page.goto(`${BASE_URL}/proyectos/${projectId}`, { waitUntil: "domcontentloaded" });
     await expect(page).toHaveURL(new RegExp(`/proyectos/${projectId}$`));
     await expect(page.getByRole("heading", { level: 1, name: PROJECT_NAME })).toBeVisible({ timeout: 30_000 });
-    // Header (Estilos): back link and "{client} · {place} · entrega final {date}" (this project: place only).
+    // Header: back link and "{client} · {place} · entrega final {date}" (this project: place only).
     await expect(page.getByRole("link", { name: "← Proyectos" })).toHaveAttribute("href", /^\/proyectos/);
     await expect(page.getByText("CDMX", { exact: true })).toBeVisible();
 
@@ -221,7 +221,7 @@ test.describe("Proyectos · list, Resumen and Tareas on the query cache (5a, #95
   });
 });
 
-test.describe("Proyecto · Resumen Visual (#995)", () => {
+test.describe("Proyecto · Resumen (#995)", () => {
   test.beforeEach(async ({ page }) => {
     await seedAuth(page);
     await loginAsAdmin(page, BASE_URL);
@@ -229,21 +229,20 @@ test.describe("Proyecto · Resumen Visual (#995)", () => {
 
   test("renders hero, cards and next tasks from the hydrated reads, with no action call", async ({ page }) => {
     const counts = trackServerRequests(page);
-    await page.goto(`${BASE_URL}/proyectos/${projectId}?estilo=visual`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE_URL}/proyectos/${projectId}`, { waitUntil: "networkidle" });
     const hero = page.getByRole("region", { name: "Avance del proyecto" });
     await expect(hero).toBeVisible({ timeout: 30_000 });
     await expect(hero.getByRole("img", { name: /^Avance \d+ %/ })).toBeVisible();
-    for (const name of ["Tareas por estatus", "Avance por etapa", "Equipo y carga", "Lo que sigue", "Actividad reciente", "Archivos"]) {
+    for (const name of ["Tareas por estatus", "Avance por etapa", "Equipo y carga", "Lo que sigue", "Actividad reciente"]) {
       await expect(page.getByRole("region", { name })).toBeVisible();
     }
     // Four reads prefetched and hydrated: the first render needs no action call.
     expect(counts.actions).toBe(0);
-    // The back link keeps the style override.
-    await expect(page.getByRole("link", { name: "← Proyectos" })).toHaveAttribute("href", "/proyectos?estilo=visual");
+    await expect(page.getByRole("link", { name: "← Proyectos" })).toHaveAttribute("href", "/proyectos");
   });
 
   test("a quick-added task shows in «Lo que sigue» without a reload", async ({ page }) => {
-    await page.goto(`${BASE_URL}/proyectos/${projectId}?estilo=visual`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE_URL}/proyectos/${projectId}`, { waitUntil: "networkidle" });
     const next = page.getByRole("region", { name: "Lo que sigue" });
     await expect(next).toBeVisible({ timeout: 30_000 });
     let documentLoads = 0;
@@ -260,7 +259,7 @@ test.describe("Proyecto · Resumen Visual (#995)", () => {
 
   test("390 px: no horizontal scroll", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${BASE_URL}/proyectos/${projectId}?estilo=visual`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE_URL}/proyectos/${projectId}`, { waitUntil: "networkidle" });
     await expect(page.getByRole("region", { name: "Avance del proyecto" })).toBeVisible({ timeout: 30_000 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
@@ -280,8 +279,8 @@ test.describe("Proyecto · Resumen v2", () => {
     await loginAsAdmin(page, BASE_URL);
   });
 
-  test("Visual Resumen shows every section of the proposal", async ({ page }) => {
-    await page.goto(`${BASE_URL}/proyectos/${projectId}?estilo=visual`, { waitUntil: "domcontentloaded" });
+  test("Resumen shows every section of the proposal", async ({ page }) => {
+    await page.goto(`${BASE_URL}/proyectos/${projectId}`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { level: 1, name: PROJECT_NAME })).toBeVisible({ timeout: 30_000 });
     // Header: status badge and the tabs.
     await expect(page.getByText("En curso", { exact: true }).first()).toBeVisible();
@@ -301,16 +300,8 @@ test.describe("Proyecto · Resumen v2", () => {
     await expect(page.getByText("Sube fotos de obra")).toBeVisible();
   });
 
-  test("Esencial and Analítico gain Información general and Cliente", async ({ page }) => {
-    for (const estilo of ["esencial", "analitico"] as const) {
-      await page.goto(`${BASE_URL}/proyectos/${projectId}?estilo=${estilo}`, { waitUntil: "domcontentloaded" });
-      await expect(page.getByRole("heading", { name: /Información general/ }).first()).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByRole("heading", { name: /^Cliente/ }).first()).toBeVisible();
-    }
-  });
-
   test("the task chips link to the project's Tareas tab", async ({ page }) => {
-    await page.goto(`${BASE_URL}/proyectos/${projectId}?estilo=visual`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${BASE_URL}/proyectos/${projectId}`, { waitUntil: "domcontentloaded" });
     await page.getByRole("link", { name: /tareas? abiertas?/ }).first().click();
     await expect(page).toHaveURL(new RegExp(`/proyectos/${projectId}/tareas`), { timeout: 30_000 });
   });
@@ -323,7 +314,7 @@ test.describe("Proyecto · Resumen v2", () => {
     await page.getByRole("button", { name: "Guardar", exact: true }).click();
     await expect(page.getByText(description)).toBeVisible({ timeout: 15_000 });
 
-    await page.goto(`${BASE_URL}/proyectos/${projectId}?estilo=visual`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${BASE_URL}/proyectos/${projectId}`, { waitUntil: "domcontentloaded" });
     await expect(page.getByText(description)).toBeVisible({ timeout: 30_000 });
   });
 
@@ -339,7 +330,7 @@ test.describe("Proyecto · Resumen v2", () => {
     await expect(page.getByRole("img", { name: /obra-e2e/ }).first()).toBeVisible({ timeout: 60_000 });
     await page.getByRole("button", { name: "Usar como portada" }).first().click();
 
-    await page.goto(`${BASE_URL}/proyectos?estilo=visual&q=${encodeURIComponent(PROJECT_NAME)}`, {
+    await page.goto(`${BASE_URL}/proyectos?q=${encodeURIComponent(PROJECT_NAME)}`, {
       waitUntil: "domcontentloaded",
     });
     const card = page.locator(`[data-slot="project-card"][data-project="${projectId}"]`);

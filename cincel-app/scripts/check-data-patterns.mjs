@@ -29,7 +29,7 @@
  * - (#1051) a sort over `useInfiniteQuery` pages in the same function
  *   (`pages.flatMap(…)` then `.sort(` / `sortBy…(`): the loaded rows reorder
  *   when "Cargar más" lands; the server sorts instead
- * - (#1051) a full task read in the Proyecto · Resumen (`Resumen*Layout`,
+ * - (#1051) a full task read in the Proyecto · Resumen (`ProjectResumenView`,
  *   `ProjectSummary`, the `/proyectos/[id]` page): `listTaskRows(`,
  *   `loadProyectoTareas(` / `getProyectoTareasData(` / `proyectoTareasOptions(`,
  *   or `qk.proyectos.tab(…, "tareas")` used as anything but an entry of a key
@@ -67,7 +67,7 @@ const EFFECT_HOOKS = new Set(["useEffect", "useLayoutEffect", "startTransition"]
 const LOADER_NAME = /^(load([A-Z_]\w*)?|reload\w*|refetch\w*)$/;
 const STORE_MODULE = /^@\/lib\/stores\//;
 /** The Proyecto · Resumen files (#1051): they read the task numbers, never the project's task list. */
-const RESUMEN_FILE = /^(components\/widgets\/Resumen\w*Layout\.tsx|components\/proyectos\/ProjectSummary\.tsx|app\/\(staff\)\/proyectos\/\[id\]\/page\.tsx)$/;
+const RESUMEN_FILE = /^(components\/proyectos\/ProjectResumenView\.tsx|components\/proyectos\/ProjectSummary\.tsx|app\/\(staff\)\/proyectos\/\[id\]\/page\.tsx)$/;
 const RESUMEN_FULL_READS = new Set(["listTaskRows", "loadProyectoTareas", "getProyectoTareasData", "proyectoTareasOptions"]);
 /** Calendario files (rule 11): they read one range through the range loader, never the full task list. */
 const CALENDARIO_FILE = /^(lib\/loaders\/calendario\.ts|lib\/repositories\/calendario-repository\.ts|components\/calendario\/.+)$/;

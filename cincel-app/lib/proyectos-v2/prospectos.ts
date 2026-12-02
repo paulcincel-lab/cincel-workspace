@@ -1,5 +1,4 @@
 import {
-  PROSPECT_STAGES,
   type ProspectKpis,
   type ProspectRow,
   type ProspectStage,
@@ -164,11 +163,6 @@ export function filterProspects(rows: readonly ProspectRow[], stage: ProspectSta
     if (!needle) return true;
     return [r.name, r.clientName, r.managerName].some((t) => t?.toLowerCase().includes(needle));
   });
-}
-
-/** Rows per stage, in stage order, for the Visual grouping. */
-export function groupByStage(rows: readonly ProspectRow[]): Array<{ stage: ProspectStage; rows: ProspectRow[] }> {
-  return PROSPECT_STAGES.map((stage) => ({ stage, rows: rows.filter((r) => r.stage === stage) }));
 }
 
 /** A client-side row for the optimistic add; its id is replaced by the real one when the create settles. */

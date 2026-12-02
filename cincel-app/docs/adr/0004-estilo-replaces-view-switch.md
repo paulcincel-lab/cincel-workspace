@@ -14,6 +14,10 @@ So one screen could combine a style and a view, which gave nine combinations on 
 
 There was a further problem with the first mocks. Visual grouped by project and looked light, which is the job Esencial is meant to do.
 
+## Update (2026-12-02): Proyectos has no Estilos
+
+Proyectos has one experience, the one on the design slides and the Cincel design system. Visual, Esencial and Analítico are removed from every Proyectos view, `?estilo=` is ignored there and the Estilo switch is not shown. The stored Estilo is untouched and still applies to every other page.
+
 ## Decision
 
 The Estilo is the only layout choice, and each page has exactly one layout per style.

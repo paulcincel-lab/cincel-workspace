@@ -8,7 +8,6 @@ const state = vi.hoisted(() => ({
   user: { member: { id: "s1" }, email: "ana@cincel.mx", access: "Administrador" } as unknown,
   shell: null as unknown,
   resumen: null as unknown,
-  style: "visual" as string,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -26,21 +25,12 @@ const loaders = vi.hoisted(() => ({
   loadProyectoResumen: vi.fn(async () => state.resumen),
   loadProyectoShell: vi.fn(async () => state.shell),
   loadProyectoResumenSummary: vi.fn(async () => SUMMARY),
-  loadTareasListFirstPages: vi.fn(async (_user: unknown, input: { lists: unknown[] }) =>
-    input.lists.map(() => ({ rows: [{ id: "t-admin" }], nextCursor: null, total: 1 })),
-  ),
   loadProyectoHistory: vi.fn(async () => ({ events: [{ id: "h1" }], nextCursor: null })),
 }));
 vi.mock("@/lib/loaders/proyectos", () => ({
   loadProyectoResumen: loaders.loadProyectoResumen,
   loadProyectoResumenSummary: loaders.loadProyectoResumenSummary,
   loadProyectoHistory: loaders.loadProyectoHistory,
-}));
-vi.mock("@/lib/loaders/tareas", () => ({ loadTareasListFirstPages: loaders.loadTareasListFirstPages }));
-vi.mock("@/lib/ui/preferences-server", () => ({
-  getResolvedAppearance: vi.fn(async () => ({ style: state.style })),
-  getStoredOrgAppearance: vi.fn(async () => ({ styleDefault: "visual", allowUserOverride: true })),
-  getMyPreferences: vi.fn(async () => ({ hideCompletedTasks: false })),
 }));
 vi.mock("@/lib/loaders/proyectos-shell", () => ({ loadProyectoShell: loaders.loadProyectoShell }));
 // The client query functions: the first render must never need them.
@@ -59,14 +49,12 @@ vi.mock("@/lib/actions/page-data/proyectos-shell-actions", () => ({ getProyectoS
 vi.mock("@/components/proyectos/ProjectTabs", () => ({
   ProjectTabs: (props: {
     active: string;
-    showEstilo?: boolean;
     project: { name: string };
     counts: { tareas: number; archivos: number; clientes: number };
   }) => (
     <div
       data-testid="tabs"
       data-active={props.active}
-      data-estilo={String(Boolean(props.showEstilo))}
       data-archivos={String(props.counts.archivos)}
     >
       {props.project.name}
@@ -110,7 +98,7 @@ const RESUMEN = {
   etapaCatalog: [],
   files: [{ id: "f1" }, { id: "f2" }],
 };
-/** One admin task: "Tareas por etapa" has one group ("Administración"). */
+/** One admin task. */
 const SUMMARY = vi.hoisted(() => ({
   canViewTasks: true,
   includeAdmin: true,
@@ -141,26 +129,24 @@ const SUMMARY = vi.hoisted(() => ({
   recent: [],
 }));
 
-async function renderPage(id = PID, searchParams: Record<string, string> = {}) {
-  return renderWithQueryClient(await ProjectPage({ params: Promise.resolve({ id }), searchParams: Promise.resolve(searchParams) }));
+async function renderPage(id = PID) {
+  return renderWithQueryClient(await ProjectPage({ params: Promise.resolve({ id }) }));
 }
 
 beforeEach(() => {
   state.user = { member: { id: "s1" }, email: "ana@cincel.mx", access: "Administrador" };
   state.shell = SHELL;
   state.resumen = RESUMEN;
-  state.style = "visual";
   vi.clearAllMocks();
 });
 
 afterEach(cleanup);
 
 describe("/proyectos/[id]", () => {
-  it("renders the tabs (Resumen, with the style switch) and the Resumen from the hydrated cache", async () => {
+  it("renders the tabs (Resumen) and the Resumen from the hydrated cache", async () => {
     await renderPage();
     const tabs = screen.getByTestId("tabs");
     expect(tabs.getAttribute("data-active")).toBe("resumen");
-    expect(tabs.getAttribute("data-estilo")).toBe("true");
     expect(screen.getByTestId("summary").textContent).toBe("Local Espinopapa");
   });
 
@@ -174,29 +160,13 @@ describe("/proyectos/[id]", () => {
     expect(loaders.loadProyectoResumenSummary).toHaveBeenCalledWith(state.user, { id: PID });
     expect(loaders.loadProyectoHistory).toHaveBeenCalledTimes(1);
     expect(loaders.loadProyectoHistory).toHaveBeenCalledWith(state.user, { id: PID, cursor: null });
-    // The hydrated cache answers the task numbers and "Actividad reciente"; Visual reads no task rows.
+    // The hydrated cache answers the task numbers and "Actividad reciente"; the Resumen reads no task rows.
     expect(screen.getByTestId("summary").getAttribute("data-next")).toBe("t-admin");
-    expect(loaders.loadTareasListFirstPages).not.toHaveBeenCalled();
     expect(screen.getByTestId("summary").getAttribute("data-events")).toBe("h1");
     expect(actions.getProyectoResumenData).not.toHaveBeenCalled();
     expect(actions.getProyectoResumenSummary).not.toHaveBeenCalled();
     expect(actions.getProyectoHistoryPage).not.toHaveBeenCalled();
     expect(actions.getProyectoShell).not.toHaveBeenCalled();
-  });
-
-  it("Analítico: the first page of every «Tareas por etapa» group in one call (#1051)", async () => {
-    state.style = "analitico";
-    await renderPage();
-    expect(loaders.loadTareasListFirstPages).toHaveBeenCalledTimes(1);
-    expect(loaders.loadTareasListFirstPages).toHaveBeenCalledWith(state.user, {
-      lists: [expect.objectContaining({ proyecto: PID, etapa: "__sin_etapa", orderBy: "retraso", incluirAdmin: true })],
-    });
-    cleanup();
-    vi.clearAllMocks();
-    // `?estilo=` wins over the viewer's style.
-    state.style = "analitico";
-    await renderPage(PID, { estilo: "esencial" });
-    expect(loaders.loadTareasListFirstPages).not.toHaveBeenCalled();
   });
 
   it("fills the shell's Archivos count from the Resumen's root listing", async () => {

@@ -8,7 +8,7 @@ import { proyectoShellOptions } from "@/lib/query/options/proyectos-shell";
 /**
  * The project header and tabs of the Cronograma tab, from the prefetched
  * `qk.proyectos.shell(id)` (1b, #954): an import invalidates it and the header
- * follows; the Estilo switch sits under the tabs (`showEstilo`). Nothing when
+ * follows. Nothing when
  * the viewer can't see the project.
  */
 export function CronogramaProjectTabs({ projectId }: { projectId: string }) {
@@ -20,7 +20,6 @@ export function CronogramaProjectTabs({ projectId }: { projectId: string }) {
       active="cronograma"
       counts={shell.counts}
       canManagePortal={shell.canManagePortal}
-      showEstilo
     />
   );
 }

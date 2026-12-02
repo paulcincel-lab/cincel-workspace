@@ -83,7 +83,7 @@ export default async function ProjectTareasPage({
   return (
     <Hydrate qc={qc}>
       <div className="flex flex-col gap-4">
-        <ProjectShellTabs projectId={projectId} active="tareas" showEstilo />
+        <ProjectShellTabs projectId={projectId} active="tareas" />
         <ProjectTareasTab projectId={projectId} />
       </div>
     </Hydrate>
