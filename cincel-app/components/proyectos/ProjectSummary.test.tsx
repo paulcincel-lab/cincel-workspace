@@ -133,7 +133,7 @@ import type { PresentationStyle } from "@/lib/types/redesign";
 import { fixtureSummaryInput, HISTORY_EVENTS, TASK_ROWS } from "@/tests/unit/fixtures/project-summary";
 import { resumenSummaryOfRows } from "@/tests/unit/fixtures/resumen-summary";
 
-import { ProjectSummary, ProjectSummaryContent, RESUMEN_NOT_FOUND_TITLE } from "./ProjectSummary";
+import { ProjectSummary, RESUMEN_NOT_FOUND_TITLE } from "./ProjectSummary";
 import { ProjectSummaryWidgets } from "./ProjectSummaryWidgets";
 
 afterEach(cleanup);
@@ -143,15 +143,6 @@ function renderSummary(overrides: Parameters<typeof fixtureSummaryInput>[0] = {}
   return render(
     <StyleProvider style={style} scope="staff">
       <ProjectSummaryWidgets data={fixtureSummaryInput(overrides)} />
-    </StyleProvider>
-  );
-}
-
-/** The Resumen tab content, which picks the layout of the style. */
-function renderContent(style: PresentationStyle, overrides: Parameters<typeof fixtureSummaryInput>[0] = {}) {
-  return render(
-    <StyleProvider style={style} scope="staff">
-      <ProjectSummaryContent data={fixtureSummaryInput(overrides)} />
     </StyleProvider>
   );
 }
@@ -214,13 +205,7 @@ describe("ProjectSummaryWidgets · visibility (B8)", () => {
 });
 
 describe("ProjectSummary · styles", () => {
-  it("renders the Esencial layout instead of the shared widgets in Esencial", () => {
-    const { container } = renderContent("esencial");
-    expect(screen.getByRole("region", { name: "Resumen esencial" }).textContent).toBe("Local Espinopapa");
-    expect(container.querySelector("[data-widget]")).toBeNull();
-  });
-
-  it("renders the Visual layout with the hydrated task numbers and history, 0 client action calls", async () => {
+  it("renders the single Resumen view with the hydrated task numbers and history, 0 client action calls", async () => {
     const input = fixtureSummaryInput();
     const { client, state } = await hydrationRoundtrip(async (server) => {
       await Promise.all([
@@ -249,12 +234,6 @@ describe("ProjectSummary · styles", () => {
     expect(actions.getProyectoHistoryPage).not.toHaveBeenCalled();
   });
 
-  it("renders the Analítico layout instead of the shared widgets in Analítico", () => {
-    const { container } = renderContent("analitico");
-    expect(screen.getByRole("region", { name: "Resumen analítico" }).textContent).toBe("Local Espinopapa");
-    expect(container.querySelector("[data-widget]")).toBeNull();
-  });
-
   it("passes the shared avance ring the portfolio numbers and the task caption", () => {
     renderSummary();
     const avance = screen.getByRole("region", { name: "Avance" }).textContent ?? "";
@@ -265,18 +244,26 @@ describe("ProjectSummary · styles", () => {
 });
 
 describe("ProjectSummary · query", () => {
-  it("renders from the hydrated Resumen with 0 client action calls", async () => {
+  it("renders from the hydrated Resumen with 0 client action calls, whatever the Estilo", async () => {
     const input = fixtureSummaryInput();
-    const { client, state } = await hydrationRoundtrip((server) =>
-      prefetch(server, proyectoResumenOptions("p1"), async () => input),
-    );
+    const { client, state } = await hydrationRoundtrip(async (server) => {
+      await Promise.all([
+        prefetch(server, proyectoResumenOptions("p1"), async () => input),
+        prefetch(server, proyectoResumenSummaryOptions("p1"), async () => resumenSummaryOfRows(TASK_ROWS, "2026-11-06")),
+        server.prefetchInfiniteQuery({
+          ...proyectoHistoryOptions("p1"),
+          queryFn: async () => ({ events: HISTORY_EVENTS, nextCursor: null }),
+        }),
+      ]);
+    });
     renderWithQueryClient(
       <StyleProvider style="esencial" scope="staff">
         <ProjectSummary projectId="p1" />
       </StyleProvider>,
       { client, hydrate: state },
     );
-    expect(screen.getByRole("region", { name: "Resumen esencial" }).textContent).toBe("Local Espinopapa");
+    expect(screen.getByRole("region", { name: "Resumen visual" }).textContent).toBe("Local Espinopapa");
+    expect(screen.queryByRole("region", { name: "Resumen esencial" })).toBeNull();
     expect(actions.getProyectoResumenData).not.toHaveBeenCalled();
   });
 

@@ -8,14 +8,11 @@ import { ProspectSheet } from "@/components/proyectos/ProspectSheet";
 import { useProspectMutations } from "@/components/proyectos/use-prospect-mutations";
 import { Input } from "@/components/ui/shadcn/input";
 import { KpiRow } from "@/components/v2/layout/KpiRow";
-import { PageStyleLayout } from "@/components/widgets/PageStyleLayout";
 import { ProspectQuickAdd } from "@/components/widgets/ProspectQuickAdd";
-import { ProspectosAnaliticoLayout } from "@/components/widgets/ProspectosAnaliticoLayout";
-import { ProspectosEsencialLayout } from "@/components/widgets/ProspectosEsencialLayout";
-import { ProspectosVisualLayout } from "@/components/widgets/ProspectosVisualLayout";
 import { TrendCard } from "@/components/widgets/TrendCard";
 import { CellCommitProvider } from "@/components/widgets/use-cell-commit";
 import { prospectCanEdit, prospectCellEdits } from "@/components/widgets/prospect-cell-edits";
+import { ProspectosView } from "@/components/proyectos/ProspectosView";
 import { prospectActions, type ProspectosLayoutProps } from "@/components/widgets/prospectos-parts";
 import { zonedIsoDate } from "@/lib/dates/zoned-formatters";
 import {
@@ -151,11 +148,7 @@ export function ProspectosSection() {
         className="max-w-md"
       />
       <CellCommitProvider queryKeys={[[...PROSPECTOS_KEY_PREFIX], qk.proyectos.counts()]}>
-        <PageStyleLayout
-          visual={() => <ProspectosVisualLayout {...layout} />}
-          esencial={() => <ProspectosEsencialLayout {...layout} />}
-          analitico={() => <ProspectosAnaliticoLayout {...layout} />}
-        />
+        <ProspectosView {...layout} />
       </CellCommitProvider>
       <ProspectSheet
         row={editing}

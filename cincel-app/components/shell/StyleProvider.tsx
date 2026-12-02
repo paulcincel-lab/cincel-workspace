@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useMemo, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useStore, type StoreApi } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 
@@ -66,6 +66,20 @@ const selectStyle = (s: AppearanceState): StyleContextValue => ({
   isFixed: s.fixedByOrg,
 });
 
+const NoEstilosContext = createContext(false);
+
+/**
+ * Marks a subtree as a page without Estilos (`/proyectos` has one experience).
+ * Inside it `useStyle` behaves as when the organization fixed the style:
+ * `isFixed` is true (so `EstiloSwitch` renders nothing for staff) and the
+ * `?estilo=` override is ignored. The stored user or organization style is
+ * not touched, so every other page keeps it. Mounted by
+ * `app/(staff)/proyectos/layout.tsx`.
+ */
+export function NoEstilosProvider({ children }: { children: ReactNode }) {
+  return <NoEstilosContext.Provider value={true}>{children}</NoEstilosContext.Provider>;
+}
+
 /**
  * The current style: a staff page's `?estilo=` override when the organization
  * allows one, else the nearest appearance store's; Visual outside any store.
@@ -74,11 +88,14 @@ export function useStyle(): StyleContextValue {
   const store = useAppearanceStoreApiOrNull() ?? getFallbackStore();
   const base = useStore(store, useShallow(selectStyle));
   const override = parsePresentationStyle(useSearchParams()?.get(ESTILO_PARAM) ?? null);
+  const noEstilos = useContext(NoEstilosContext);
   return useMemo(() => {
+    // A page without Estilos is treated like an organization-fixed style: no switch, no `?estilo=`.
+    if (noEstilos) return { ...base, isOverridden: false, isFixed: true };
     // A store seeded for an override (or the portal's cookie style) already decided.
     if (!override || base.isOverridden || base.isFixed || base.scope !== "staff") return base;
     return { ...base, style: override, isOverridden: true };
-  }, [base, override]);
+  }, [base, override, noEstilos]);
 }
 
 export type StyleProviderProps = {
