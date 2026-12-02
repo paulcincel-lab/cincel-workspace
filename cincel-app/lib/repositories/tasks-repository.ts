@@ -1316,23 +1316,6 @@ export async function countOpenTasksFor(staffId: string, viewer: ViewerScope): P
 }
 
 /**
- * `listTasks({ projectId }, viewer).length` with one COUNT(*). `topLevel`
- * leaves subtasks out (the project tab shell's Tareas count).
- */
-export async function countProjectTasks(
-  projectId: string,
-  viewer: ViewerScope,
-  opts: { topLevel?: boolean } = {}
-): Promise<number> {
-  const [row] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(tasks)
-    .innerJoin(projects, eq(projects.id, tasks.projectId))
-    .where(and(whereFilters({ projectId }, viewer), opts.topLevel ? isNull(tasks.parentTaskId) : undefined));
-  return row?.n ?? 0;
-}
-
-/**
  * Whether the project has a task without an etapa the viewer can see (admin
  * tasks aside, as the list kinds): one statement, one row, no task read. The
  * ficha's "Asignar etapa".

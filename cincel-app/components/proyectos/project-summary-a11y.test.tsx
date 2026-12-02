@@ -125,7 +125,7 @@ function Page({ restricted }: { restricted: boolean }) {
             manager: input.project.manager,
           }}
           active="resumen"
-          counts={{ tareas: 39, archivos: 3, clientes: 2 }}
+          counts={{ archivos: 3, clientes: 2 }}
           canManagePortal={!restricted}
         />
         <ProjectSummaryContent data={input} />

@@ -95,8 +95,8 @@ describe("Resumen v2 view models", () => {
     expect(projectStatusBadge("cancelado")).toBeNull();
     expect(headerSubtitle({ clientName: "Grupo", endDate: "2027-04-30" })).toBe("Grupo · Entrega final: 30 abr 2027");
     expect(headerSubtitle({ clientName: null, endDate: null })).toBe("");
-    expect(tareasChipHref("p 1", "vencidas")).toBe("/proyectos/p%201/tareas?mostrar=vencidas");
-    expect(tareasChipHref("p1", "abiertas")).toBe("/proyectos/p1/tareas?mostrar=abiertas");
+    expect(tareasChipHref("p 1", "vencidas")).toBe("/tareas?proyecto=p%201&mostrar=vencidas");
+    expect(tareasChipHref("p1", "abiertas")).toBe("/tareas?proyecto=p1&mostrar=abiertas");
   });
 
   it("shows three lines of activity from the server feed, else from the bitácora", () => {

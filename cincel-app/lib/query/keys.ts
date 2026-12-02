@@ -161,13 +161,6 @@ export const qk = {
     resumen: (id: string) => ["proyectos", id, "resumen"] as const,
     tab: (id: string, tab: "tareas" | "ficha" | "clientes") => ["proyectos", id, tab] as const,
     /**
-     * The project Tareas tab's counts (#1051): groups, chips and Responsable
-     * options for `{ responsable, q }`, under `tab(id, "tareas")` so every
-     * invalidation of the tab refreshes them.
-     */
-    tareasSummary: (id: string, f: { responsable: string | null; q: string }) =>
-      ["proyectos", id, "tareas", "summary", f] as const,
-    /**
      * The Resumen's task numbers (#1051): KPIs, etapas and fases, team load,
      * "Lo que sigue". Under `tab(id, "tareas")`, so every task invalidation
      * of the project refreshes it.

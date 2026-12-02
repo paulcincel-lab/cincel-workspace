@@ -19,12 +19,10 @@ vi.mock("@/lib/auth/permissions", () => ({
 
 const repos = vi.hoisted(() => ({
   getProject: vi.fn(),
-  countProjectTasks: vi.fn(async () => 3),
   countProjectPortalAccess: vi.fn(async () => 2),
   rootFiles: vi.fn(async () => 7),
 }));
 vi.mock("@/lib/repositories/projects-repository", () => ({ getProject: repos.getProject }));
-vi.mock("@/lib/repositories/tasks-repository", () => ({ countProjectTasks: repos.countProjectTasks }));
 vi.mock("@/lib/repositories/portal-access-repository", () => ({
   countProjectPortalAccess: repos.countProjectPortalAccess,
 }));
@@ -52,9 +50,9 @@ beforeEach(() => {
 });
 
 describe("loadProjectShell", () => {
-  it("counts top-level tasks and portal access with COUNTs and makes no Drive call", async () => {
+  it("counts portal access with a COUNT and makes no Drive call", async () => {
     const shell = await loadProjectShell(PROJECT, user);
-    expect(shell?.counts).toEqual({ tareas: 3, clientes: 2, archivos: 0 });
+    expect(shell?.counts).toEqual({ clientes: 2, archivos: 0 });
     expect(shell?.canManagePortal).toBe(true);
     expect(shell?.project).toEqual({
       id: PROJECT,
@@ -65,7 +63,6 @@ describe("loadProjectShell", () => {
       manager: null,
     });
     expect(repos.getProject).toHaveBeenCalledWith(PROJECT, { staffId: "viewer", isAdmin: false });
-    expect(repos.countProjectTasks).toHaveBeenCalledWith(PROJECT, { staffId: "viewer", isAdmin: false }, { topLevel: true });
     expect(repos.countProjectPortalAccess).toHaveBeenCalledWith(PROJECT);
     expect(repos.rootFiles).not.toHaveBeenCalled();
   });
@@ -74,7 +71,6 @@ describe("loadProjectShell", () => {
     caps.canViewProjects = false;
     expect(await loadProjectShell(PROJECT, user)).toBeNull();
     expect(repos.getProject).not.toHaveBeenCalled();
-    expect(repos.countProjectTasks).not.toHaveBeenCalled();
   });
 
   it("is null for a missing project or a failing read", async () => {
@@ -84,27 +80,24 @@ describe("loadProjectShell", () => {
     expect(await loadProjectShell("nope", user)).toBeNull();
   });
 
-  it("reads no task count without canViewActivities and no portal count without manageAccess", async () => {
-    caps.canViewActivities = false;
+  it("reads no portal count without manageAccess", async () => {
     caps.manageAccess = false;
     const shell = await loadProjectShell(PROJECT, user);
-    expect(shell?.counts).toEqual({ tareas: 0, clientes: 0, archivos: 0 });
+    expect(shell?.counts).toEqual({ clientes: 0, archivos: 0 });
     expect(shell?.canManagePortal).toBe(false);
-    expect(repos.countProjectTasks).not.toHaveBeenCalled();
     expect(repos.countProjectPortalAccess).not.toHaveBeenCalled();
   });
 
   it("uses the counts a caller passes in", async () => {
     const shell = await loadProjectShell(PROJECT, user, { archivos: 4, clientes: 9 });
-    expect(shell?.counts).toEqual({ tareas: 3, clientes: 9, archivos: 4 });
+    expect(shell?.counts).toEqual({ clientes: 9, archivos: 4 });
     expect(repos.countProjectPortalAccess).not.toHaveBeenCalled();
   });
 
-  it("reads 0 when a count fails", async () => {
-    repos.countProjectTasks.mockRejectedValueOnce(new Error("db down"));
+  it("reads 0 when the count fails", async () => {
     repos.countProjectPortalAccess.mockRejectedValueOnce(new Error("db down"));
     const shell = await loadProjectShell(PROJECT, user);
-    expect(shell?.counts).toEqual({ tareas: 0, clientes: 0, archivos: 0 });
+    expect(shell?.counts).toEqual({ clientes: 0, archivos: 0 });
   });
 });
 

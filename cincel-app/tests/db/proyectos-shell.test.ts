@@ -4,7 +4,7 @@
  * TEST_DATABASE_URL points at a migrated database (`npm run db:migrate`).
  * Every row it creates carries a per-run marker and is deleted afterwards.
  *
- * - `getProyectoShell`'s loader runs ≤ 4 statements (`countQueries`) and
+ * - `getProyectoShell`'s loader runs ≤ 3 statements (`countQueries`) and
  *   makes no Drive call.
  * - Its counts equal today's `loadProjectTabShell` counts (archivos
  *   excepted): live top-level tasks and every portal access row.
@@ -58,9 +58,7 @@ describe.skipIf(!url)("project tab shell (test DB)", async () => {
   const { countQueries } = await import("../helpers/count-queries");
   const { getProyectoShell } = await import("@/lib/actions/page-data/proyectos-shell-actions");
   const { loadProyectoShell } = await import("@/lib/loaders/proyectos-shell");
-  const { listTasks } = await import("@/lib/repositories/tasks-repository");
   const { listProjectAccess } = await import("@/lib/repositories/portal-access-repository");
-  const { viewerScopeOf } = await import("@/lib/auth/viewer-scope");
 
   const ids = { projects: [] as string[], staff: [] as string[], contacts: [] as string[], portalUsers: [] as string[] };
   let projectId = "";
@@ -143,17 +141,13 @@ describe.skipIf(!url)("project tab shell (test DB)", async () => {
   it("runs ≤ 4 statements, makes no Drive call, and matches today's counts (archivos excepted)", async () => {
     const user = await asViewer(admin(), () => requireCapabilityUser());
     const { result: shell, count } = await countQueries(() => loadProyectoShell(user, { id: projectId }));
-    expect(count).toBeLessThanOrEqual(4);
+    expect(count).toBeLessThanOrEqual(3);
     expect(drive.getStaffFilesProject).not.toHaveBeenCalled();
     expect(drive.listStaffProjectFiles).not.toHaveBeenCalled();
 
-    // Today's `loadProjectTabShell` counts: the filtered `listTasks` rows and the access rows.
-    const rows = await listTasks({ projectId }, viewerScopeOf(user));
-    const todayTareas = rows.filter((t) => !t.parentTaskId && !t.archived).length;
+    // Today's `loadProjectTabShell` count: the access rows.
     const todayClientes = (await listProjectAccess(projectId)).length;
 
-    expect(shell?.counts.tareas).toBe(todayTareas);
-    expect(shell?.counts.tareas).toBe(2);
     expect(shell?.counts.clientes).toBe(todayClientes);
     expect(shell?.counts.clientes).toBe(2);
     expect(shell?.counts.archivos).toBe(0);

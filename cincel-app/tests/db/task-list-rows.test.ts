@@ -6,7 +6,6 @@
  * - `listTaskRows` returns the `listTasks` rows (minus `notes`) in 1 statement,
  *   and its counts equal the correlated-subquery computations it replaced.
  * - `countOpenTasksFor` equals the open `listMyTasks` rows (isTaskClosed).
- * - `countProjectTasks` equals `listTasks({ projectId }).length`.
  */
 import { sql as dsql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -28,7 +27,6 @@ vi.mock("@/lib/db/client", () => ({
 
 import {
   countOpenTasksFor,
-  countProjectTasks,
   listMyTasks,
   listTaskRows,
   listTasks,
@@ -291,22 +289,6 @@ describe.skipIf(!url)("task list rows and counts (test DB)", () => {
       expect(await countOpenTasksFor(ctx.managerId, ADMIN)).toBeGreaterThan(
         await countOpenTasksFor(ctx.managerId, { staffId: ctx.managerId, isAdmin: false }),
       );
-    });
-  });
-
-  it("countProjectTasks equals listTasks({ projectId }).length", async () => {
-    await inTx(async (tx, ctx) => {
-      await seed(tx, ctx);
-      const viewers: ViewerScope[] = [ADMIN, { staffId: ctx.managerId, isAdmin: false }];
-      for (const viewer of viewers) {
-        for (const projectId of [ctx.projectId, ctx.otherProjectId]) {
-          const expected = (await listTasks({ projectId }, viewer)).length;
-          const { result, count } = await countQueries(() => countProjectTasks(projectId, viewer));
-          expect(count).toBe(1);
-          expect(result).toBe(expected);
-        }
-      }
-      expect(await countProjectTasks(crypto.randomUUID(), ADMIN)).toBe(0);
     });
   });
 });

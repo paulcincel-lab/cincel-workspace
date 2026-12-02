@@ -149,7 +149,7 @@ test.describe("Proyectos · datos de administración ocultos para no administrad
     await loginAsAdmin(page, BASE_URL);
     await page.goto(`${BASE_URL}/proyectos/${projectId}/ficha`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("link", { name: CLIENT_NAME })).toBeVisible({ timeout: 30_000 });
-    await page.goto(`${BASE_URL}/proyectos/${projectId}/tareas`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${BASE_URL}/tareas?proyecto=${projectId}`, { waitUntil: "domcontentloaded" });
     await expect(page.getByText(adminTaskTitle).first()).toBeVisible({ timeout: 30_000 });
 
     const { context, page: other } = await signedInContext(browser, viewer);
@@ -183,8 +183,8 @@ test.describe("Proyectos · datos de administración ocultos para no administrad
       });
 
       await test.step("Tareas del proyecto", async () => {
-        await other.goto(`${BASE_URL}/proyectos/${projectId}/tareas`, { waitUntil: "domcontentloaded" });
-        await expect(other.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: 30_000 });
+        await other.goto(`${BASE_URL}/tareas?proyecto=${projectId}`, { waitUntil: "domcontentloaded" });
+        await expect(other.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
         await expect(other.getByRole("heading", { name: "Administración" })).toHaveCount(0);
         await hidden("Tareas del proyecto");
       });

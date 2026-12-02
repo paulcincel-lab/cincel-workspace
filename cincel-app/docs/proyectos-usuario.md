@@ -19,6 +19,8 @@ Proyectos cubre la vida completa de un proyecto en tres secciones, con pestañas
 
 El Resumen muestra las fotos de obra, los datos clave, el cliente y el equipo, el estado con los siguientes pasos y la actividad reciente. "Ver actividad completa" abre el historial.
 
+Las pestañas del proyecto son Resumen, Cronograma, Archivos, Clientes (cuando tienes acceso) y Ficha. El proyecto no tiene pestaña Tareas ni botón "Nueva tarea" en el encabezado: sus tareas están en Tareas, filtradas por proyecto. "Ver tareas →" y los indicadores de tareas abiertas y vencidas del Resumen abren esa vista, y un enlace viejo a `/proyectos/<id>/tareas` te lleva a ella.
+
 ## Nuevo proyecto
 
 Se crea en una página de 4 pasos: Información general, Alcance y etapas, Equipo y Confirmación. La etapa inicial depende del flujo del proyecto.

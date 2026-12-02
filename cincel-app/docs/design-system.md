@@ -37,7 +37,7 @@ It replaces `COMPONENT-INVENTORY.md`, `COMPONENT-USAGE-GUIDE.md`, `COMPONENT-QUI
 |---|---|---|---|---|
 | JornadaCard | `components/shell/TimeClock.tsx` in the `Sidebar` Jornada slot | clock state, start and stop | All | planned in #1204 |
 | TopBar | `components/shell/TopBar.tsx` | `session`, `searchPlaceholder` | All (desktop, 768 px and up) | planned in #1205 |
-| SectionTabs | `components/widgets/SectionTabs.tsx` | `items` (`id`, `label`, `href`, `icon`, `count`), `current`, `countStyle` `"paren"` or `"pill"`, `ariaLabel` | All | #1199; `ProjectSectionNav` is a thin caller |
+| SectionTabs | `components/widgets/SectionTabs.tsx` | `items` (`id`, `label`, `href`, `icon`, `count`), `current`, `countStyle` `"paren"` or `"pill"`, `ariaLabel` | All | #1199; `ProjectSectionNav` is a thin caller (project tabs: Resumen, Cronograma, Archivos, Clientes, Ficha; no Tareas tab, the project's tasks are `/tareas?proyecto=<id>`) |
 | KpiTile | `components/v2/layout/KpiRow.tsx` | adds `icon`, `selected`, `href` | All | #1199 |
 | TrendCard | `components/widgets/TrendCard.tsx` | `label`, `value`, `unit`, `changePct`, `points`, `rangeLabel` | Visual, Analítico | #1199 |
 | FilterBar | `components/patterns/FiltersBar.tsx` | `chips`, `selects`, `search` | All | #1200 |

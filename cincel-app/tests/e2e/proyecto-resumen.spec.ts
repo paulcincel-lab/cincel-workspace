@@ -1,8 +1,9 @@
 /**
  * E2E: the project shell (redesign FE §3.5): `/proyectos/<id>` opens on
- * Resumen with the project header and tabs, and every tab (Tareas,
- * Cronograma, Archivos, Ficha) opens under the same header with its tab
- * marked current. Cutto appears only as links, never embedded.
+ * Resumen with the project header and tabs, and every tab (Cronograma,
+ * Archivos, Ficha) opens under the same header with its tab marked current.
+ * The project has no Tareas tab: its tasks are on `/tareas?proyecto=<id>`.
+ * Cutto appears only as links, never embedded.
  *
  * IMPORTANT: Run only against an ephemeral or local environment (never shared staging).
  */
@@ -57,16 +58,13 @@ test.describe("Proyecto · Resumen y pestañas", () => {
 
     const tabs = page.getByRole("navigation", { name: "Secciones del proyecto" });
     await expect(tabs.getByRole("tab", { name: /^Resumen/ })).toHaveAttribute("aria-current", "page");
-    // "Nueva tarea" opens the new-task sheet with this project, without leaving the page.
-    await page.getByRole("button", { name: "Nueva tarea" }).first().click();
-    await expect(page.getByRole("dialog", { name: "Nueva tarea" })).toBeVisible({ timeout: 15_000 });
-    await page.keyboard.press("Escape");
-    await expect(page).toHaveURL(new RegExp(`/proyectos/${projectId}$`));
+    // The header has no Tareas tab and no "Nueva tarea" button.
+    await expect(tabs.getByRole("tab", { name: /^Tareas/ })).toHaveCount(0);
+    await expect(page.getByRole("banner").getByRole("button", { name: "Nueva tarea" })).toHaveCount(0);
     // Cutto stays a link that opens in a new tab, never an embed.
     await expect(page.locator("iframe[src*='cutto']")).toHaveCount(0);
 
     for (const [label, section] of [
-      ["Tareas", "tareas"],
       ["Cronograma", "cronograma"],
       ["Archivos", "archivos"],
       ["Ficha", "ficha"],
@@ -129,7 +127,7 @@ function trackServerRequests(page: import("@playwright/test").Page) {
   return counts;
 }
 
-test.describe("Proyectos · list, Resumen and Tareas on the query cache (5a, #959)", () => {
+test.describe("Proyectos · list, Resumen on the query cache (5a, #959)", () => {
   test.beforeEach(async ({ page }) => {
     await seedAuth(page);
     await loginAsAdmin(page, BASE_URL);
@@ -185,38 +183,6 @@ test.describe("Proyectos · list, Resumen and Tareas on the query cache (5a, #95
     await expect(tabs.getByRole("tab", { name: /^Resumen/ })).toHaveAttribute("aria-current", "page");
     await page.waitForLoadState("networkidle");
     // The Resumen and the shell come from the cache: no action call for either.
-    expect(counts.actions).toBe(0);
-  });
-
-  test("project Tareas filters change the URL with no server render and no action call", async ({ page }) => {
-    await page.goto(`${BASE_URL}/proyectos/${projectId}/tareas`, { waitUntil: "networkidle" });
-    const filters = page.getByRole("group", { name: "Filtros" });
-    await expect(filters).toBeVisible({ timeout: 30_000 });
-    const counts = trackServerRequests(page);
-    await filters.getByText("Vencidas").click();
-    await expect(page).toHaveURL(/estado=vencidas/);
-    await filters.getByText("Todas").click();
-    await expect(page).toHaveURL(new RegExp(`/proyectos/${projectId}/tareas$`));
-    expect(counts.rsc).toBe(0);
-    expect(counts.actions).toBe(0);
-  });
-
-  test("opening and closing Nueva tarea from the project Tareas tab sends nothing", async ({ page }) => {
-    await page.goto(`${BASE_URL}/proyectos/${projectId}/tareas`, { waitUntil: "networkidle" });
-    const add = page.getByRole("button", { name: /Agregar tarea/ }).first();
-    await expect(add).toBeVisible({ timeout: 30_000 });
-    await add.click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    // Opening loads the dialog's catalogs; only closing must send nothing.
-    // `waitForLoadState("networkidle")` resolves at once after the first load.
-    await expect(dialog.getByText("Cargando…")).toHaveCount(0, { timeout: 30_000 });
-    await page.waitForLoadState("networkidle");
-    const counts = trackServerRequests(page);
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await page.waitForLoadState("networkidle");
-    expect(counts.rsc).toBe(0);
     expect(counts.actions).toBe(0);
   });
 });
@@ -300,10 +266,13 @@ test.describe("Proyecto · Resumen v2", () => {
     await expect(page.getByText("Sube fotos de obra")).toBeVisible();
   });
 
-  test("the task chips link to the project's Tareas tab", async ({ page }) => {
+  test("the task chips and Ver tareas link to Tareas filtered by the project", async ({ page }) => {
     await page.goto(`${BASE_URL}/proyectos/${projectId}`, { waitUntil: "domcontentloaded" });
     await page.getByRole("link", { name: /tareas? abiertas?/ }).first().click();
-    await expect(page).toHaveURL(new RegExp(`/proyectos/${projectId}/tareas`), { timeout: 30_000 });
+    await expect(page).toHaveURL(new RegExp(`/tareas\\?proyecto=${projectId}&mostrar=abiertas`), { timeout: 30_000 });
+    await page.goBack();
+    await page.getByRole("link", { name: /Ver tareas/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/tareas\\?proyecto=${projectId}$`), { timeout: 30_000 });
   });
 
   test("Ficha edits the new project fields and Resumen shows them", async ({ page }) => {

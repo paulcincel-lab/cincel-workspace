@@ -49,10 +49,6 @@ describe("query patterns (#1051)", () => {
   });
 
   it("the converted task lists page instead of reading every task", () => {
-    // The project Tareas tab: summary counts plus `qk.tareas.list` pages, not the full tab read.
-    const tab = read("components/proyectos/ProjectTasksByFase.tsx");
-    expect(tab).toMatch(/tareasListInfiniteOptions\(/);
-    expect(tab).not.toMatch(/proyectoTareasOptions\(/);
     // Mi espacio's closed tasks page on the server; no `fetchMyTasksAction` full read.
     expect(read("lib/query/options/mi-espacio.ts")).not.toMatch(/fetchMyTasksAction/);
     // Resumen: the server's task numbers, never the project's task list.

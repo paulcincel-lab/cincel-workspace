@@ -220,8 +220,8 @@ export function plain(rows: number[]) {
     expect(patterns("app/(staff)/proyectos/[id]/page.tsx", "const rows = await listTaskRows({ projectId: id }, viewer);\n")).toEqual([
       "1 Resumen full task read → listTaskRows(",
     ]);
-    // Other screens may read the project's Tareas tab key.
-    expect(patterns("components/proyectos/ProjectTasksByFase.tsx", text)).toEqual([]);
+    // Other screens may read the project's Tareas key.
+    expect(patterns("components/tareas/TareasAnalitico.tsx", text)).toEqual([]);
   });
 });
 

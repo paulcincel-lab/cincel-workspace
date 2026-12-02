@@ -27,10 +27,9 @@ vi.mock("@/components/widgets/EtapaBadge", () => ({
 import type { SessionAccess } from "@/lib/auth/session";
 import { deleteProjectAction } from "@/lib/actions/projects-actions";
 import { createTestQueryClient } from "@/lib/query/test-utils";
-import { resetNewTaskUi, useNewTaskUi } from "@/lib/stores/new-task-store";
 import { useSessionStore } from "@/lib/stores/session-store";
 
-import { ProjectTabs, type ProjectTabsProps, newTaskHref, reportHref } from "./ProjectTabs";
+import { ProjectTabs, type ProjectTabsProps, reportHref } from "./ProjectTabs";
 
 const PROJECT: ProjectTabsProps["project"] = {
   id: "p1",
@@ -41,7 +40,7 @@ const PROJECT: ProjectTabsProps["project"] = {
   manager: { id: "s1", name: "Paul Langarica" },
 };
 
-const COUNTS = { tareas: 39, archivos: 48, clientes: 2 };
+const COUNTS = { archivos: 48, clientes: 2 };
 
 function renderTabs(props: Partial<ProjectTabsProps> = {}) {
   return render(
@@ -62,7 +61,6 @@ function tab(label: string): HTMLAnchorElement | null {
 afterEach(() => {
   cleanup();
   useSessionStore.setState({ access: { status: "guest", user: null } });
-  resetNewTaskUi();
 });
 
 describe("ProjectTabs", () => {
@@ -70,9 +68,9 @@ describe("ProjectTabs", () => {
     renderTabs({ canManagePortal: true });
     const nav = screen.getByRole("navigation", { name: "Secciones del proyecto" });
     const labels = Array.from(nav.querySelectorAll("a")).map((a) => a.textContent?.trim());
-    expect(labels).toEqual(["Resumen", "Tareas39", "Cronograma", "Archivos48", "Clientes2", "Ficha"]);
+    expect(labels).toEqual(["Resumen", "Cronograma", "Archivos48", "Clientes2", "Ficha"]);
     expect(tab("Resumen")?.getAttribute("href")).toBe("/proyectos/p1");
-    expect(tab("Tareas")?.getAttribute("href")).toBe("/proyectos/p1/tareas");
+    expect(tab("Tareas")).toBeNull();
     expect(tab("Ficha")?.getAttribute("href")).toBe("/proyectos/p1/ficha");
   });
 
@@ -100,7 +98,7 @@ describe("ProjectTabs", () => {
     expect(tab("Resumen")?.getAttribute("aria-current")).toBeNull();
   });
 
-  it("renders the header: back link, name, description and «Nueva tarea» with create permission", () => {
+  it("renders the header: back link, name, description and no «Nueva tarea» button", () => {
     useSessionStore.setState({
       access: {
         status: "active",
@@ -111,17 +109,12 @@ describe("ProjectTabs", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Local Espinopapa" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "← Proyectos" }).getAttribute("href")).toBe("/proyectos");
     expect(screen.getByText(/Grupo Espinopapa/).closest("p")?.textContent).toBe("Grupo Espinopapa · Entrega final: 30 abr 2027");
-    const create = screen.getByRole("button", { name: "Nueva tarea" });
-    act(() => create.click());
-    expect(useNewTaskUi.getState().open).toBe(true);
-    expect(useNewTaskUi.getState().defaults).toMatchObject({ projectId: "p1" });
+    expect(screen.queryByRole("button", { name: "Nueva tarea" })).toBeNull();
     expect(reportHref("p1")).toBe("/proyectos/p1/cronograma/reporte");
-    expect(newTaskHref("p1")).toBe("/tareas?proyecto=p1&nueva=1");
   });
 
-  it("hides «Nueva tarea» without create permission and leaves out missing description parts", () => {
+  it("leaves out missing description parts", () => {
     renderTabs({ project: { id: "p1", name: "Sin datos", etapa: null } });
-    expect(screen.queryByRole("button", { name: "Nueva tarea" })).toBeNull();
     expect(screen.queryByText(/Entrega final/)).toBeNull();
   });
 

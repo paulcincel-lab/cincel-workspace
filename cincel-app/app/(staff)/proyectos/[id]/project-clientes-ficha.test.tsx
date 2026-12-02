@@ -82,7 +82,7 @@ beforeEach(() => {
       ? {
           detail: DETAIL,
           project: { id: "p1", name: "Casa Lomas", etapa: null },
-          counts: { tareas: 7, archivos: 0, clientes: 2 },
+          counts: { archivos: 0, clientes: 2 },
           canManagePortal: state.manageAccess,
         }
       : null,
@@ -99,7 +99,7 @@ describe("Ficha tab", () => {
   it("prefetches the shell and the ficha and renders ProjectTabs from the shell query", async () => {
     const { client } = renderWithQueryClient(await ProjectFichaPage(PARAMS));
     expect(screen.getByTestId("tabs-ficha")).toBeTruthy();
-    expect(tabsSeen.at(-1)).toMatchObject({ active: "ficha", counts: { tareas: 7, clientes: 2 } });
+    expect(tabsSeen.at(-1)).toMatchObject({ active: "ficha", counts: { clientes: 2 } });
     expect(fichaSeen.at(-1)?.projectId).toBe("p1");
     expect(loaders.loadProyectoShell).toHaveBeenCalledWith(expect.anything(), { id: "p1" });
     expect(loaders.loadProyectoFicha).toHaveBeenCalledWith(expect.anything(), { id: "p1" });

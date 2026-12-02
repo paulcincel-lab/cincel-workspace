@@ -11,7 +11,7 @@ export type ProjectShellTabsProps = {
 };
 
 /**
- * `ProjectTabs` of the Resumen and Tareas tabs from `qk.proyectos.shell(id)`
+ * `ProjectTabs` of the Resumen tab from `qk.proyectos.shell(id)`
  * (1b): the page prefetches the shell, and switching tabs within its 30 s
  * reuses it. Renders nothing once the project is gone (the page shows the
  * not-found state on the server).

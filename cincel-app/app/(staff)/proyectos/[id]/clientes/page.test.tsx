@@ -76,7 +76,7 @@ beforeEach(() => {
       ? {
           detail: { id: ID },
           project: { id: ID, name: "Casa Lomas", etapa: null },
-          counts: { tareas: 7, archivos: 0, clientes: 2 },
+          counts: { archivos: 0, clientes: 2 },
           canManagePortal: true,
         }
       : null,

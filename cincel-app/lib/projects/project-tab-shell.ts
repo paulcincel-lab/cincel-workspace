@@ -4,12 +4,11 @@ import { cache } from "react";
 
 import type { ProjectTabsProps } from "@/components/proyectos/ProjectTabs";
 import type { AuthenticatedUser } from "@/lib/auth/auth-service";
-import { resolveActivitiesCapabilities, resolvePortalCapabilities, resolveProjectsCapabilities } from "@/lib/auth/permissions";
+import { resolvePortalCapabilities, resolveProjectsCapabilities } from "@/lib/auth/permissions";
 import { viewerScopeOf } from "@/lib/auth/viewer-scope";
 import { projectRootFilesCount } from "@/lib/projects/project-root-files-count";
 import { countProjectPortalAccess } from "@/lib/repositories/portal-access-repository";
 import * as projectsRepository from "@/lib/repositories/projects-repository";
-import { countProjectTasks } from "@/lib/repositories/tasks-repository";
 import type { ProjectDetail } from "@/lib/types/core";
 
 /** What the Archivos, Clientes and Ficha tabs pass to `ProjectTabs` (everything but `active`). */
@@ -37,16 +36,6 @@ async function readProject(projectId: string, user: AuthenticatedUser): Promise<
   }
 }
 
-/** Live top-level tasks (subtasks live inside their parent), the Resumen tab count. 0 without `canViewActivities`. */
-async function tareasCount(projectId: string, user: AuthenticatedUser): Promise<number> {
-  if (!resolveActivitiesCapabilities(user).canViewActivities) return 0;
-  try {
-    return await countProjectTasks(projectId, viewerScopeOf(user), { topLevel: true });
-  } catch {
-    return 0;
-  }
-}
-
 async function clientesCount(projectId: string, canManagePortal: boolean, known?: number): Promise<number> {
   if (!canManagePortal) return 0;
   if (known !== undefined) return known;
@@ -63,8 +52,7 @@ async function clientesCount(projectId: string, canManagePortal: boolean, known?
  * exist or the viewer can't see it), `canManagePortal` (`portal.manageAccess`)
  * and the tab counts. `archivos` is `opts.archivos` when the caller knows it,
  * else 0: on the client it comes from `proyectos.archivos(id, null)` (5d).
- * At most 4 statements: the project (2), the tasks count and the portal
- * access count. Backs `getProyectoShell`.
+ * At most 3 statements: the project (2) and the portal access count. Backs `getProyectoShell`.
  */
 export async function loadProjectShell(
   projectId: string,
@@ -75,8 +63,7 @@ export async function loadProjectShell(
   if (!detail) return null;
 
   const canManagePortal = resolvePortalCapabilities(user).manageAccess;
-  const [tareas, clientes, archivos] = await Promise.all([
-    tareasCount(detail.id, user),
+  const [clientes, archivos] = await Promise.all([
     clientesCount(detail.id, canManagePortal, opts.clientes),
     typeof opts.archivos === "function" ? opts.archivos() : Promise.resolve(opts.archivos ?? 0),
   ]);
@@ -91,7 +78,7 @@ export async function loadProjectShell(
       addressCity: detail.addressCity,
       manager: detail.manager,
     },
-    counts: { tareas, archivos, clientes },
+    counts: { archivos, clientes },
     canManagePortal,
   };
 }

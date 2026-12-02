@@ -18,7 +18,7 @@ const ID = "22222222-2222-4222-8222-222222222222";
 const shell = {
   detail: { id: ID },
   project: { id: ID, name: "Casa Lomas", etapa: null, projectType: null, addressCity: null, manager: null },
-  counts: { tareas: 3, archivos: 0, clientes: 1 },
+  counts: { archivos: 0, clientes: 1 },
   canManagePortal: true,
 } as unknown as ProjectTabShell;
 
@@ -48,7 +48,7 @@ describe("proyectoShellOptions", () => {
       items: [{}, {}, {}, {}],
     });
     const data = await client.fetchQuery(proyectoShellOptions(ID));
-    expect(data?.counts).toEqual({ tareas: 3, archivos: 4, clientes: 1 });
+    expect(data?.counts).toEqual({ archivos: 4, clientes: 1 });
   });
 });
 

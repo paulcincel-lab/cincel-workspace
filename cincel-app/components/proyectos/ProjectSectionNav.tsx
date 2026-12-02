@@ -6,16 +6,15 @@ import { SectionTabs } from "@/components/widgets/SectionTabs";
 import { resolvePortalCapabilities } from "@/lib/auth/permissions";
 import { selectCurrentUser, useSessionStore } from "@/lib/stores/session-store";
 
-export type ProjectSection = "resumen" | "tareas" | "ficha" | "cronograma" | "archivos" | "clientes";
+export type ProjectSection = "resumen" | "ficha" | "cronograma" | "archivos" | "clientes";
 
 /** Tab counts of the project shell (redesign FE §3.5). */
-export type ProjectSectionCounts = { tareas: number; archivos: number; clientes: number };
+export type ProjectSectionCounts = { archivos: number; clientes: number };
 
 export type ProjectSectionLink = { section: ProjectSection; label: string; href: string; count?: number };
 
 const SECTION_LABELS: Record<ProjectSection, string> = {
   resumen: "Resumen",
-  tareas: "Tareas",
   ficha: "Ficha",
   cronograma: "Cronograma",
   archivos: "Archivos",
@@ -23,11 +22,11 @@ const SECTION_LABELS: Record<ProjectSection, string> = {
 };
 
 /** Tabs the project shell keeps on phones (frame `MovilProyecto`); the rest move to the "Más opciones" menu. */
-export const MOBILE_PROJECT_SECTIONS: readonly ProjectSection[] = ["resumen", "tareas", "archivos"];
+export const MOBILE_PROJECT_SECTIONS: readonly ProjectSection[] = ["resumen", "archivos"];
 
 /**
- * Tabs shown for a project, in order (FE §3.5): Resumen (the project's base URL), Tareas, Cronograma, Archivos,
- * Clientes and Ficha last, with the counts of Tareas, Archivos and Clientes. Clientes needs `portal.manageAccess`,
+ * Tabs shown for a project, in order (FE §3.5): Resumen (the project's base URL), Cronograma, Archivos,
+ * Clientes and Ficha last, with the counts of Archivos and Clientes. Clientes needs `portal.manageAccess`,
  * the capability the Clientes page and its actions check on the server.
  */
 export function projectSectionLinks(
@@ -37,14 +36,13 @@ export function projectSectionLinks(
   const base = `/proyectos/${encodeURIComponent(projectId)}`;
   const sections: ProjectSection[] = [
     "resumen",
-    "tareas",
     "cronograma",
     "archivos",
     ...(showClientes ? ["clientes" as const] : []),
     "ficha",
   ];
   return sections.map((section) => {
-    const count = section === "tareas" || section === "archivos" || section === "clientes" ? counts?.[section] : undefined;
+    const count = section === "archivos" || section === "clientes" ? counts?.[section] : undefined;
     return {
       section,
       label: SECTION_LABELS[section],

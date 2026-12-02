@@ -29,8 +29,7 @@ import type { ProjectCreateStartOptions } from "@/lib/types/core";
 import type { ProjectTabShell } from "@/lib/projects/project-tab-shell";
 import type { ProjectSummaryInput } from "@/lib/proyectos/project-summary";
 // Resumen Analítico quick-add hint (#997)
-import { getProyectoAssigneeSuggestion, getProyectoTareasSummary } from "@/lib/actions/page-data/proyectos-actions";
-import type { ProyectoTareasSummary } from "@/lib/proyectos/project-tasks-by-fase";
+import { getProyectoAssigneeSuggestion } from "@/lib/actions/page-data/proyectos-actions";
 import type { AssigneeSuggestion } from "@/lib/proyectos/assignee-suggestion";
 // Delete and restore (#1050)
 import { getDeletedProjects, getProjectDeletePreview } from "@/lib/actions/page-data/proyectos-actions";
@@ -194,21 +193,6 @@ export function proyectoResumenSummaryOptions(id: string) {
     queryKey: qk.proyectos.resumenSummary(id),
     queryFn: () => getProyectoResumenSummary({ id }),
     staleTime: STALE.screen,
-  });
-}
-
-/**
- * The project Tareas tab's counts (`qk.proyectos.tareasSummary(id, f)`,
- * #1051): groups and progress, chip counts and Responsable options for the
- * Responsable and search filters. 30 s stale; the previous counts stay while
- * the next load. The rows are `qk.tareas.list` pages.
- */
-export function proyectoTareasSummaryOptions(id: string, f: { responsable: string | null; q: string }) {
-  return queryOptions<ProyectoTareasSummary | null>({
-    queryKey: qk.proyectos.tareasSummary(id, f),
-    queryFn: () => getProyectoTareasSummary({ id, ...f }),
-    staleTime: STALE.screen,
-    placeholderData: keepPreviousData,
   });
 }
 
