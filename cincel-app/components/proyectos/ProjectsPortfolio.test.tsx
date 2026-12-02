@@ -124,22 +124,20 @@ describe("ProjectsPortfolio", () => {
       </StyleProvider>,
       { client, hydrate: state },
     );
-    expect(screen.getByTestId("layout-analitico")).toBeTruthy();
+    expect(screen.getByTestId("layout-visual")).toBeTruthy();
     expect(pageData.getProyectosPageData).not.toHaveBeenCalled();
     expect(catalog.fetchCatalogContacts).not.toHaveBeenCalled();
     expect(catalog.fetchCatalogStaff).not.toHaveBeenCalled();
   });
 
-  it("renders the layout of the active Estilo (PageStyleLayout)", () => {
-    renderPortfolio({}, "visual");
-    expect(screen.getByTestId("layout-visual")).toBeTruthy();
-    cleanup();
-    renderPortfolio({}, "esencial");
-    expect(screen.getByTestId("layout-esencial")).toBeTruthy();
-    cleanup();
-    renderPortfolio({}, "analitico");
-    expect(screen.getByTestId("layout-analitico")).toBeTruthy();
-    expect(screen.queryByTestId("layout-visual")).toBeNull();
+  it("renders the single view whatever the Estilo", () => {
+    for (const style of ["visual", "esencial", "analitico"] as const) {
+      renderPortfolio({}, style);
+      expect(screen.getByTestId("layout-visual")).toBeTruthy();
+      expect(screen.queryByTestId("layout-esencial")).toBeNull();
+      expect(screen.queryByTestId("layout-analitico")).toBeNull();
+      cleanup();
+    }
   });
 
   it.each(["visual", "esencial", "analitico"] as const)("the %s layout's Nuevo proyecto goes to the Nuevo proyecto page", (style) => {
@@ -152,14 +150,14 @@ describe("ProjectsPortfolio", () => {
     nav.params = new URLSearchParams("seccion=terminados");
     renderPortfolio();
     expect(screen.getByTestId("section-terminados")).toBeTruthy();
-    expect(screen.queryByTestId("layout-analitico")).toBeNull();
+    expect(screen.queryByTestId("layout-visual")).toBeNull();
   });
 
   it("opens Prospectos only for who can manage them", () => {
     nav.params = new URLSearchParams("seccion=prospectos");
     renderPortfolio();
     expect(screen.queryByTestId("section-prospectos")).toBeNull();
-    expect(screen.getByTestId("layout-analitico")).toBeTruthy();
+    expect(screen.getByTestId("layout-visual")).toBeTruthy();
   });
 });
 

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -182,13 +182,6 @@ describe("Resumen Analítico accessibility (#997)", () => {
       expect(named).toBe(true);
       for (const th of Array.from(table.querySelectorAll("thead th"))) expect(th.getAttribute("scope")).toBe("col");
     }
-  });
-
-  it("hint box is a status region", async () => {
-    render(<Page style="analitico" restricted={false} />);
-    fireEvent.change(screen.getByLabelText("Nueva tarea en Construcción"), { target: { value: "Revisar plafones @paul" } });
-    const hint = await screen.findByRole("status", {}, { timeout: 2000 });
-    expect(hint.textContent).toContain("Chavita:");
   });
 });
 

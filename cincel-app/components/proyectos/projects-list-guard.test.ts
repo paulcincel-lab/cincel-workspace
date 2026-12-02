@@ -59,12 +59,10 @@ describe("Proyectos list composition guard", () => {
     expect(text).not.toMatch(/fontWeight:\s*[7-9]00/);
   });
 
-  it("renders one layout per Estilo through PageStyleLayout", () => {
+  it("renders the single view, with no per-Estilo choice", () => {
     const portfolio = FILES.find((f) => f.path.endsWith("ProjectsPortfolio.tsx"))!.text;
-    expect(portfolio).toMatch(/<PageStyleLayout\b/);
-    expect(portfolio).toMatch(/visual=\{\(\) => <ProjectsVisualLayout\b/);
-    expect(portfolio).toMatch(/esencial=\{\(\) => <ProjectsEsencialLayout\b/);
-    expect(portfolio).toMatch(/analitico=\{\(\) => <ProjectsAnaliticoLayout\b/);
+    expect(portfolio).not.toMatch(/PageStyleLayout/);
+    expect(portfolio).toMatch(/<ProjectsListView\b/);
     expect(portfolio).not.toMatch(/from "@\/components\/patterns\/ListPage"/);
   });
 });
