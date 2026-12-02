@@ -11,7 +11,6 @@ import {
   projectSectionLinks,
 } from "@/components/proyectos/ProjectSectionNav";
 import { Badge } from "@/components/ui/shadcn/badge";
-import { RESUMEN_V2_ENABLED } from "@/lib/proyectos-v2/flags";
 import { headerSubtitle, projectStatusBadge } from "@/lib/proyectos/resumen-v2";
 import { EstiloSwitch } from "@/components/shell/EstiloSwitch";
 import { Button, buttonVariants } from "@/components/ui/shadcn/button";
@@ -33,9 +32,8 @@ import { cn } from "@/lib/utils";
 
 export type ProjectTabsProps = {
   /**
-   * The project; the optional `clientName`, `addressCity` and `endDate` feed
-   * the description "{client} · {place} · entrega final {endDate}" (each part
-   * is left out when absent).
+   * The project; the optional `clientName` and `endDate` feed the subtitle
+   * "{client} · Entrega final: {fecha}" (each part is left out when absent).
    */
   project: ProjectRef & {
     etapa: WorkflowRef | null;
@@ -74,28 +72,6 @@ function readEstiloParam(): string | null {
   return new URLSearchParams(window.location.search).get("estilo");
 }
 
-const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-
-/** "30 abr 2027" */
-function deliveryDate(iso: string): string {
-  return `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
-}
-
-/** "{client} · {place} · entrega final {endDate}", leaving out what the project lacks. */
-export function projectDescription(
-  project: Pick<ProjectTabsProps["project"], "clientName" | "addressCity" | "endDate">,
-): Array<{ key: string; text: string; date?: string }> {
-  const parts: Array<{ key: string; text: string; date?: string }> = [];
-  const client = project.clientName?.trim();
-  const place = project.addressCity?.trim();
-  if (client) parts.push({ key: "client", text: client });
-  if (place) parts.push({ key: "place", text: place });
-  if (project.endDate && /^\d{4}-\d{2}-\d{2}/.test(project.endDate)) {
-    parts.push({ key: "end", text: "entrega final", date: deliveryDate(project.endDate) });
-  }
-  return parts;
-}
-
 /** The header's "Más opciones" menu. */
 function ProjectMoreMenu({ children }: { children: ReactNode }) {
   return (
@@ -132,7 +108,7 @@ function ProjectDeleteMenu({ project, children }: { project: { id: string; name:
 /**
  * Project header + tabs (Estilos header, redesign FE §3.5), shared by every
  * project tab: back link "← Proyectos" (keeps `?estilo=`), the name, the
- * description "{client} · {place} · entrega final {endDate}", actions "Nueva
+ * subtitle "{client} · Entrega final: {fecha}" with the status Badge, actions "Nueva
  * tarea" (opens the new-task sheet with the project, only with
  * `activities.canCreateActivity`) and the Estilo switch, then the tabs
  * (extends `ProjectSectionNav`): Resumen, Tareas, Cronograma, Archivos,
@@ -141,10 +117,9 @@ function ProjectDeleteMenu({ project, children }: { project: { id: string; name:
  * Archivos and the rest (plus "Reporte") move to "Más opciones".
  */
 export function ProjectTabs({ project, active, counts, canManagePortal, showEstilo = false }: ProjectTabsProps) {
-  const description = projectDescription(project);
   // The proposal's header (#1213): the status Badge and "Cliente · Entrega final: <fecha>".
-  const statusBadge = RESUMEN_V2_ENABLED ? projectStatusBadge(project.status) : null;
-  const subtitle = RESUMEN_V2_ENABLED ? headerSubtitle(project) : "";
+  const statusBadge = projectStatusBadge(project.status);
+  const subtitle = headerSubtitle(project);
   const user = useSessionStore(selectAuthenticatedUser);
   // No signed-in user (not yet seeded) means no create permission.
   const canCreate = useMemo(() => (user ? resolveActivitiesCapabilities(user).canCreateActivity : false), [user]);
@@ -201,21 +176,7 @@ export function ProjectTabs({ project, active, counts, canManagePortal, showEsti
               </h1>
               {statusBadge ? <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge> : null}
             </div>
-            {RESUMEN_V2_ENABLED ? (
-              subtitle ? (
-                <p className="text-[15px] text-muted-foreground">{subtitle}</p>
-              ) : null
-            ) : description.length > 0 ? (
-              <p className="text-[15px] text-muted-foreground">
-                {description.map((part, index) => (
-                  <span key={part.key}>
-                    {index > 0 ? " · " : null}
-                    {part.text}
-                    {part.date ? <span className="font-mono tabular-nums"> {part.date}</span> : null}
-                  </span>
-                ))}
-              </p>
-            ) : null}
+            {subtitle ? <p className="text-[15px] text-muted-foreground">{subtitle}</p> : null}
           </div>
           <div className="flex items-center gap-2">
             {canCreate ? (

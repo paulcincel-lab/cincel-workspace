@@ -50,6 +50,8 @@ export type Staff = {
   availability: string | null;
   /** Hire date (YYYY-MM-DD) set by an admin; null = not set. */
   hireDate: string | null;
+  /** Direct lead (`staff.leader_id`), for the approver `lider_directo`. */
+  leaderId?: string | null;
   active: boolean;
   createdAt: string;
   updatedAt: string;

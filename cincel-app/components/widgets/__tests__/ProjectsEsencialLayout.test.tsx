@@ -62,7 +62,7 @@ describe("ProjectsEsencialLayout", () => {
     const { container } = renderLayout();
     // Two active projects; the paused and the archived ones are not listed in Esencial.
     expect(cardLinks(container).map((a) => a.getAttribute("href"))).toEqual(["/proyectos/p-lomas", "/proyectos/p-andares"]);
-    expect(screen.getByText("2 activos · en qué etapa va cada obra y qué sigue.")).toBeTruthy();
+    expect(screen.getByText("Gestiona el avance, tareas y etapas de todos los proyectos.")).toBeTruthy();
     // Casa Lomas: 4 open, 2 overdue; Depto Andares: al día.
     expect(screen.getByText("vencidas", { exact: false })).toBeTruthy();
     expect(screen.getByText("Al día")).toBeTruthy();

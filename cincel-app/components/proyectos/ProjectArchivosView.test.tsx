@@ -69,6 +69,8 @@ vi.mock("@/components/patterns/ListPage", () => ({
   ),
 }));
 vi.mock("@/components/widgets/DistributionWidget", () => ({ DistributionWidget: () => null }));
+// Fotos de obra (root only) has its own tests and its own query.
+vi.mock("@/components/proyectos/ObraPhotosGallery", () => ({ ObraPhotosGallery: () => <section aria-label="Fotos de obra" /> }));
 
 import { ProjectArchivosView } from "./ProjectArchivosView";
 

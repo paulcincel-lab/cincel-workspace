@@ -7,7 +7,6 @@ import { loadProyectoArchivos, type ProyectoArchivosData } from "@/lib/loaders/p
 import { loadProyectoFotos } from "@/lib/loaders/proyectos-v2";
 import { loadProyectoShell } from "@/lib/loaders/proyectos-shell";
 import type { ProjectTabShell } from "@/lib/projects/project-tab-shell";
-import { RESUMEN_V2_ENABLED } from "@/lib/proyectos-v2/flags";
 import { Hydrate } from "@/lib/query/hydrate";
 import { qk } from "@/lib/query/keys";
 import { proyectoArchivosOptions, proyectoFotosOptions } from "@/lib/query/options/proyectos";
@@ -85,7 +84,7 @@ async function renderArchivosTab({
       loadProyectoArchivos(user, { id: projectId, folderId }),
     ),
     // The Fotos de obra gallery shows at the root of Archivos.
-    ...(folderId || !RESUMEN_V2_ENABLED ? [] : [prefetch(qc, proyectoFotosOptions(projectId), () => loadProyectoFotos(user, { id: projectId }))]),
+    ...(folderId ? [] : [prefetch(qc, proyectoFotosOptions(projectId), () => loadProyectoFotos(user, { id: projectId }))]),
   ]);
   const shell = qc.getQueryData<ProjectTabShell | null>(qk.proyectos.shell(projectId));
   const files = qc.getQueryData<ProyectoArchivosData>(qk.proyectos.archivos(projectId, folderId));

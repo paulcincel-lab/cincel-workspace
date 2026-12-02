@@ -76,7 +76,7 @@ import { useShellUi } from "@/lib/stores/shell-ui-store";
 import { toClientNavModel } from "@/lib/ui/nav-client";
 import type { ShellBadges } from "@/lib/types/shell";
 
-import { ADMIN_SESSION, EMPTY_NAV, FULL_NAV, navItem, STAFF_SESSION, TODAY_ON, WithSidebarProvider } from "./shell-fixtures";
+import { ADMIN_SESSION, EMPTY_NAV, FULL_NAV, navItem, TODAY_ON, WithSidebarProvider } from "./shell-fixtures";
 
 /** The cache the `(staff)` layout hydrates: the frame's badges (Mi espacio 5, Tareas 31) and the day. */
 let client: QueryClient;
@@ -103,7 +103,6 @@ function renderSidebar(overrides: Partial<SidebarProps> = {}) {
   const props: SidebarProps = {
     nav: FULL_NAV,
     activeKey: "inicio",
-    session: ADMIN_SESSION,
     today: null,
     ...overrides,
   };
@@ -132,7 +131,7 @@ afterEach(() => {
 });
 
 describe("Sidebar", () => {
-  it("renders the logo, the seven items in order, the Etapas list, Ajustes and the user block", () => {
+  it("renders the logo, the seven items in order, the Etapas list, and Ajustes", () => {
     renderSidebar();
 
     expect(screen.getByText("CINCEL")).toBeTruthy();
@@ -149,8 +148,8 @@ describe("Sidebar", () => {
     expect(screen.getByText("Etapas")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Diseño" }).getAttribute("href")).toBe("/tareas?etapa=diseno");
     expect(within(screen.getByRole("navigation", { name: "Ajustes" })).getByRole("link", { name: "Ajustes" })).toBeTruthy();
-    expect(screen.getByText("Alejandro Riofrio")).toBeTruthy();
-    expect(screen.getByText("Administrador")).toBeTruthy();
+    // The account lives in the top bar; the sidebar no longer carries a user block.
+    expect(screen.queryByText("Alejandro Riofrio")).toBeNull();
   });
 
   it("marks only the active item with the active tokens and aria-current", () => {
@@ -223,29 +222,6 @@ describe("Sidebar", () => {
     expect(within(mainNav()).getAllByRole("link")).toHaveLength(1);
     expect(screen.queryByText("Etapas")).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Ajustes" })).toBeNull();
-  });
-
-  it("links the name to Perfil only while Ajustes is in the nav model", () => {
-    renderSidebar();
-    expect(screen.getByRole("link", { name: "Alejandro Riofrio" }).getAttribute("href")).toBe("/ajustes/perfil");
-
-    cleanup();
-    renderSidebar({ nav: { ...FULL_NAV, footer: [] } });
-    expect(screen.queryByRole("link", { name: "Alejandro Riofrio" })).toBeNull();
-    expect(screen.getByText("Alejandro Riofrio")).toBeTruthy();
-  });
-
-  it("shows the viewer initials when there is no photo", () => {
-    renderSidebar({ session: STAFF_SESSION });
-    expect(screen.getByText("PL")).toBeTruthy();
-    expect(document.querySelector("[data-slot=sidebar-user] [data-photo]")?.getAttribute("data-photo")).toBe("initials");
-    expect(screen.getByText("Diseñadora")).toBeTruthy();
-  });
-
-  it("uses the profile photo when there is one, and the avatar opens the account menu", () => {
-    renderSidebar({ session: { ...STAFF_SESSION, photoUrl: "/api/staff/s2/photo?v=abcd1234" } });
-    expect(document.querySelector("[data-slot=sidebar-user] [data-photo]")?.getAttribute("data-photo")).toBe("photo");
-    expect(screen.getByRole("button", { name: "Menú de la cuenta de Paula Lara" })).toBeTruthy();
   });
 
   it("hides the search button while searchWorkspaceAction is not implemented", () => {

@@ -12,7 +12,6 @@ import {
   NO_ETAPA_LABEL,
   PROJECTS_TITLE,
   currentEtapaOf,
-  esencialDescription,
   esencialProjectRows,
   filterByEtapa,
   formatDeliveryDate,
@@ -36,7 +35,6 @@ import type { TableRowAction } from "@/components/widgets/table-rows";
 import { useDeleteProject } from "@/components/proyectos/use-delete-project";
 import { useProjectStatusActions } from "@/components/proyectos/use-project-status";
 import { ProjectThumb } from "@/components/widgets/ProjectThumb";
-import { PROYECTOS_SECCIONES_ENABLED } from "@/lib/proyectos-v2/flags";
 import { PROYECTOS_PAGE_DESCRIPTION } from "@/lib/proyectos-v2/sections";
 import type { ProyectosPageData } from "@/lib/loaders/proyectos";
 import { proyectosPageOptions } from "@/lib/query/options/proyectos";
@@ -283,16 +281,12 @@ function ProjectCard({
         meta={row.subtitle ? <span className="block truncate text-[12.5px] text-muted-foreground">{row.subtitle}</span> : undefined}
       >
         <div className="flex flex-col gap-3.5" data-slot="project-card-body">
-          {PROYECTOS_SECCIONES_ENABLED ? (
-            <div className="flex items-center gap-3">
-              <ProjectThumb name={row.name} src={row.coverUrl ?? null} />
-              <div className="min-w-0 flex-1">
-                <EtapaLine row={row} etapaName={etapaName} />
-              </div>
+          <div className="flex items-center gap-3">
+            <ProjectThumb name={row.name} src={row.coverUrl ?? null} />
+            <div className="min-w-0 flex-1">
+              <EtapaLine row={row} etapaName={etapaName} />
             </div>
-          ) : (
-            <EtapaLine row={row} etapaName={etapaName} />
-          )}
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-muted px-2.5 py-[3px] text-[12.5px] font-medium text-foreground">
               <span className="font-mono tabular-nums">{row.open}</span> {row.open === 1 ? "abierta" : "abiertas"}
@@ -419,7 +413,7 @@ function EsencialList({
     </Button>
   ) : null;
 
-  const header = <PageHeader title={PROJECTS_TITLE} description={PROYECTOS_SECCIONES_ENABLED ? PROYECTOS_PAGE_DESCRIPTION : esencialDescription(listed.length)} actions={newButton} />;
+  const header = <PageHeader title={PROJECTS_TITLE} description={PROYECTOS_PAGE_DESCRIPTION} actions={newButton} />;
 
   if (listed.length === 0) {
     return (

@@ -3,8 +3,6 @@
  * row with status `prospecto`: quick register, inline Estado edit, delete with
  * "Deshacer", and promotion to En proceso (same id).
  *
- * Behind `PROSPECTOS_ENABLED` (`lib/proyectos-v2/flags.ts`), which stays off
- * until the performance gate, so it runs only with `E2E_PROYECTOS_V2=1`.
  *
  * IMPORTANT: Run only against an ephemeral or local environment (never shared staging).
  */
@@ -14,7 +12,6 @@ import { loginAsAdmin, seedAuth } from "./helpers/seed-auth";
 import { BASE_URL, withDb } from "./helpers/redesign";
 
 const RUN_ID = Date.now();
-const V2 = process.env.E2E_PROYECTOS_V2 === "1";
 
 type ProspectRow = { id: string; status: string; stage: string | null; deleted: boolean };
 
@@ -37,7 +34,6 @@ async function seedProspect(name: string, stage = "en_revision"): Promise<string
 }
 
 test.describe("Prospectos", () => {
-  test.skip(!V2, "needs the Proyectos v2 flags on (E2E_PROYECTOS_V2=1)");
 
   test.beforeEach(async ({ page }) => {
     await seedAuth(page);

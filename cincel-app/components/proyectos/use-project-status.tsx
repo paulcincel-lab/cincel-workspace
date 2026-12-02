@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import type { TableRowAction } from "@/components/widgets/table-rows";
 import { setProjectStatusAction } from "@/lib/actions/projects-actions";
 import type { ProyectosPageData } from "@/lib/loaders/proyectos";
-import { PROYECTOS_SECCIONES_ENABLED } from "@/lib/proyectos-v2/flags";
 import { useActionMutation } from "@/lib/query/mutation";
 import { qk } from "@/lib/query/keys";
 import type { ProjectListItem } from "@/lib/types/core";
@@ -113,7 +112,7 @@ export function useProjectStatusActions(projects: ProjectListItem[], canEdit: bo
   const statusById = useMemo(() => new Map(projects.map((p) => [p.id, p.status])), [projects]);
   const rowActions = useCallback(
     (id: string): TableRowAction[] => {
-      if (!PROYECTOS_SECCIONES_ENABLED || !canEdit) return [];
+      if (!canEdit) return [];
       const status = statusById.get(id);
       if (!status) return [];
       return statusActionsFor(status, (change) => mutate({ id, change }, { onSuccess: () => toast.success(PROJECT_STATUS_TOAST[change]) }));

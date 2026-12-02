@@ -58,7 +58,6 @@ import type { AssigneeSuggestion } from "@/lib/proyectos/assignee-suggestion";
 import { qk, type TareasListFilters } from "@/lib/query/keys";
 import { useActionMutation } from "@/lib/query/mutation";
 import { ClienteCard, InformacionGeneralCard } from "@/components/widgets/ResumenV2Cards";
-import { RESUMEN_V2_ENABLED } from "@/lib/proyectos-v2/flags";
 import { proyectoAssigneeSuggestionOptions, proyectoResumenSummaryOptions } from "@/lib/query/options/proyectos";
 import { fetchAllTareasListRows, tareasListInfiniteOptions, taskPhasesKey } from "@/lib/query/options/tareas";
 import { parseQuickAdd, type QuickAddPerson, type QuickAddEtapa } from "@/lib/quick-add/parse";
@@ -89,7 +88,7 @@ import { cn } from "@/lib/utils";
  */
 export type ResumenAnaliticoLayoutProps = {
   data: ProjectSummaryInput;
-  /** Adds the Información general and Cliente cards (#1213); defaults to `RESUMEN_V2_ENABLED`. */
+  /** Adds the Información general and Cliente cards (#1213); on by default. */
   v2?: boolean;
 };
 
@@ -247,7 +246,7 @@ function withHiddenCompleted(line: ReactNode, quickAdd: ReactNode): ReactNode {
   );
 }
 
-export function ResumenAnaliticoLayout({ data, v2 = RESUMEN_V2_ENABLED }: ResumenAnaliticoLayoutProps): ReactNode {
+export function ResumenAnaliticoLayout({ data, v2 = true }: ResumenAnaliticoLayoutProps): ReactNode {
   const projectId = data.project.id;
   const user = useSessionStore(selectAuthenticatedUser);
   const caps = useMemo(() => resolveActivitiesCapabilities(user), [user]);

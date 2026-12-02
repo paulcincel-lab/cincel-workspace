@@ -33,7 +33,7 @@ import { createTestQueryClient } from "@/lib/query/test-utils";
 import { resetNewTaskUi, useNewTaskUi } from "@/lib/stores/new-task-store";
 import { useSessionStore } from "@/lib/stores/session-store";
 
-import { ProjectTabs, type ProjectTabsProps, newTaskHref, projectDescription, reportHref } from "./ProjectTabs";
+import { ProjectTabs, type ProjectTabsProps, newTaskHref, reportHref } from "./ProjectTabs";
 
 const PROJECT: ProjectTabsProps["project"] = {
   id: "p1",
@@ -113,9 +113,7 @@ describe("ProjectTabs", () => {
     renderTabs({ project: { ...PROJECT, clientName: "Grupo Espinopapa", endDate: "2027-04-30" } });
     expect(screen.getByRole("heading", { level: 1, name: "Local Espinopapa" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "← Proyectos" }).getAttribute("href")).toBe("/proyectos");
-    expect(screen.getByText(/Grupo Espinopapa/).closest("p")?.textContent).toBe(
-      "Grupo Espinopapa · CDMX · entrega final 30 abr 2027",
-    );
+    expect(screen.getByText(/Grupo Espinopapa/).closest("p")?.textContent).toBe("Grupo Espinopapa · Entrega final: 30 abr 2027");
     const create = screen.getByRole("button", { name: "Nueva tarea" });
     act(() => create.click());
     expect(useNewTaskUi.getState().open).toBe(true);
@@ -127,8 +125,7 @@ describe("ProjectTabs", () => {
   it("hides «Nueva tarea» without create permission and leaves out missing description parts", () => {
     renderTabs({ project: { id: "p1", name: "Sin datos", etapa: null } });
     expect(screen.queryByRole("button", { name: "Nueva tarea" })).toBeNull();
-    expect(screen.queryByText(/entrega final/)).toBeNull();
-    expect(projectDescription({ clientName: null, addressCity: "CDMX", endDate: null }).map((p) => p.text)).toEqual(["CDMX"]);
+    expect(screen.queryByText(/Entrega final/)).toBeNull();
   });
 
   it("keeps the ?estilo= override on the back link", () => {

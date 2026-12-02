@@ -69,6 +69,7 @@ export const emptyMemberDraft: MemberDraft = {
   capacity: 8,
   availability: "Disponible",
   hireDate: "",
+  leaderId: "",
 };
 
 interface UseMemberEditorArgs {
@@ -228,6 +229,7 @@ export function useMemberEditor({ authenticatedUser, onSaved }: UseMemberEditorA
       capacity: detail.capacity,
       availability: detail.availability ?? "Disponible",
       hireDate: detail.hireDate ?? "",
+      leaderId: detail.leaderId ?? "",
     });
     setFormError("");
     setShowEditor(true);
@@ -304,6 +306,8 @@ export function useMemberEditor({ authenticatedUser, onSaved }: UseMemberEditorA
         // Only administrators send it; the action re-checks.
         ...(canEditHireDate ? { hireDate: draft.hireDate.trim() || null } : {}),
       },
+      // Only administrators send it; the action re-checks.
+      ...(canEditHireDate ? { leaderId: draft.leaderId || null } : {}),
       profile: {
         birthDate: draft.birthDate.trim() || null,
         nationality: draft.nationality.trim() || null,

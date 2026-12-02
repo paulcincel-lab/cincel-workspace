@@ -11,7 +11,9 @@ import * as ledgerRepository from "@/lib/repositories/vacation-ledger-repository
 import { getVacationPolicy } from "@/lib/repositories/vacation-policy-repository";
 import * as vacationsRepository from "@/lib/repositories/vacations-repository";
 import type { VacationRequestRow } from "@/lib/repositories/vacations-repository";
-import { canDecideUnderApprover, filterDeciders } from "@/lib/vacations/approvers";
+import { filterDeciders } from "@/lib/vacations/approvers";
+import { canUserDecideRequest } from "@/lib/vacations/approver-routing";
+import { getStaffLeader } from "@/lib/repositories/staff-leader-repository";
 import { assertVacationDecider } from "@/lib/vacations/reads";
 import { nextStatusAfterDecision } from "@/lib/vacations/team-time-off";
 
@@ -63,8 +65,10 @@ export async function decideTimeOffRequest(
     if (secondReview && current.decidedBy === actorId) throw new Error("FORBIDDEN");
 
     const policy = await getVacationPolicy(tx);
-    // The policy decides who may decide (permiso / direccion); re-checked inside the transaction.
-    if (!canDecideUnderApprover(policy.approval.approver, user.access)) throw new Error("FORBIDDEN");
+    // The policy decides who may decide (permiso / direccion / lider_directo); re-checked inside the transaction.
+    if (!(await canUserDecideRequest(policy.approval.approver, user, current.staffId, secondReview ? "second" : "first"))) {
+      throw new Error("FORBIDDEN");
+    }
     const status = nextStatusAfterDecision({
       status: current.status,
       decision: input.decision,
@@ -119,7 +123,11 @@ export async function decideTimeOffRequest(
 /** In-app row + "vacaciones-solicitud" email to the other deciders: the request needs a second approval. */
 async function notifySecondLevel(firstDecider: AuthenticatedUser, row: VacationRequestRow, requesterId: string): Promise<void> {
   const policy = await getVacationPolicy(db);
-  const deciders = filterDeciders(policy.approval.approver, await vacationsRepository.listDeciders(db)).filter(
+  const leader = await getStaffLeader(requesterId, db);
+  const deciders = filterDeciders(policy.approval.approver, await vacationsRepository.listDeciders(db), {
+    requesterLeaderId: leader?.leaderId ?? null,
+    stage: "second",
+  }).filter(
     (d) => d.id !== requesterId && d.id !== firstDecider.member.id,
   );
   if (deciders.length === 0) return;

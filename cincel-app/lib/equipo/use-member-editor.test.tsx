@@ -68,6 +68,7 @@ describe("useMemberEditor", () => {
     expect(actions.saveMemberAction).toHaveBeenCalledTimes(1);
     expect(actions.saveMemberAction.mock.calls[0]![0]).toEqual({
       staffId: null,
+      leaderId: null,
       staff: {
         name: "Bruno",
         lastName: "Soto",

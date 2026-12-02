@@ -19,7 +19,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/shadcn/sidebar";
-import { TOPBAR_ENABLED } from "@/lib/proyectos-v2/flags";
 import { useGeneralSettings } from "@/lib/settings/use-general-settings";
 import { useNavBadges, withNavBadges } from "@/lib/shell/nav-badges";
 import { isNavKeyVisible, NAV_JORNADA_KEY, NAV_PROYECTOS_SUBMENU_KEY, NAV_SEARCH_KEY, NAV_TAREAS_SUBMENU_KEY } from "@/lib/shell/nav-visibility";
@@ -30,8 +29,6 @@ import { useShellUi } from "@/lib/stores/shell-ui-store";
 import type { TodayStatus } from "@/lib/types/redesign";
 import type { NavItem, NavItemKey, NavModel } from "@/lib/ui/nav";
 
-import type { AppShellProps } from "./AppShell";
-import { AvatarMenu } from "./AvatarMenu";
 import { SidebarProjectsEntry, SidebarTareasEntry } from "./SidebarProjects";
 
 /**
@@ -49,7 +46,6 @@ import { SidebarProjectsEntry, SidebarTareasEntry } from "./SidebarProjects";
 export type SidebarProps = {
   nav: NavModel;
   activeKey: NavItemKey | null;
-  session: AppShellProps["session"];
   today: TodayStatus | null;
   /** Registry slots (`lib/shell/sidebar-slots/*`). */
   slots?: SidebarSlotNodes;
@@ -95,7 +91,7 @@ function NavEntry({
   );
 }
 
-export function Sidebar({ nav, activeKey, session, today, slots = {} }: SidebarProps) {
+export function Sidebar({ nav, activeKey, today, slots = {} }: SidebarProps) {
   const generalSettings = useGeneralSettings();
   const openSearch = useShellUi((s) => s.openSearch);
   const badges = useNavBadges([...nav.items, ...nav.footer]);
@@ -105,7 +101,6 @@ export function Sidebar({ nav, activeKey, session, today, slots = {} }: SidebarP
   const systemName = generalSettings.system.systemName.trim() || "Cincel Workspace";
   const showSearch = isSearchVisible() && isNavKeyVisible(nav.hidden, NAV_SEARCH_KEY);
   const showClock = isTimeClockVisible(today) && isNavKeyVisible(nav.hidden, NAV_JORNADA_KEY) && slots["time-clock"] !== undefined;
-  const profileHref = footer.some((item) => item.key === "ajustes") ? "/ajustes/perfil" : null;
 
   return (
     <SidebarPrimitive collapsible="none" className="sticky top-0 hidden h-svh border-r border-sidebar-border md:flex">
@@ -212,21 +207,6 @@ export function Sidebar({ nav, activeKey, session, today, slots = {} }: SidebarP
             </SidebarMenu>
           </nav>
         ) : null}
-        {TOPBAR_ENABLED ? null : (
-        <div className="flex items-center gap-2.5 px-2.5 py-2" data-slot="sidebar-user">
-          <AvatarMenu session={session} />
-          <span className="flex min-w-0 flex-1 flex-col leading-tight">
-            {profileHref ? (
-              <Link href={profileHref} className="truncate text-[13px] font-medium hover:underline">
-                {session.name}
-              </Link>
-            ) : (
-              <span className="truncate text-[13px] font-medium">{session.name}</span>
-            )}
-            {session.role ? <span className="truncate text-xs text-sidebar-foreground/80">{session.role}</span> : null}
-          </span>
-        </div>
-        )}
       </SidebarFooter>
     </SidebarPrimitive>
   );

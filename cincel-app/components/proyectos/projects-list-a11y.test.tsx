@@ -12,7 +12,6 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/actions/projects-actions", () => ({
-  submitProjectCreateAction: vi.fn(),
   updateProjectAction: vi.fn(),
   setProjectCurrentEtapaAction: vi.fn(),
 }));
@@ -64,6 +63,19 @@ import { PORTFOLIO, PROJECTS, portfolioPageData } from "./projects-portfolio.fix
 function renderSeeded(ui: ReactElement, patch: Partial<ProyectosPageData> = {}) {
   const client = createTestQueryClient();
   client.setQueryData(qk.proyectos.list(), portfolioPageData({ portfolio: PORTFOLIO, ...patch }));
+  // The section tabs, tiles and trend above the layouts read their own queries.
+  client.setQueryData(qk.proyectos.counts(), { prospectos: 0, en_proceso: 2, terminados: 1, en_pausa: 0, total: 3 });
+  client.setQueryData(qk.proyectos.trend(), {
+    unit: "pct",
+    total: 42,
+    changePct: 3.5,
+    points: [
+      { on: "2026-10-31", value: 38 },
+      { on: "2026-11-30", value: 42 },
+    ],
+    from: "2026-10-31",
+    to: "2026-11-30",
+  });
   client.setQueryData(qk.catalog.contacts("cliente"), [{ id: "c1", name: "Familia Gómez", type: "cliente" }]);
   client.setQueryData(qk.catalog.staff(), [{ id: "s1", name: "Ana López" }]);
   return renderWithQueryClient(ui, { client });
@@ -159,13 +171,6 @@ describe("Proyectos list accessibility", () => {
         useProyectosDashboard.getState().reset();
       }
     });
-
-    it(`NewProjectDialog (?nuevo=1) has no serious axe violations in ${mode}, admin fields included`, async () => {
-      setTheme("azul", mode);
-      nav.params = new URLSearchParams("nuevo=1");
-      renderSeeded(<ProjectsPortfolio />, { canSeeAdminData: true });
-      expect(await seriousViolations(document.body)).toEqual([]);
-    });
   }
 });
 
@@ -245,7 +250,7 @@ describe("Proyectos list accessibility · Analítico (#994)", () => {
       nav.params = new URLSearchParams("etapa=diseno&mostrar=vencidas&pausados=1");
       const filtered = renderAnalitico();
       expect(await seriousViolations(filtered.container)).toEqual([]);
-      fireEvent.change(screen.getByLabelText("Buscar proyectos"), { target: { value: "zzz" } });
+      fireEvent.change(screen.getByLabelText("Buscar proyecto"), { target: { value: "zzz" } });
       expect(await seriousViolations(filtered.container)).toEqual([]);
       filtered.unmount();
       nav.params = new URLSearchParams();

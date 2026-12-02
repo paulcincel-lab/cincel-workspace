@@ -16,7 +16,6 @@ import {
 import { TaskSheetRoute, taskSheetHref } from "@/components/tareas/TaskSheet";
 import { useQuickAddCreate } from "@/components/tareas/quick-add-create";
 import { ClienteCard, InformacionGeneralCard } from "@/components/widgets/ResumenV2Cards";
-import { RESUMEN_V2_ENABLED } from "@/lib/proyectos-v2/flags";
 import { EsencialCard } from "@/components/widgets/EsencialCard";
 import { EsencialItemRow, type EsencialStatus } from "@/components/widgets/EsencialItemRow";
 import { QuickAddRow, type QuickAddDraft } from "@/components/widgets/QuickAddRow";
@@ -50,7 +49,7 @@ import { cn } from "@/lib/utils";
  */
 export type ResumenEsencialLayoutProps = {
   data: ProjectSummaryInput;
-  /** Adds the Información general and Cliente cards (#1213); defaults to `RESUMEN_V2_ENABLED`. */
+  /** Adds the Información general and Cliente cards (#1213); on by default. */
   v2?: boolean;
 };
 
@@ -478,7 +477,7 @@ function NextTasksSkeleton() {
 
 // ── Layout ───────────────────────────────────────────────────────────────────
 
-export function ResumenEsencialLayout({ data, v2 = RESUMEN_V2_ENABLED }: ResumenEsencialLayoutProps): ReactNode {
+export function ResumenEsencialLayout({ data, v2 = true }: ResumenEsencialLayoutProps): ReactNode {
   const id = data.project.id;
   const tareas = useQuery(proyectoResumenSummaryOptions(id));
   const summary = tareas.data ?? EMPTY_RESUMEN_SUMMARY;

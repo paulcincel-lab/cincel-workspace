@@ -17,6 +17,7 @@ import type {
   VacationSettingsView,
 } from "@/lib/types/redesign";
 import { canDecideUnderApprover } from "@/lib/vacations/approvers";
+import { loadRoutes } from "@/lib/vacations/approver-routing";
 import { monthRange } from "@/lib/vacations/balance";
 import { loadPersonBalances, pendingDeductingDays } from "@/lib/vacations/person-balances";
 
@@ -106,7 +107,18 @@ export async function readPendingVacationRequests(user: AuthenticatedUser): Prom
   if (!canDecideUnderApprover(policy.approval.approver, user.access)) return [];
   // A decider never decides their own request, so it is not listed here.
   const rows = await vacationsRepository.listPendingRequests(db, { excludeStaffId: user.member.id });
-  return rows.map((r) => ({ ...toVacationDto(r), staffId: r.staffId, name: r.name, days: r.days }));
+  // Under "lider_directo" only the requests routed to this person (their reports, or the Dirección fallback).
+  let visible = rows;
+  if (policy.approval.approver === "lider_directo") {
+    const routeOf = await loadRoutes(rows.map((r) => r.staffId));
+    visible = rows.filter((r) =>
+      canDecideUnderApprover(policy.approval.approver, user.access, {
+        actorId: user.member.id,
+        route: routeOf(r.staffId, r.status === "en_segunda_revision" ? "second" : "first"),
+      }),
+    );
+  }
+  return visible.map((r) => ({ ...toVacationDto(r), staffId: r.staffId, name: r.name, days: r.days }));
 }
 
 /** Org default and per-person overrides (active staff). `FORBIDDEN` for a non-decider. */

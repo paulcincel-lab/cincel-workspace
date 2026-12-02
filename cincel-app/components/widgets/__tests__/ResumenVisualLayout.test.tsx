@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // The quick-add is its own issue's widget (#984): a stand-in that keeps the props this layout passes.
@@ -23,6 +23,11 @@ vi.mock("@/components/widgets/QuickAddRow", () => ({
       />
     </label>
   ),
+}));
+
+// The Fotos de obra card (v2) reads its photos through the query layer.
+vi.mock("@/lib/actions/page-data/proyectos-v2-actions", () => ({
+  getProyectoFotos: vi.fn(async () => ({ photos: [], coverDriveFileId: null })),
 }));
 
 // The empty state's Iniciar etapa sheet (#1043) reads these; no test here starts an etapa.
@@ -57,9 +62,10 @@ function renderLayout(overrides: Partial<ResumenVisualLayoutProps> = {}) {
     now: NOW,
     ...overrides,
   };
-  return { props, ...render(<ResumenVisualLayout {...props} />) };
+  return { props, ...renderWithQueryClient(<ResumenVisualLayout {...props} v2={false} />) };
 }
 
+// The pre-v2 layout (v2={false}); the v2 screen is covered by ResumenV2.test.tsx.
 describe("ResumenVisualLayout", () => {
   it("renders hero, three cards, S-curve, next tasks, activity and files", () => {
     renderLayout();
@@ -196,7 +202,7 @@ describe("ResumenVisualLayout", () => {
 
     // The refreshed task numbers carry the new task; the store marks it recent.
     const created = fixtureTaskRow("t-new", { title: "Revisar planos", status: "pendiente" });
-    rerender(<ResumenVisualLayout {...props} summary={numbers([...TASK_ROWS, { ...created, createdAt: "2026-11-06T17:00:00.000Z" }])} recentIds={["t-new"]} />);
+    rerender(<ResumenVisualLayout {...props} v2={false} summary={numbers([...TASK_ROWS, { ...created, createdAt: "2026-11-06T17:00:00.000Z" }])} recentIds={["t-new"]} />);
     const next = screen.getByRole("region", { name: "Lo que sigue" });
     const first = within(next).getAllByRole("link").find((a) => a.getAttribute("href")?.startsWith("/tareas?tarea="))!;
     expect(first.getAttribute("href")).toBe("/tareas?tarea=t-new");

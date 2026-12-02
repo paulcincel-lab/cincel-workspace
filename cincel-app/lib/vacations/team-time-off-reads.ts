@@ -16,6 +16,7 @@ import {
 import { getTimeTrackingSettings } from "@/lib/time-tracking/settings";
 import type { AbsenceType } from "@/lib/types/vacations-v2";
 import { canDecideUnderApprover } from "@/lib/vacations/approvers";
+import { loadRoutes } from "@/lib/vacations/approver-routing";
 import { monthRange } from "@/lib/vacations/balance";
 import { loadPersonBalances } from "@/lib/vacations/person-balances";
 import { vacationsToday } from "@/lib/vacations/reads";
@@ -88,8 +89,19 @@ export async function readTeamTimeOff(user: AuthenticatedUser, month: string): P
     .map((t, index) => ({ id: t.id, name: t.name, colorSlot: typeColorSlot(index) }))
     .filter((t) => viewer.canDecide || visibleTypeIds.has(t.id));
 
+  // Under "lider_directo" the queue holds only the requests routed to the viewer.
+  let routedRows = queueRows;
+  if (viewer.canDecide && policy.approval.approver === "lider_directo") {
+    const routeOf = await loadRoutes(queueRows.map((r) => r.staffId));
+    routedRows = queueRows.filter((r) =>
+      canDecideUnderApprover(policy.approval.approver, user.access, {
+        actorId: user.member.id,
+        route: routeOf(r.staffId, r.status === "en_segunda_revision" ? "second" : "first"),
+      }),
+    );
+  }
   const queue = viewer.canDecide && canDecideUnderApprover(policy.approval.approver, user.access)
-    ? await buildQueue({ viewer, queueRows, types, people, policy, workDays: settings.workDays, holidays: calendarHolidays })
+    ? await buildQueue({ viewer, queueRows: routedRows, types, people, policy, workDays: settings.workDays, holidays: calendarHolidays })
     : [];
 
   return {

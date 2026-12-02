@@ -57,6 +57,8 @@ export const MemberEditorInputSchema = z.object({
   staffId: UuidSchema.nullable(),
   staff: MemberStaffInputSchema,
   profile: MemberProfileInputSchema,
+  /** Líder directo (`staff.leader_id`): admin-only; null clears it, left out keeps it. */
+  leaderId: UuidSchema.nullable().optional(),
   /** The manual puestos. Left out for Google-managed staff (Workspace sets them). */
   positionIds: UuidArraySchema.optional(),
   /** Left out when the viewer can't change access or the person signs in with Google. */
