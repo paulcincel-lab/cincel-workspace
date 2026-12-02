@@ -20,9 +20,6 @@ vi.mock("@/lib/repositories/browser-state-repository", () => ({
   removeStorage: vi.fn(),
   readJsonStorage: vi.fn((_key: string, fallback: unknown) => fallback),
 }));
-vi.mock("@/components/shell/EstiloSwitch", () => ({
-  EstiloSwitch: () => <div data-testid="estilo-switch" />,
-}));
 vi.mock("@/components/widgets/EtapaBadge", () => ({
   EtapaBadge: ({ etapa }: { etapa: { name: string } }) => <span data-testid="etapa-chip">{etapa.name}</span>,
 }));
@@ -128,19 +125,12 @@ describe("ProjectTabs", () => {
     expect(screen.queryByText(/Entrega final/)).toBeNull();
   });
 
-  it("keeps the ?estilo= override on the back link", () => {
+  it("links back to /proyectos and renders no style switch", () => {
     window.history.replaceState(null, "", "/proyectos/p1?estilo=visual");
     renderTabs();
-    expect(screen.getByRole("link", { name: "← Proyectos" }).getAttribute("href")).toBe("/proyectos?estilo=visual");
+    expect(screen.getByRole("link", { name: "← Proyectos" }).getAttribute("href")).toBe("/proyectos");
+    expect(screen.queryByRole("radiogroup", { name: /estilo/i })).toBeNull();
     window.history.replaceState(null, "", "/");
-  });
-
-  it("renders EstiloSwitch only when asked", () => {
-    renderTabs();
-    expect(screen.queryByTestId("estilo-switch")).toBeNull();
-    cleanup();
-    renderTabs({ showEstilo: true });
-    expect(screen.getByTestId("estilo-switch")).toBeTruthy();
   });
 
   describe("Eliminar proyecto (#1050)", () => {

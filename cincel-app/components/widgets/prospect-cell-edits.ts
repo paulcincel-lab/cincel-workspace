@@ -19,7 +19,7 @@ import {
 import type { ActionResult } from "@/lib/types/schedule";
 
 /**
- * Inline edits of the Prospectos Analítico table (#1211): Estado and Próximo
+ * Inline edits of the Prospectos table (#1211): Estado and Próximo
  * paso. Each commit patches every cached `qk.proyectos.prospectos(f)` first
  * (the counts and the potential value follow), saves through
  * `updateProspectAction` and puts the cache back when the server refuses; the

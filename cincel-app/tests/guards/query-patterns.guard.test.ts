@@ -55,18 +55,11 @@ describe("query patterns (#1051)", () => {
     expect(tab).not.toMatch(/proyectoTareasOptions\(/);
     // Mi espacio's closed tasks page on the server; no `fetchMyTasksAction` full read.
     expect(read("lib/query/options/mi-espacio.ts")).not.toMatch(/fetchMyTasksAction/);
-    // Proyectos · Analítico rows: server order, one request for "Expandir todo".
-    const rows = read("components/widgets/ProjectAnaliticoTasks.tsx");
-    expect(rows).toMatch(/tareasListInfiniteOptions\(/);
-    expect(rows).not.toMatch(/sortByDueDate/);
-    expect(read("components/widgets/ProjectsAnaliticoLayout.tsx")).toMatch(/prefetchTareasListFirstPages\(/);
-    // Resumen: server task numbers, and "Tareas por etapa" pages per group.
-    for (const file of ["components/widgets/ResumenVisualLayout.tsx", "components/proyectos/ProjectSummary.tsx", "components/widgets/ResumenEsencialLayout.tsx"]) {
+    // Resumen: the server's task numbers, never the project's task list.
+    for (const file of ["components/proyectos/ProjectResumenView.tsx", "components/proyectos/ProjectSummary.tsx"]) {
       expect(read(file)).not.toMatch(/proyectoTareasOptions|etapaProgress\(tasks|nextTasks\(/);
     }
-    const resumen = read("components/widgets/ResumenAnaliticoLayout.tsx");
-    expect(resumen).toMatch(/proyectoResumenSummaryOptions\(/);
-    expect(resumen).toMatch(/tareasListInfiniteOptions\(/);
+    expect(read("components/proyectos/ProjectResumenView.tsx")).toMatch(/proyectoResumenSummaryOptions\(/);
     expect(read("app/(staff)/proyectos/[id]/page.tsx")).toMatch(/proyectoResumenSummaryOptions\(/);
   });
 });

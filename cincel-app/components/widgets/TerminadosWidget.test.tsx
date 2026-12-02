@@ -10,9 +10,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { StyleProvider } from "@/components/shell/StyleProvider";
 import type { TerminadoRow } from "@/lib/types/proyectos-v2";
-import type { PresentationStyle } from "@/lib/types/redesign";
 
 import { TerminadosWidget, entregaLabel, type TerminadosWidgetProps } from "./TerminadosWidget";
 
@@ -83,12 +81,8 @@ function props(over: Partial<TerminadosWidgetProps> = {}): TerminadosWidgetProps
   };
 }
 
-function renderIn(style: PresentationStyle, p: TerminadosWidgetProps) {
-  return render(
-    <StyleProvider style={style} scope="staff">
-      <TerminadosWidget {...p} />
-    </StyleProvider>,
-  );
+function renderIn(p: TerminadosWidgetProps) {
+  return render(<TerminadosWidget {...p} />);
 }
 
 afterEach(() => cleanup());
@@ -103,8 +97,8 @@ describe("entregaLabel", () => {
 });
 
 describe("TerminadosWidget", () => {
-  it.each(["visual", "esencial", "analitico"] as const)("%s: shows the KPI row and every project", (style) => {
-    renderIn(style, props());
+  it("shows the KPI row and every project", () => {
+    renderIn(props());
     expect(screen.getByText("Terminados")).toBeTruthy();
     expect(screen.getByText("Este año")).toBeTruthy();
     expect(screen.getAllByText("A tiempo").length).toBeGreaterThan(0);
@@ -115,49 +109,49 @@ describe("TerminadosWidget", () => {
   });
 
   it("links each project to its page", () => {
-    renderIn("analitico", props());
+    renderIn(props());
     expect(screen.getByRole("link", { name: "Casa Lomas" }).getAttribute("href")).toBe("/proyectos/p1");
   });
 
   it("Reabrir in the row menu reports the project", async () => {
     const onReabrir = vi.fn();
-    renderIn("analitico", props({ onReabrir }));
+    renderIn(props({ onReabrir }));
     fireEvent.click(screen.getByRole("button", { name: "Acciones de «Casa Lomas»" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Reabrir" }));
     expect(onReabrir).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }));
   });
 
   it("has no row menu when the viewer cannot reopen", () => {
-    renderIn("analitico", props({ onReabrir: undefined }));
+    renderIn(props({ onReabrir: undefined }));
     expect(screen.queryByRole("button", { name: /^Acciones de/ })).toBeNull();
   });
 
   it("Incluir cancelados reports the switch", () => {
     const onIncluirCanceladosChange = vi.fn();
-    renderIn("visual", props({ onIncluirCanceladosChange }));
+    renderIn(props({ onIncluirCanceladosChange }));
     fireEvent.click(screen.getByRole("switch", { name: "Incluir cancelados" }));
     expect(onIncluirCanceladosChange).toHaveBeenCalledWith(true);
   });
 
   it("the search reports what is typed", () => {
     const onQueryChange = vi.fn();
-    renderIn("visual", props({ onQueryChange }));
+    renderIn(props({ onQueryChange }));
     fireEvent.change(screen.getByLabelText("Buscar proyecto terminado"), { target: { value: "lomas" } });
     expect(onQueryChange).toHaveBeenCalledWith("lomas");
   });
 
   it("Cargar más asks for the next page only while there is one", () => {
     const onLoadMore = vi.fn();
-    const { unmount } = renderIn("analitico", props({ hasMore: true, onLoadMore }));
+    const { unmount } = renderIn(props({ hasMore: true, onLoadMore }));
     fireEvent.click(screen.getByRole("button", { name: /Cargar más/ }));
     expect(onLoadMore).toHaveBeenCalledTimes(1);
     unmount();
-    renderIn("analitico", props({ hasMore: false }));
+    renderIn(props({ hasMore: false }));
     expect(screen.queryByRole("button", { name: /Cargar más/ })).toBeNull();
   });
 
   it("shows the empty state with no projects", () => {
-    renderIn("visual", props({ rows: [] }));
+    renderIn(props({ rows: [] }));
     expect(screen.getByText("Aún no hay proyectos terminados")).toBeTruthy();
   });
 });

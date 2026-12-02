@@ -161,7 +161,7 @@ test.describe("Proyectos · datos de administración ocultos para no administrad
       };
 
       await test.step("Proyectos", async () => {
-        await other.goto(`${BASE_URL}/proyectos?estilo=analitico&q=${encodeURIComponent(name)}`, { waitUntil: "domcontentloaded" });
+        await other.goto(`${BASE_URL}/proyectos?q=${encodeURIComponent(name)}`, { waitUntil: "domcontentloaded" });
         await expect(other.getByRole("link", { name, exact: true }).first()).toBeVisible({ timeout: 30_000 });
         await hidden("/proyectos");
       });

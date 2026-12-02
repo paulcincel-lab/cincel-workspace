@@ -1,25 +1,25 @@
 "use client";
 
 import { useId } from "react";
-import Link from "next/link";
 
+import { EmptyState } from "@/components/shell/EmptyState";
+import { PersonCell, ProjectCell, ProjectTable, type ProjectTableColumn } from "@/components/proyectos/ProjectTable";
 import { KpiRow } from "@/components/v2/layout/KpiRow";
+import { Badge } from "@/components/ui/shadcn/badge";
+import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/shadcn/select";
 import { Switch } from "@/components/ui/shadcn/switch";
-import { ProjectThumb } from "@/components/widgets/ProjectThumb";
-import { RecordTable } from "@/components/widgets/RecordTable";
+import { ProgressBar } from "@/components/widgets/ProgressBar";
 import type { TableRowAction } from "@/components/widgets/table-rows";
+import { formatShortDate } from "@/lib/proyectos-v2/prospectos";
 import type { TerminadoRow, TerminadosKpis } from "@/lib/types/proyectos-v2";
-import type { RecordColumn } from "@/lib/types/widgets";
 
 /**
  * The Terminados section's body (#1209, plan P5): the KPI row (Terminados,
  * Este año, A tiempo, Con retraso), the filters and the list of closed
- * projects. The list is `RecordTable`, so the Estilo picks its markup (Visual
- * rows in a card, Esencial plain list, Analítico dense table) with no
- * per-style code here. "Reabrir" lives in each row's ⋯ menu and "Cargar más"
- * asks for the next cursor page.
+ * projects. The list is the same `ProjectTable` as En proceso. "Reabrir"
+ * lives in each row's ⋯ menu and "Cargar más" asks for the next cursor page.
  */
 export type TerminadosWidgetProps = {
   rows: TerminadoRow[];
@@ -61,43 +61,58 @@ export function entregaLabel(row: Pick<TerminadoRow, "status" | "deliveredOnTime
   return "";
 }
 
-const COLUMNS: RecordColumn[] = [
-  { key: "name", label: "Proyecto", fill: true, minWidth: 220 },
-  { key: "responsable", label: "Responsable", width: 160 },
-  { key: "closedAt", label: "Cerrado", format: "date", width: 120 },
-  { key: "progress", label: "Avance final", format: "percent", align: "right", mono: true, width: 120 },
-  { key: "entrega", label: "Entrega", width: 130 },
-];
+export const TERMINADOS_TABLE_LABEL = "Proyectos terminados";
+export const TERMINADOS_LOAD_MORE = "Cargar más";
 
-function toRecord(row: TerminadoRow): Record<string, unknown> {
-  return {
-    id: row.id,
-    name: row.name,
-    clientName: row.clientName,
-    coverUrl: row.coverUrl,
-    responsable: row.managerName,
-    closedAt: row.closedAt,
-    progress: row.finalProgressPct,
-    entrega: entregaLabel(row),
-  };
-}
+const COLUMNS: ProjectTableColumn<TerminadoRow>[] = [
+  {
+    key: "project",
+    header: "Proyecto",
+    className: "min-w-56",
+    cell: (row) => <ProjectCell id={row.id} name={row.name} client={row.clientName} coverUrl={row.coverUrl} />,
+  },
+  {
+    key: "progress",
+    header: "Avance final",
+    className: "min-w-40",
+    cell: (row) =>
+      row.finalProgressPct === null ? (
+        <span className="text-muted-foreground">—</span>
+      ) : (
+        <ProgressBar value={row.finalProgressPct} label={`Avance final de ${row.name}`} />
+      ),
+  },
+  {
+    key: "manager",
+    header: "Responsable",
+    cell: (row) => <PersonCell person={row.managerId && row.managerName ? { id: row.managerId, name: row.managerName } : null} />,
+  },
+  {
+    key: "closedAt",
+    header: "Cerrado",
+    cell: (row) => <span className="font-mono text-xs">{formatShortDate(row.closedAt)}</span>,
+  },
+  {
+    key: "entrega",
+    header: "Entrega",
+    cell: (row) => {
+      const label = entregaLabel(row);
+      return label ? <Badge variant="outline">{label}</Badge> : <span className="text-muted-foreground">—</span>;
+    },
+  },
+];
 
 export function TerminadosWidget(props: TerminadosWidgetProps) {
   const searchId = useId();
   const switchId = useId();
-  const byId = new Map(props.rows.map((row) => [row.id, row]));
-  const data = { tableId: "proyectos-terminados", columns: COLUMNS, rows: props.rows.map(toRecord) };
   const responsableItems = [
     { value: ALL, label: TERMINADOS_ALL_RESPONSABLES },
     ...props.responsables.map((r) => ({ value: r.id, label: r.name })),
   ];
 
-  const rowActions = props.onReabrir
-    ? (record: Record<string, unknown>): TableRowAction[] => {
-        const row = byId.get(String(record.id));
-        if (!row) return [];
-        return [{ id: "reabrir", label: TERMINADOS_REABRIR_LABEL, onSelect: () => props.onReabrir?.(row) }];
-      }
+  const { onReabrir } = props;
+  const rowActions = onReabrir
+    ? (row: TerminadoRow): TableRowAction[] => [{ id: "reabrir", label: TERMINADOS_REABRIR_LABEL, onSelect: () => onReabrir(row) }]
     : undefined;
 
   return (
@@ -151,31 +166,25 @@ export function TerminadosWidget(props: TerminadosWidgetProps) {
           </label>
         </div>
       </div>
-      <RecordTable
-        data={data}
-        emptyState={{ title: TERMINADOS_EMPTY_TITLE, description: TERMINADOS_EMPTY_DESCRIPTION }}
-        renderCell={(key, record) => {
-          if (key !== "name") return undefined;
-          const name = String(record.name);
-          return (
-            <span className="flex min-w-0 items-center gap-3">
-              <ProjectThumb name={name} src={(record.coverUrl as string | null) ?? null} />
-              <span className="flex min-w-0 flex-col">
-                <Link href={`/proyectos/${String(record.id)}`} className="truncate font-medium text-foreground hover:underline">
-                  {name}
-                </Link>
-                {record.clientName ? (
-                  <span className="truncate text-[12.5px] text-muted-foreground">{String(record.clientName)}</span>
-                ) : null}
-              </span>
-            </span>
-          );
-        }}
-        rowMenu={rowActions ? { rowActions, getRowLabel: (record) => String(record.name) } : undefined}
-        hasMore={props.hasMore}
-        loadingMore={props.loadingMore}
-        onEndReached={props.onLoadMore}
-      />
+      {props.rows.length === 0 ? (
+        <EmptyState title={TERMINADOS_EMPTY_TITLE} description={TERMINADOS_EMPTY_DESCRIPTION} />
+      ) : (
+        <ProjectTable<TerminadoRow>
+          label={TERMINADOS_TABLE_LABEL}
+          columns={COLUMNS}
+          rows={props.rows}
+          getRowId={(row) => row.id}
+          getRowLabel={(row) => row.name}
+          rowActions={rowActions}
+        />
+      )}
+      {props.hasMore ? (
+        <div className="flex justify-center">
+          <Button type="button" variant="outline" size="sm" disabled={props.loadingMore} onClick={props.onLoadMore}>
+            {props.loadingMore ? "Cargando…" : TERMINADOS_LOAD_MORE}
+          </Button>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -14,8 +14,16 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/actions/projects-actions", () => ({
   updateProjectAction: vi.fn(),
   setProjectCurrentEtapaAction: vi.fn(),
+  setProjectStatusAction: vi.fn(),
+  archiveProjectAction: vi.fn(),
+  deleteProjectAction: vi.fn(),
+  restoreProjectAction: vi.fn(),
 }));
-vi.mock("@/lib/actions/page-data/proyectos-actions", () => ({ getProyectosPageData: vi.fn() }));
+vi.mock("@/lib/actions/page-data/proyectos-actions", () => ({
+  getProyectosPageData: vi.fn(),
+  getProjectDeletePreview: vi.fn(() => new Promise(() => {})),
+  getDeletedProjects: vi.fn(async () => []),
+}));
 vi.mock("@/lib/actions/page-data/catalog-actions", () => ({
   fetchCatalogContacts: vi.fn(async () => [{ id: "c1", name: "Familia Gómez", type: "cliente" }]),
   fetchCatalogStaff: vi.fn(async () => [{ id: "s1", name: "Ana López" }]),
@@ -41,23 +49,35 @@ vi.mock("@/lib/etapas/compat", () => {
 
 import type { ReactElement } from "react";
 
-import { StyleProvider } from "@/components/shell/StyleProvider";
 import type { ProyectosPageData } from "@/lib/loaders/proyectos";
 import { qk } from "@/lib/query/keys";
+import type { TerminadosPageData } from "@/lib/types/proyectos-v2";
 import { createTestQueryClient, renderWithQueryClient } from "@/lib/query/test-utils";
-import { useProyectosDashboard } from "@/lib/stores/proyectos-dashboard-store";
-import type { PresentationStyle } from "@/lib/types/redesign";
 import { THEME_IDS } from "@/lib/ui/themes";
 
 import { ProjectsPortfolio } from "./ProjectsPortfolio";
-import { ProjectsEsencialLayout } from "@/components/widgets/ProjectsEsencialLayout";
-import { ProjectsVisualLayout } from "@/components/widgets/ProjectsVisualLayout";
-import { ProjectsAnaliticoLayout } from "@/components/widgets/ProjectsAnaliticoLayout";
-import { THEME_PRESETS } from "@/lib/ui/themes";
-import { contrastRatio } from "@/lib/ui/contrast";
-import { TINT_PERCENT, compositeOver, mixOklab, requireColor } from "@/lib/ui/tints";
-import type { TokenName } from "@/lib/types/redesign";
 import { PORTFOLIO, PROJECTS, portfolioPageData } from "./projects-portfolio.fixtures";
+
+const TERMINADOS: TerminadosPageData = {
+  rows: [
+    {
+      id: "p-cerrado",
+      name: "Casa Antigua",
+      status: "completado",
+      closedAt: "2026-10-12",
+      finalProgress: 100,
+      coverUrl: null,
+      managerId: "s1",
+      managerName: "Ana López",
+      clientName: "Familia Soto",
+      projectKind: "residencial",
+      finalProgressPct: 100,
+      deliveredOnTime: true,
+    },
+  ],
+  kpis: { total: 1, thisYear: 1, onTime: 1, late: 0 },
+  nextCursor: null,
+};
 
 /** Renders `ui` over a seeded `qk.proyectos.list()` (and admin catalogs), as the page's hydration leaves it. */
 function renderSeeded(ui: ReactElement, patch: Partial<ProyectosPageData> = {}) {
@@ -76,12 +96,12 @@ function renderSeeded(ui: ReactElement, patch: Partial<ProyectosPageData> = {}) 
     from: "2026-10-31",
     to: "2026-11-30",
   });
+  client.setQueryData(qk.proyectos.terminados({ q: "", responsable: null, incluirCancelados: false }), TERMINADOS);
   client.setQueryData(qk.catalog.contacts("cliente"), [{ id: "c1", name: "Familia Gómez", type: "cliente" }]);
   client.setQueryData(qk.catalog.staff(), [{ id: "s1", name: "Ana López" }]);
   return renderWithQueryClient(ui, { client });
 }
 
-const STYLES: PresentationStyle[] = ["visual", "esencial", "analitico"];
 const MODES = ["light", "dark"] as const;
 
 async function seriousViolations(container: HTMLElement) {
@@ -116,254 +136,85 @@ function setTheme(theme: string, mode: "light" | "dark") {
   document.documentElement.classList.toggle("dark", mode === "dark");
 }
 
+/** The list with a support team and a delivery date on the first project, so every cell renders. */
+const WITH_TEAM: Partial<ProyectosPageData> = {
+  projects: PROJECTS.map((p, i) =>
+    i === 0
+      ? {
+          ...p,
+          endDate: "2026-12-20",
+          coverUrl: "/api/proyectos/p-lomas/cover",
+          supportTeam: {
+            members: [
+              { id: "s3", name: "Marta Ruiz" },
+              { id: "s4", name: "Pedro Sola" },
+            ],
+            count: 6,
+          },
+        }
+      : p,
+  ),
+};
+
 describe("Proyectos list accessibility", () => {
   for (const theme of THEME_IDS) {
     for (const mode of MODES) {
-      it(`has no serious axe violations in ${theme} / ${mode} for the three styles`, async () => {
+      it(`has no serious axe violations in ${theme} / ${mode}`, async () => {
         setTheme(theme, mode);
-        for (const style of STYLES) {
-          const { container, unmount } = renderSeeded(
-            <StyleProvider style={style} scope="staff">
-              <ProjectsPortfolio />
-            </StyleProvider>,
-          );
-          expect(await seriousViolations(container)).toEqual([]);
-          unmount();
-        }
+        const { container } = renderSeeded(<ProjectsPortfolio />, WITH_TEAM);
+        expect(await seriousViolations(container)).toEqual([]);
       });
     }
 
     it(`has no serious axe violations in ${theme} for the empty state`, async () => {
       setTheme(theme, "light");
-      const { container } = renderSeeded(
-        <StyleProvider style="visual" scope="staff">
-          <ProjectsPortfolio />
-        </StyleProvider>,
-        { projects: [], portfolio: [] },
-      );
+      const { container } = renderSeeded(<ProjectsPortfolio />, { projects: [], portfolio: [] });
+      expect(await seriousViolations(container)).toEqual([]);
+    });
+
+    it(`has no serious axe violations in ${theme} for Terminados`, async () => {
+      setTheme(theme, "light");
+      nav.params = new URLSearchParams("seccion=terminados");
+      const { container } = renderSeeded(<ProjectsPortfolio />);
       expect(await seriousViolations(container)).toEqual([]);
     });
   }
 
   for (const mode of MODES) {
-    it(`segment toggles and the collapse button are axe clean in ${mode} for the three styles`, async () => {
+    it(`filters, pressed chips and the no-match state are axe clean in ${mode}`, async () => {
       setTheme("azul", mode);
-      for (const style of STYLES) {
-        // A selected etapa (pressed toggle).
-        useProyectosDashboard.getState().selectKpi("diseno");
-        const expanded = renderSeeded(
-          <StyleProvider style={style} scope="staff">
-            <ProjectsPortfolio />
-          </StyleProvider>,
-        );
-        expect(await seriousViolations(expanded.container)).toEqual([]);
-        expanded.unmount();
-
-        // The collapsed strip: only its title and the expand button remain.
-        useProyectosDashboard.getState().setCollapsed("etapaStrip", true);
-        const collapsed = renderSeeded(
-          <StyleProvider style={style} scope="staff">
-            <ProjectsPortfolio />
-          </StyleProvider>,
-        );
-        expect(await seriousViolations(collapsed.container)).toEqual([]);
-        collapsed.unmount();
-        useProyectosDashboard.getState().reset();
-      }
-    });
-  }
-});
-
-describe("Proyectos list accessibility · Esencial (#993)", () => {
-  function renderEsencial(patch: Partial<ProyectosPageData> = {}) {
-    return renderSeeded(
-      <StyleProvider style="esencial" scope="staff">
-        <ProjectsEsencialLayout />
-      </StyleProvider>,
-      patch,
-    );
-  }
-
-  for (const mode of MODES) {
-    it(`Esencial has no serious or critical axe violations (${mode})`, async () => {
-      setTheme("azul", mode);
-      const listed = renderEsencial();
-      expect(await seriousViolations(listed.container)).toEqual([]);
-      listed.unmount();
-
-      // A selected pill, a project without etapa and the no-results state.
-      useProyectosDashboard.getState().selectKpi("diseno");
-      const selected = renderEsencial({
-        projects: [...PROJECTS, { ...PROJECTS[2], id: "p-sin", name: "Bodega Norte", status: "activo" }],
-      });
-      expect(await seriousViolations(selected.container)).toEqual([]);
-      fireEvent.change(screen.getByLabelText("Buscar proyectos"), { target: { value: "zzz" } });
-      expect(await seriousViolations(selected.container)).toEqual([]);
-      selected.unmount();
-      useProyectosDashboard.getState().reset();
-
-      const empty = renderEsencial({ projects: [], portfolio: [] });
-      expect(await seriousViolations(empty.container)).toEqual([]);
-      empty.unmount();
-    });
-  }
-
-  it("pill group is a labelled radiogroup", () => {
-    renderEsencial();
-    const group = screen.getByRole("radiogroup", { name: "Filtrar por etapa" });
-    const radios = within(group).getAllByRole("radio");
-    expect(radios.length).toBeGreaterThan(1);
-    // One tab stop: the checked pill ("Todos" with no selection).
-    expect(radios.filter((r) => r.getAttribute("tabindex") === "0")).toEqual([radios[0]]);
-    expect(radios[0].getAttribute("aria-checked")).toBe("true");
-  });
-
-  it("filter result is announced", () => {
-    const { container } = renderEsencial();
-    const live = container.querySelector('[aria-live="polite"][data-slot="projects-esencial-count"]');
-    expect(live?.textContent).toBe("2 proyectos");
-    fireEvent.click(screen.getByRole("radio", { name: /Diseño/ }));
-    expect(live?.textContent).toBe("1 proyecto");
-    // The reset re-renders the mounted list, so it runs inside act.
-    act(() => useProyectosDashboard.getState().reset());
-  });
-});
-
-describe("Proyectos list accessibility · Analítico (#994)", () => {
-  function renderAnalitico(patch: Partial<ProyectosPageData> = {}) {
-    return renderSeeded(
-      <StyleProvider style="analitico" scope="staff">
-        <ProjectsAnaliticoLayout />
-      </StyleProvider>,
-      patch,
-    );
-  }
-
-  for (const mode of MODES) {
-    it(`Analítico has no serious or critical axe violations (${mode})`, async () => {
-      setTheme("azul", mode);
-      const admin = renderAnalitico({ canSeeAdminData: true, portfolio: PORTFOLIO });
-      expect(await seriousViolations(admin.container)).toEqual([]);
-      admin.unmount();
-
-      // Filters with a pressed etapa, then the no-match state.
       nav.params = new URLSearchParams("etapa=diseno&mostrar=vencidas&pausados=1");
-      const filtered = renderAnalitico();
+      const filtered = renderSeeded(<ProjectsPortfolio />, WITH_TEAM);
       expect(await seriousViolations(filtered.container)).toEqual([]);
       fireEvent.change(screen.getByLabelText("Buscar proyecto"), { target: { value: "zzz" } });
       expect(await seriousViolations(filtered.container)).toEqual([]);
-      filtered.unmount();
-      nav.params = new URLSearchParams();
-
-      const empty = renderAnalitico({ projects: [], portfolio: [] });
-      expect(await seriousViolations(empty.container)).toEqual([]);
-      empty.unmount();
     });
   }
 
-  it("table has caption and scoped headers", () => {
-    const { container } = renderAnalitico();
-    const tables = [...container.querySelectorAll("table")];
-    expect(tables.length).toBeGreaterThan(0);
-    for (const table of tables) {
-      const caption = table.querySelector("caption");
-      const label = table.getAttribute("aria-label") ?? table.getAttribute("aria-labelledby");
-      expect(Boolean(caption?.textContent?.trim()) || Boolean(label)).toBe(true);
-      const headers = [...table.querySelectorAll("thead th")];
-      expect(headers.length).toBeGreaterThan(0);
-      for (const th of headers) expect(th.getAttribute("scope")).toBe("col");
-    }
-    // No "Ir a etapa" anchors (#1042): each project row has a named expand toggle instead.
-    expect(screen.queryByRole("navigation", { name: "Ir a etapa" })).toBeNull();
-    const toggle = screen.getByRole("button", { name: "Tareas de «Casa Lomas»" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    // The etapa bar's segments are pressed toggles.
-    const legend = screen.getByRole("list", { name: "Filtrar por etapa" });
-    expect(within(legend).getAllByRole("button").every((b) => b.getAttribute("aria-pressed") === "false")).toBe(true);
+  it("the table has a caption, scoped headers and the En proceso columns", () => {
+    const { container } = renderSeeded(<ProjectsPortfolio />, WITH_TEAM);
+    const table = container.querySelector("table")!;
+    expect(table.querySelector("caption")?.textContent).toBe("Proyectos en proceso");
+    const headers = [...table.querySelectorAll("thead th")];
+    for (const th of headers) expect(th.getAttribute("scope")).toBe("col");
+    expect(headers.map((th) => th.textContent)).toEqual([
+      "Proyecto",
+      "Etapa",
+      "Avance",
+      "Tareas",
+      "Responsable",
+      "Equipo de apoyo",
+      "Entrega",
+      "Acciones",
+    ]);
+    expect(within(table).getByRole("link", { name: "Casa Lomas" }).getAttribute("href")).toBe("/proyectos/p-lomas");
+    expect(within(table).getByRole("progressbar", { name: "Avance de Casa Lomas" })).toBeTruthy();
+    expect(within(table).getByRole("group", { name: "Marta Ruiz, Pedro Sola" })).toBeTruthy();
+    expect(within(table).getByText("+4")).toBeTruthy();
   });
 
-  /** The heat fills (status tint over the card) under their text (status ink). */
-  const HEAT_PAIRS: { fg: string; tint: TokenName }[] = [
-    { fg: "warning-ink", tint: "warning" },
-    { fg: "destructive-ink", tint: "destructive" },
-  ];
-
-  for (const themeId of THEME_IDS) {
-    for (const mode of MODES) {
-      it(`heat cells keep 4.5:1 contrast (${themeId}, ${mode})`, () => {
-        const tokens = THEME_PRESETS[themeId].tokens as Record<string, { light: string; dark: string } | undefined>;
-        const canvas = requireColor(mode === "light" ? "#ffffff" : "#000000");
-        const page = compositeOver(requireColor(tokens.background![mode]), canvas);
-        const card = compositeOver(requireColor(tokens.card![mode]), page);
-        for (const { fg, tint } of HEAT_PAIRS) {
-          // Heat cells paint `bg-tint-<tone>`: the theme's tint token, else the tone mixed into the card.
-          const tintToken = tokens[`tint-${tint}`];
-          const bg = tintToken
-            ? compositeOver(requireColor(tintToken[mode]), card)
-            : compositeOver(mixOklab(requireColor(tokens[tint]![mode]), card, TINT_PERCENT[mode]), card);
-          // `destructive-ink` falls back to `destructive` where a theme has no ink of its own.
-          const ink = tokens[fg] ?? tokens[tint]!;
-          const ratio = contrastRatio(compositeOver(requireColor(ink[mode]), bg), bg);
-          expect(ratio, `${fg} on ${tint} tint`).toBeGreaterThanOrEqual(4.5);
-        }
-      });
-    }
-  }
-});
-
-describe("Proyectos list accessibility · Visual (#992)", () => {
-  function renderVisual(patch: Partial<ProyectosPageData> = {}) {
-    return renderSeeded(
-      <StyleProvider style="visual" scope="staff">
-        <ProjectsVisualLayout />
-      </StyleProvider>,
-      patch,
-    );
-  }
-
-  for (const mode of MODES) {
-    it(`Visual has no serious or critical axe violations (${mode})`, async () => {
-      setTheme("azul", mode);
-      const listed = renderVisual();
-      expect(await seriousViolations(listed.container)).toEqual([]);
-      listed.unmount();
-
-      // A project without etapa, and a viewer who can't create projects.
-      const loose = renderVisual({
-        projects: [...PROJECTS, { ...PROJECTS[2], id: "p-sin", name: "Bodega Norte", status: "activo" }],
-        canCreateProject: false,
-      });
-      expect(await seriousViolations(loose.container)).toEqual([]);
-      loose.unmount();
-
-      const empty = renderVisual({ projects: [], portfolio: [] });
-      expect(await seriousViolations(empty.container)).toEqual([]);
-      empty.unmount();
-    });
-  }
-
-  it("rings and bars expose role img with labels", () => {
-    const { container } = renderVisual();
-    // Casa Lomas: real 62 % (attention ring and its grid card); the summary's average bar.
-    expect(screen.getAllByRole("img", { name: "Avance 62 %" })).toHaveLength(2);
-    expect(screen.getAllByRole("img", { name: "Avance medio 39 %" })).toHaveLength(1);
-    // The stepper only on the attention card.
-    expect(screen.getAllByRole("img", { name: "Etapa actual: Diseño" })).toHaveLength(1);
-    expect(screen.getAllByRole("img", { name: /^Equipo: Ana López, Luis Paz/ }).length).toBeGreaterThan(0);
-    for (const img of container.querySelectorAll('[role="img"]')) expect(img.getAttribute("aria-label")).toBeTruthy();
-  });
-
-  it("project cards are reachable by Tab in reading order", () => {
-    const { container } = renderVisual();
-    const board = container.querySelector<HTMLElement>('[data-slot="project-grid"]')!;
-    const cards = [...board.querySelectorAll<HTMLAnchorElement>('[data-slot="project-card"]')];
-    // By name: plain links, none taken out of the tab order.
-    expect(cards.map((c) => c.dataset.project)).toEqual(["p-lomas", "p-andares"]);
-    for (const card of cards) {
-      expect(card.tagName).toBe("A");
-      expect(card.getAttribute("tabindex")).toBeNull();
-    }
-    // No positive tabindex reorders the board (Base UI buttons carry an explicit tabindex="0").
-    expect(board.querySelectorAll("[tabindex]:not([tabindex='-1']):not([tabindex='0'])")).toHaveLength(0);
+  it("has no Estilo switch", () => {
+    renderSeeded(<ProjectsPortfolio />);
+    expect(screen.queryByRole("radiogroup", { name: /estilo/i })).toBeNull();
   });
 });

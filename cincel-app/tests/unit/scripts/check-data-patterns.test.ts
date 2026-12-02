@@ -215,7 +215,7 @@ export function plain(rows: number[]) {
 }
 `;
     const flagged = ["2 Resumen full task read → proyectoTareasOptions(", '3 Resumen full task read → qk.proyectos.tab(…, "tareas")'];
-    expect(patterns("components/widgets/ResumenAnaliticoLayout.tsx", text)).toEqual(flagged);
+    expect(patterns("components/proyectos/ProjectResumenView.tsx", text)).toEqual(flagged);
     expect(patterns("components/proyectos/ProjectSummary.tsx", text)).toEqual(flagged);
     expect(patterns("app/(staff)/proyectos/[id]/page.tsx", "const rows = await listTaskRows({ projectId: id }, viewer);\n")).toEqual([
       "1 Resumen full task read → listTaskRows(",

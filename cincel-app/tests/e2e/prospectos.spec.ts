@@ -41,7 +41,7 @@ test.describe("Prospectos", () => {
   });
 
   test("the Prospectos tab shows the KPI row and potential value", async ({ page }) => {
-    await page.goto(`${BASE_URL}/proyectos?estilo=analitico&seccion=prospectos`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${BASE_URL}/proyectosseccion=prospectos`, { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("tab", { name: /^Prospectos/ })).toBeVisible({ timeout: 30_000 });
     for (const label of ["En revisión", "Propuesta enviada", "Seguimiento"]) {
       await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
@@ -51,7 +51,7 @@ test.describe("Prospectos", () => {
 
   test("registers a prospect from the quick-add row with the keyboard; it enters En revisión", async ({ page }) => {
     const name = `Prospecto E2E ${RUN_ID}`;
-    await page.goto(`${BASE_URL}/proyectos?estilo=analitico&seccion=prospectos`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${BASE_URL}/proyectosseccion=prospectos`, { waitUntil: "domcontentloaded" });
     const nameInput = page.getByRole("textbox", { name: /^Nombre/ }).first();
     await expect(nameInput).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Entra como En revisión")).toBeVisible();
@@ -72,7 +72,7 @@ test.describe("Prospectos", () => {
   test("edits the Estado inline", async ({ page }) => {
     const name = `Prospecto estado E2E ${RUN_ID}`;
     await seedProspect(name);
-    await page.goto(`${BASE_URL}/proyectos?estilo=analitico&seccion=prospectos&q=${encodeURIComponent(name)}`, {
+    await page.goto(`${BASE_URL}/proyectosseccion=prospectos&q=${encodeURIComponent(name)}`, {
       waitUntil: "domcontentloaded",
     });
     const row = page.getByRole("row").filter({ hasText: name });
@@ -86,7 +86,7 @@ test.describe("Prospectos", () => {
   test("deletes a prospect with a toast and Deshacer restores it", async ({ page }) => {
     const name = `Prospecto borrar E2E ${RUN_ID}`;
     await seedProspect(name);
-    await page.goto(`${BASE_URL}/proyectos?estilo=analitico&seccion=prospectos&q=${encodeURIComponent(name)}`, {
+    await page.goto(`${BASE_URL}/proyectosseccion=prospectos&q=${encodeURIComponent(name)}`, {
       waitUntil: "domcontentloaded",
     });
     const row = page.getByRole("row").filter({ hasText: name });
@@ -109,7 +109,7 @@ test.describe("Prospectos", () => {
   test("promotes a prospect to En proceso keeping its id", async ({ page }) => {
     const name = `Prospecto promover E2E ${RUN_ID}`;
     const id = await seedProspect(name, "seguimiento");
-    await page.goto(`${BASE_URL}/proyectos?estilo=analitico&seccion=prospectos&q=${encodeURIComponent(name)}`, {
+    await page.goto(`${BASE_URL}/proyectosseccion=prospectos&q=${encodeURIComponent(name)}`, {
       waitUntil: "domcontentloaded",
     });
     const row = page.getByRole("row").filter({ hasText: name });
@@ -124,7 +124,7 @@ test.describe("Prospectos", () => {
     await expect(row).toHaveCount(0, { timeout: 15_000 });
     await expect.poll(() => prospectByName(name), { timeout: 15_000 }).toMatchObject({ id, status: "activo" });
 
-    await page.goto(`${BASE_URL}/proyectos?estilo=analitico&seccion=en_proceso&q=${encodeURIComponent(name)}`, {
+    await page.goto(`${BASE_URL}/proyectosseccion=en_proceso&q=${encodeURIComponent(name)}`, {
       waitUntil: "domcontentloaded",
     });
     await expect(page.getByRole("link", { name, exact: true })).toBeVisible({ timeout: 30_000 });
@@ -134,7 +134,7 @@ test.describe("Prospectos", () => {
     const name = `Prospecto aparte E2E ${RUN_ID}`;
     await seedProspect(name);
     for (const seccion of ["en_proceso", "terminados"]) {
-      await page.goto(`${BASE_URL}/proyectos?estilo=analitico&seccion=${seccion}&q=${encodeURIComponent(name)}`, {
+      await page.goto(`${BASE_URL}/proyectosseccion=${seccion}&q=${encodeURIComponent(name)}`, {
         waitUntil: "domcontentloaded",
       });
       await expect(page.getByRole("tab", { name: /^En proceso/ })).toBeVisible({ timeout: 30_000 });

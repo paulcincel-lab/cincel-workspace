@@ -18,15 +18,14 @@ import { parseValueInput } from "@/lib/proyectos-v2/prospectos";
  * fields, Enter adds from any of them.
  */
 export type ProspectQuickAddProps = {
-  /** `row` is a table row (`colSpan` columns); `card` is a block above the cards. */
-  variant: "row" | "card";
-  colSpan?: number;
+  /** Columns the table row spans. */
+  colSpan: number;
   onAdd(draft: { name: string; client: { id: string; name: string } | null; estimatedValueMxn: number | null }): void;
 };
 
 const NO_CLIENT = "none";
 
-export function ProspectQuickAdd({ variant, colSpan = 1, onAdd }: ProspectQuickAddProps): ReactNode {
+export function ProspectQuickAdd({ colSpan, onAdd }: ProspectQuickAddProps): ReactNode {
   const ids = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
@@ -125,9 +124,6 @@ export function ProspectQuickAdd({ variant, colSpan = 1, onAdd }: ProspectQuickA
     </div>
   );
 
-  if (variant === "card") {
-    return <div className="rounded-lg border border-dashed bg-card p-3">{body}</div>;
-  }
   return (
     <TableRow data-slot="quick-add-row">
       <TableCell colSpan={colSpan} className="whitespace-normal">

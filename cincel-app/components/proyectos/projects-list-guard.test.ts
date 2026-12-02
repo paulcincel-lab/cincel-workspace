@@ -12,31 +12,15 @@ import { describe, expect, it } from "vitest";
 const ROOT = join(__dirname, "..", "..");
 const FILES = [
   "components/proyectos/ProjectsPortfolio.tsx",
+  "components/proyectos/ProjectsListView.tsx",
+  "components/proyectos/ProjectTable.tsx",
   "components/proyectos/projects-portfolio-data.ts",
   "app/(staff)/proyectos/page.tsx",
   "app/(staff)/proyectos/loading.tsx",
 ].map((path) => ({ path, text: readFileSync(join(ROOT, path), "utf8") }));
 
-/** Widgets the list composes (FE §4.10.2: `EntityCardGrid` and `DistributionWidget` through these and `ListPage`). */
-const ALLOWED_WIDGETS = new Set([
-  "DistributionStripWidget",
-  "EntityCardFooter",
-  // Estilos kit (#979): the per-style page layout and its shared parts.
-  "PageStyleLayout",
-  "PageHeader",
-  "KpiStrip",
-  "FilterCard",
-  "GroupedTable",
-  "EsencialCard",
-  "EsencialItemRow",
-  "QuickAddRow",
-  // Esencial branch of the list (#993).
-  "ProjectsEsencialLayout",
-  // Analítico branch of the list (#994).
-  "ProjectsAnaliticoLayout",
-  // Visual branch of the list (#992).
-  "ProjectsVisualLayout",
-]);
+/** Widgets the list composes: the page header, the progress bar, the project photo and the row menu, plus the filter and KPI prop types its data module builds. */
+const ALLOWED_WIDGETS = new Set(["PageHeader", "ProgressBar", "ProjectThumb", "RowActionsMenu", "FilterCard", "KpiStrip"]);
 
 describe("Proyectos list composition guard", () => {
   it.each(FILES.map((f) => [f.path, f.text]))("%s does not import StyleView", (_path, text) => {
@@ -61,6 +45,7 @@ describe("Proyectos list composition guard", () => {
 
   it("renders the single view, with no per-Estilo choice", () => {
     const portfolio = FILES.find((f) => f.path.endsWith("ProjectsPortfolio.tsx"))!.text;
+    expect(portfolio).toMatch(/estilo=\{false\}/);
     expect(portfolio).not.toMatch(/PageStyleLayout/);
     expect(portfolio).toMatch(/<ProjectsListView\b/);
     expect(portfolio).not.toMatch(/from "@\/components\/patterns\/ListPage"/);

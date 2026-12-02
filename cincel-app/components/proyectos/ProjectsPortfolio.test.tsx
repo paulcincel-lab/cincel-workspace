@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 
 const nav = vi.hoisted(() => ({
   params: new URLSearchParams(),
@@ -16,7 +16,6 @@ vi.mock("next/navigation", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 // The section tabs, Terminados and Prospectos have their own tests.
 vi.mock("./ProjectsSections", () => ({ ProjectsSections: () => null }));
-vi.mock("./ProyectosTerminados", () => ({ ProyectosTerminados: () => <div data-testid="section-terminados" /> }));
 vi.mock("./ProspectosSection", () => ({ ProspectosSection: () => <div data-testid="section-prospectos" /> }));
 // The page prefetches `qk.proyectos.list()`; a client call here would be a bug.
 const pageData = vi.hoisted(() => ({ getProyectosPageData: vi.fn() }));
@@ -37,36 +36,20 @@ vi.mock("@/lib/etapas/compat", () => ({
   etapaColorVar: (key: string) => `var(--chart-${key === "presale" ? 1 : key === "diseno" ? 2 : 3})`,
 }));
 
-// Each layout and the dialog have their own tests; here the layouts only show which one the Estilo picked
-// and hand over their "Nuevo proyecto" callback.
-const layouts = vi.hoisted(() => ({ onNewProject: null as (() => void) | null }));
-vi.mock("@/components/widgets/ProjectsVisualLayout", () => ({
-  ProjectsVisualLayout: (props: { onNewProject?(): void }) => {
-    layouts.onNewProject = props.onNewProject ?? null;
-    return <div data-testid="layout-visual" />;
-  },
-}));
-vi.mock("@/components/widgets/ProjectsEsencialLayout", () => ({
-  ProjectsEsencialLayout: (props: { onNewProject?(): void }) => {
-    layouts.onNewProject = props.onNewProject ?? null;
-    return <div data-testid="layout-esencial" />;
-  },
-}));
-vi.mock("@/components/widgets/ProjectsAnaliticoLayout", () => ({
-  ProjectsAnaliticoLayout: (props: { onNewProject?(): void }) => {
-    layouts.onNewProject = props.onNewProject ?? null;
-    return <div data-testid="layout-analitico" />;
+// The list has its own tests; here it only shows which section was picked and hands over its "Nuevo proyecto" callback.
+const list = vi.hoisted(() => ({ onNewProject: null as (() => void) | null }));
+vi.mock("./ProjectsListView", () => ({
+  ProjectsListView: (props: { section: string; onNewProject(): void }) => {
+    list.onNewProject = props.onNewProject;
+    return <div data-testid={`list-${props.section}`} />;
   },
 }));
 
-import { StyleProvider } from "@/components/shell/StyleProvider";
 import type { ProyectosPageData } from "@/lib/loaders/proyectos";
 import { qk } from "@/lib/query/keys";
 import { proyectosPageOptions } from "@/lib/query/options/proyectos";
 import { prefetch } from "@/lib/query/server";
 import { createTestQueryClient, hydrationRoundtrip, renderWithQueryClient } from "@/lib/query/test-utils";
-import { useProyectosDashboard } from "@/lib/stores/proyectos-dashboard-store";
-import type { PresentationStyle } from "@/lib/types/redesign";
 
 import { ProjectsPortfolio } from "./ProjectsPortfolio";
 import { PORTFOLIO, PROJECTS, ETAPAS, portfolioPageData } from "./projects-portfolio.fixtures";
@@ -80,19 +63,11 @@ import {
   etapaSteps,
 } from "./projects-portfolio-data";
 
-/**
- * Renders the portfolio over a seeded `qk.proyectos.list()`, as the page's
- * hydration leaves it. Analítico by default.
- */
-function renderPortfolio(patch: Partial<ProyectosPageData> = {}, style: PresentationStyle = "analitico") {
+/** Renders the portfolio over a seeded `qk.proyectos.list()`, as the page's hydration leaves it. */
+function renderPortfolio(patch: Partial<ProyectosPageData> = {}) {
   const client = createTestQueryClient();
   client.setQueryData(qk.proyectos.list(), portfolioPageData(patch));
-  return renderWithQueryClient(
-    <StyleProvider style={style} scope="staff">
-      <ProjectsPortfolio />
-    </StyleProvider>,
-    { client },
-  );
+  return renderWithQueryClient(<ProjectsPortfolio />, { client });
 }
 
 beforeEach(() => {
@@ -103,8 +78,7 @@ beforeEach(() => {
   pageData.getProyectosPageData.mockReset().mockResolvedValue(portfolioPageData());
   catalog.fetchCatalogContacts.mockClear();
   catalog.fetchCatalogStaff.mockClear();
-  layouts.onNewProject = null;
-  useProyectosDashboard.getState().reset();
+  list.onNewProject = null;
 });
 
 afterEach(() => {
@@ -118,46 +92,45 @@ describe("ProjectsPortfolio", () => {
     const { client, state } = await hydrationRoundtrip((server) =>
       prefetch(server, proyectosPageOptions(), async () => portfolioPageData()),
     );
-    renderWithQueryClient(
-      <StyleProvider style="analitico" scope="staff">
-        <ProjectsPortfolio />
-      </StyleProvider>,
-      { client, hydrate: state },
-    );
-    expect(screen.getByTestId("layout-visual")).toBeTruthy();
+    renderWithQueryClient(<ProjectsPortfolio />, { client, hydrate: state });
+    expect(screen.getByRole("heading", { name: "Proyectos" })).toBeTruthy();
+    expect(screen.getByTestId("list-en_proceso")).toBeTruthy();
     expect(pageData.getProyectosPageData).not.toHaveBeenCalled();
     expect(catalog.fetchCatalogContacts).not.toHaveBeenCalled();
     expect(catalog.fetchCatalogStaff).not.toHaveBeenCalled();
   });
 
-  it("renders the single view whatever the Estilo", () => {
-    for (const style of ["visual", "esencial", "analitico"] as const) {
-      renderPortfolio({}, style);
-      expect(screen.getByTestId("layout-visual")).toBeTruthy();
-      expect(screen.queryByTestId("layout-esencial")).toBeNull();
-      expect(screen.queryByTestId("layout-analitico")).toBeNull();
-      cleanup();
-    }
+  it("has no Estilo switch: one experience", () => {
+    renderPortfolio();
+    expect(screen.queryByRole("radiogroup", { name: /estilo/i })).toBeNull();
   });
 
-  it.each(["visual", "esencial", "analitico"] as const)("the %s layout's Nuevo proyecto goes to the Nuevo proyecto page", (style) => {
-    renderPortfolio({}, style);
-    act(() => layouts.onNewProject?.());
+  it("Nuevo proyecto, in the header and in the list, goes to the Nuevo proyecto page", () => {
+    renderPortfolio();
+    fireEvent.click(screen.getByRole("button", { name: "Nuevo proyecto" }));
+    expect(nav.push).toHaveBeenCalledWith("/proyectos/nuevo");
+    nav.push.mockClear();
+    act(() => list.onNewProject?.());
     expect(nav.push).toHaveBeenCalledWith("/proyectos/nuevo");
   });
 
-  it("opens Terminados with ?seccion=terminados and hides the layout", () => {
+  it("hides Nuevo proyecto from who cannot create projects", () => {
+    renderPortfolio({ canCreateProject: false });
+    expect(screen.queryByRole("button", { name: "Nuevo proyecto" })).toBeNull();
+  });
+
+  it("opens Terminados with ?seccion=terminados", () => {
     nav.params = new URLSearchParams("seccion=terminados");
     renderPortfolio();
-    expect(screen.getByTestId("section-terminados")).toBeTruthy();
-    expect(screen.queryByTestId("layout-visual")).toBeNull();
+    expect(screen.getByTestId("list-terminados")).toBeTruthy();
+    expect(screen.queryByTestId("list-en_proceso")).toBeNull();
   });
 
   it("opens Prospectos only for who can manage them", () => {
     nav.params = new URLSearchParams("seccion=prospectos");
     renderPortfolio();
     expect(screen.queryByTestId("section-prospectos")).toBeNull();
-    expect(screen.getByTestId("layout-visual")).toBeTruthy();
+    expect(screen.getByTestId("list-en_proceso")).toBeTruthy();
   });
 });
 

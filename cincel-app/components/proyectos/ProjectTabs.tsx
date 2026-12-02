@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { ChevronLeft, Ellipsis, Plus } from "lucide-react";
 
 import {
@@ -12,7 +12,6 @@ import {
 } from "@/components/proyectos/ProjectSectionNav";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { headerSubtitle, projectStatusBadge } from "@/lib/proyectos/resumen-v2";
-import { EstiloSwitch } from "@/components/shell/EstiloSwitch";
 import { Button, buttonVariants } from "@/components/ui/shadcn/button";
 import {
   DropdownMenu,
@@ -49,8 +48,6 @@ export type ProjectTabsProps = {
   counts: { tareas: number; archivos: number; clientes: number };
   /** `portal.manageAccess`, resolved on the server: shows the Clientes tab. */
   canManagePortal: boolean;
-  /** Renders `EstiloSwitch` as the last header action (data tabs: Resumen, Tareas, Cronograma, Archivos). */
-  showEstilo?: boolean;
 };
 
 /** "Nueva tarea" opens the new-task dialog on `/tareas` with the project preset (FE §2.1, §4.5). */
@@ -61,15 +58,6 @@ export function newTaskHref(projectId: string): string {
 /** "Reporte" → the printable Cronograma report. */
 export function reportHref(projectId: string): string {
   return `/proyectos/${encodeURIComponent(projectId)}/cronograma/reporte`;
-}
-
-function subscribeToHistory(onChange: () => void): () => void {
-  window.addEventListener("popstate", onChange);
-  return () => window.removeEventListener("popstate", onChange);
-}
-
-function readEstiloParam(): string | null {
-  return new URLSearchParams(window.location.search).get("estilo");
 }
 
 /** The header's "Más opciones" menu. */
@@ -106,17 +94,17 @@ function ProjectDeleteMenu({ project, children }: { project: { id: string; name:
 }
 
 /**
- * Project header + tabs (Estilos header, redesign FE §3.5), shared by every
- * project tab: back link "← Proyectos" (keeps `?estilo=`), the name, the
+ * Project header + tabs, shared by every project tab: back link
+ * "← Proyectos", the name, the
  * subtitle "{client} · Entrega final: {fecha}" with the status Badge, actions "Nueva
  * tarea" (opens the new-task sheet with the project, only with
- * `activities.canCreateActivity`) and the Estilo switch, then the tabs
+ * `activities.canCreateActivity`), then the tabs
  * (extends `ProjectSectionNav`): Resumen, Tareas, Cronograma, Archivos,
  * Clientes (only with `portal.manageAccess`) and Ficha. On phones (frame
  * `MovilProyecto`) the back link is an icon, the tabs keep Resumen · Tareas ·
  * Archivos and the rest (plus "Reporte") move to "Más opciones".
  */
-export function ProjectTabs({ project, active, counts, canManagePortal, showEstilo = false }: ProjectTabsProps) {
+export function ProjectTabs({ project, active, counts, canManagePortal }: ProjectTabsProps) {
   // The proposal's header (#1213): the status Badge and "Cliente · Entrega final: <fecha>".
   const statusBadge = projectStatusBadge(project.status);
   const subtitle = headerSubtitle(project);
@@ -124,9 +112,7 @@ export function ProjectTabs({ project, active, counts, canManagePortal, showEsti
   // No signed-in user (not yet seeded) means no create permission.
   const canCreate = useMemo(() => (user ? resolveActivitiesCapabilities(user).canCreateActivity : false), [user]);
   const openCreate = () => useNewTaskUi.getState().openNewTask({ projectId: project.id }, "proyecto");
-  // "← Proyectos" keeps the `?estilo=` override of the current URL (none on the server render).
-  const estilo = useSyncExternalStore(subscribeToHistory, readEstiloParam, () => null);
-  const backHref = estilo ? `/proyectos?${new URLSearchParams({ estilo }).toString()}` : "/proyectos";
+  const backHref = "/proyectos";
   const moreLinks = projectSectionLinks(project.id, { showClientes: canManagePortal }).filter(
     (link) => !MOBILE_PROJECT_SECTIONS.includes(link.section)
   );
@@ -185,7 +171,6 @@ export function ProjectTabs({ project, active, counts, canManagePortal, showEsti
                 Nueva tarea
               </Button>
             ) : null}
-            {showEstilo ? <EstiloSwitch /> : null}
           </div>
           {canDeleteProject ? (
             <ProjectDeleteMenu project={project}>{menuItems}</ProjectDeleteMenu>

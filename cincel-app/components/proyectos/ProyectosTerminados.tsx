@@ -74,11 +74,10 @@ function statusInvalidations(id: string) {
 }
 
 /**
- * `/proyectos?seccion=terminados` (#1209, plan P5): closed projects in the
- * three Estilos. The first page is `qk.proyectos.terminados(f)`, prefetched
+ * `/proyectos?seccion=terminados` (#1209, plan P5): closed projects in
+ * the single Proyectos table. The first page is `qk.proyectos.terminados(f)`, prefetched
  * by the page and hovered tab; "Cargar más" opens the next cursor pages as
- * the same query with `cursor` in the key. `estilo` is never in a key, so
- * switching Estilo does not refetch. "Reabrir" moves the project back to En
+ * the same query with `cursor` in the key. "Reabrir" moves the project back to En
  * proceso with an optimistic update and an undo toast.
  */
 export function ProyectosTerminados() {

@@ -13,7 +13,7 @@ import { countProjectTasks } from "@/lib/repositories/tasks-repository";
 import type { ProjectDetail } from "@/lib/types/core";
 
 /** What the Archivos, Clientes and Ficha tabs pass to `ProjectTabs` (everything but `active`). */
-export type ProjectTabShell = Omit<ProjectTabsProps, "active" | "showEstilo"> & { detail: ProjectDetail };
+export type ProjectTabShell = Omit<ProjectTabsProps, "active"> & { detail: ProjectDetail };
 
 /**
  * The project as `viewer` sees it (null when it doesn't exist or is deleted),

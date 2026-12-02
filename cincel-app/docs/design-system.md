@@ -8,7 +8,7 @@ It replaces `COMPONENT-INVENTORY.md`, `COMPONENT-USAGE-GUIDE.md`, `COMPONENT-QUI
 
 - Start from a row below. If the component you need is not listed, add it to the design system and to this catalog in the same PR.
 - Extend an existing component with a prop or a `cva` variant before creating a new one. Plain shadcn, no custom-colored wrappers or `className` reskins.
-- Per-style markup (Visual, Esencial, Analítico) lives only in `components/widgets/*`, through `StyleView`. Pages pass one data shape and never branch on the Estilo.
+- Per-style markup (Visual, Esencial, Analítico) lives only in `components/widgets/*`, through `StyleView`. Pages pass one data shape and never branch on the Estilo. Proyectos is the exception: it has one experience and no Estilos (ADR 0004).
 - Colors come from tokens, never from fixed palette colors or color literals.
 
 ## Tokens
@@ -41,7 +41,7 @@ It replaces `COMPONENT-INVENTORY.md`, `COMPONENT-USAGE-GUIDE.md`, `COMPONENT-QUI
 | KpiTile | `components/v2/layout/KpiRow.tsx` | adds `icon`, `selected`, `href` | All | #1199 |
 | TrendCard | `components/widgets/TrendCard.tsx` | `label`, `value`, `unit`, `changePct`, `points`, `rangeLabel` | Visual, Analítico | #1199 |
 | FilterBar | `components/patterns/FiltersBar.tsx` | `chips`, `selects`, `search` | All | #1200 |
-| ProjectTable | `components/widgets/ProjectsAnaliticoLayout.tsx` over `RecordTable`, with `ProjectThumb`, `AvatarGroup` and `ProgressBar` cells | project, prospect and terminado rows | Analítico (Visual and Esencial through `ProjectsVisualLayout`, `ProjectsEsencialLayout`) | planned in #1208, #1209, #1211 |
+| ProjectTable | `components/proyectos/ProjectTable.tsx` (columns and cells by the caller: `ProjectsListView` for En proceso, `TerminadosWidget` for Terminados), with `ProjectThumb`, `AvatarGroup` and `ProgressBar` cells | project and terminado rows | the one Proyectos list | built in #1208, #1209 |
 | ProgressBar | `components/ui/shadcn/progress.tsx` etapa `tone` variant, `components/v2/status/LoadBar.tsx` | `tone` per etapa slot | All | #1200 |
 | AvatarGroup | shadcn `AvatarGroup` and `AvatarGroupCount` with `PersonAvatar`; chips in `components/widgets/MemberChip.tsx` | overlap, "+N" after 4, `onRemove` | All | #1200 |
 | ProjectThumb | `components/widgets/ProjectThumb.tsx` | `name`, `src`, `priority` | All | #1200 |

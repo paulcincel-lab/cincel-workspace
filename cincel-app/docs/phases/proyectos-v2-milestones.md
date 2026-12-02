@@ -26,7 +26,7 @@ The Proyectos area covers a project's whole life: a **prospecto** that is quick 
 
 | # | Decision | Default |
 |---|----------|---------|
-| P1 | Sections vs Estilos | The section tabs (Prospectos · En proceso · Terminados), the KPI tiles and the trend card sit above `PageStyleLayout` in all three Estilos. The slide's cards/list toggle is the Estilo switch (ADR 0004): Visual = photo cards, Analítico = the slide's table (photo, Equipo de apoyo and Tareas added; today's analytic columns stay, behind column visibility), Esencial = soft cards with a thumbnail. The Estilo switch stays in the header. |
+| P1 | Sections vs Estilos | Superseded (2026-12-02): Proyectos has one experience, the one on the slides and the Cincel design system. The Visual / Esencial / Analítico options are removed from every Proyectos view and the old project screens are gone. The section tabs (Prospectos · En proceso · Terminados), the KPI tiles with the trend card, the filter bar and the project table are the only markup. |
 | P2 | What a prospect is | A `projects` row with status `prospecto`: no Drive folders, no etapa, no tasks until it is promoted. Promotion keeps the same id and history. |
 | P3 | Who sees Prospectos | New capability `canManageProspects`: Administrador and Dirección by default, grantable to a puesto in Ajustes › Permisos. Without it the tab is hidden and the loader returns nothing. |
 | P4 | Deleting a prospect | Soft delete (`deleted_at`) with a "Prospecto borrado · Deshacer" toast for 6 s; no confirmation dialog. Purge works as today. |
@@ -77,7 +77,7 @@ Milestones **#102–#109**, issues **#1197–#1220**, labels `proyectos-v2:0` to
 ### Phase 3: En proceso y Terminados (milestone #105)
 - #1206 [BE]: Proyectos list: sections and counts, portfolio trend, cover URLs, team per row and status actions
 - #1207 [BE]: Cached cover thumbnail route and setting a project's cover photo
-- #1208 [FE]: Proyectos En proceso: section tabs, KPI tiles and trend, photos and team in the three Estilos, row actions
+- #1208 [FE]: Proyectos En proceso: section tabs, KPI tiles and trend, photos and team, row actions
 - #1209 [FE]: Proyectos Terminados section
 
 ### Phase 4: Prospectos (milestone #106)
@@ -118,7 +118,7 @@ Milestones **#102–#109**, issues **#1197–#1220**, labels `proyectos-v2:0` to
 - sparklines as server-rendered SVG; recharts only through `components/widgets/charts/lazy.tsx`;
 - dates through `lib/dates/zoned-formatters.ts`.
 
-**UI.** Tokens only; per-style markup only in `components/widgets/*`; `PageStyleLayout` where a page has Estilos; motion off under `prefers-reduced-motion`; no font weight above 600; axe clean in light and dark; 390 px with no horizontal page scroll; Spanish sentence case; Vitest, typecheck and lint green.
+**UI.** Tokens only; one markup under `/proyectos` (no `StyleView`, `PageStyleLayout` or `useStyle` branch); motion off under `prefers-reduced-motion`; no font weight above 600; axe clean in light and dark; 390 px with no horizontal page scroll; Spanish sentence case; Vitest, typecheck and lint green.
 
 **Backend.** Zod input; `ActionResult` for every user-facing write; role, capability and ownership re-checked in the action; a DB test as a viewer without access for every page-data action; history events for every change a person makes.
 

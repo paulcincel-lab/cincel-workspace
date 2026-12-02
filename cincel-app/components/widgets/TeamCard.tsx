@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/shadcn
 import { TEAM_LOAD_LEVEL_LABEL, type TeamLoadLevel } from "@/lib/types/proyectos-v2";
 
 /**
- * The Responsable row plus "Equipo y carga" from the `TeamLoadWidget` data,
+ * The Responsable row plus "Equipo y carga" from the team load data,
  * with the avatar group and a badge for the load level (plan P10).
  */
 export type TeamCardMember = { staffId: string; name: string; photoUrl?: string | null; loadPct: number | null };

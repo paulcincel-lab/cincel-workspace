@@ -1,6 +1,6 @@
 # Proyectos: guía de uso
 
-Proyectos cubre la vida completa de un proyecto en tres secciones, con pestañas arriba de la lista: Prospectos, En proceso y Terminados. Cada sección muestra sus indicadores y la tendencia de la cartera. El estilo (Visual, Esencial o Analítico) se cambia desde el encabezado.
+Proyectos cubre la vida completa de un proyecto en tres secciones, con pestañas arriba de la lista: Prospectos, En proceso y Terminados. Cada sección muestra sus indicadores y la tendencia de la cartera. Proyectos tiene una sola vista: no hay selector de estilo en esta pantalla.
 
 ## Prospectos
 

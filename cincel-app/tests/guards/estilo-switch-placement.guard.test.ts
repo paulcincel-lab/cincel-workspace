@@ -1,8 +1,7 @@
 /**
  * Estilo switch placement guard: staff pages get the switch from the page
- * header (`components/widgets/PageHeader.tsx`), project pages from
- * `ProjectTabs` (they use tabs, not the page header) and the portal from
- * `PortalStyleSwitch`. No other source file imports `EstiloSwitch`, so a page
+ * header (`components/widgets/PageHeader.tsx`) and the portal from
+ * `PortalStyleSwitch`. Project pages have a single experience and no switch. No other source file imports `EstiloSwitch`, so a page
  * never shows two switches or one in the wrong place.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -14,7 +13,6 @@ const SCANNED_DIRS = ["app", "components", "lib", "hooks"];
 const SWITCH_FILE = "components/shell/EstiloSwitch.tsx";
 const ALLOWED_FILES = new Set([
   "components/widgets/PageHeader.tsx",
-  "components/proyectos/ProjectTabs.tsx",
   "components/portal/PortalStyleSwitch.tsx",
 ]);
 
@@ -56,7 +54,7 @@ function sourceFiles(): string[] {
 }
 
 describe("Estilo switch placement guard", () => {
-  it("EstiloSwitch is imported only by the page header, ProjectTabs and the portal switch", () => {
+  it("EstiloSwitch is imported only by the page header and the portal switch", () => {
     const importers: string[] = [];
     for (const path of sourceFiles()) {
       if (path === SWITCH_FILE || isTestFile(path)) continue;

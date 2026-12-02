@@ -32,7 +32,7 @@ import { PROSPECT_STAGES, PROSPECT_STAGE_LABEL, type ProspectKpis, type Prospect
 /**
  * `/proyectos?seccion=prospectos` (#1211, plan P1 to P4): projects nobody
  * knows will close yet, very quick to register and to delete. Above the
- * Estilo layouts: the KPI tiles (Prospectos, then one per Estado, each
+ * table: the KPI tiles (Prospectos, then one per Estado, each
  * filtering the list) and the potential value trend card. Rows come from one
  * query, `qk.proyectos.prospectos(f)` prefetched by the page; the stage tile
  * and the search filter them on the client, so registering, editing and
@@ -98,9 +98,8 @@ export function ProspectosSection() {
     recentIds: recent,
     edits,
     canEdit: prospectCanEdit,
-    quickAdd: (variant, colSpan) => (
+    quickAdd: (colSpan) => (
       <ProspectQuickAdd
-        variant={variant}
         colSpan={colSpan}
         onAdd={(draft) =>
           mutations.create.mutate({

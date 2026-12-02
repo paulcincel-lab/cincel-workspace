@@ -820,9 +820,6 @@ export type TeamLoadCard = {
   etapaKey: string | null;
 };
 
-/** People of "Equipo y carga" before "+{n}". */
-export const TEAM_LOAD_MAX = 6;
-
 /**
  * The project's team (responsable, coordinación, active miembros, each once)
  * with their load (`teamLoad`) and this project's overdue and blocked counts.

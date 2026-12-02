@@ -6,7 +6,6 @@ import {
   computeKpis,
   filterProspects,
   formatProspectValue,
-  groupByStage,
   parseValueInput,
   patchProspect,
   removeProspect,
@@ -113,14 +112,6 @@ describe("filters and copy", () => {
     expect(filterProspects(rows, "seguimiento", "").map((r) => r.id)).toEqual(["b"]);
     expect(filterProspects(rows, null, "ruiz").map((r) => r.id)).toEqual(["a"]);
     expect(filterProspects(rows, null, "PAZ").map((r) => r.id)).toEqual(["b"]);
-  });
-
-  it("groups by stage in stage order", () => {
-    expect(groupByStage(rows).map((g) => [g.stage, g.rows.length])).toEqual([
-      ["en_revision", 1],
-      ["propuesta_enviada", 0],
-      ["seguimiento", 1],
-    ]);
   });
 
   it("parses the value field", () => {
