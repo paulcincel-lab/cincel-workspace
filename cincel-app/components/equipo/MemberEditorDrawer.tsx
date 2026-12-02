@@ -59,7 +59,11 @@ interface MemberEditorDrawerProps {
   googleAccess?: GoogleAccessState | null;
   /** Administrador only: shows the editable **Fecha de ingreso** field. */
   canEditHireDate?: boolean;
+  /** Administrador only: active staff offered in the **Líder directo** select. */
+  leaderOptions?: { id: string; name: string }[];
 }
+
+const NO_LEADER_VALUE = "__none__";
 
 /** Slide-in modal form for adding or editing a team member. */
 export function MemberEditorDrawer({
@@ -81,6 +85,7 @@ export function MemberEditorDrawer({
   saving = false,
   googleAccess = null,
   canEditHireDate = false,
+  leaderOptions = [],
 }: MemberEditorDrawerProps) {
   const canSave = editingId === null ? teamCapabilities.canCreateCollaborator : teamCapabilities.canEditCollaborator;
 
@@ -89,6 +94,8 @@ export function MemberEditorDrawer({
     () => positionOptions.filter((p) => p.active || draft.positionIds.includes(p.id)).map((p) => p.name),
     [positionOptions, draft.positionIds]
   );
+  // A person cannot lead themself.
+  const leaderChoices = useMemo(() => leaderOptions.filter((o) => o.id !== editingId), [leaderOptions, editingId]);
   const positionIdByName = useMemo(() => new Map(positionOptions.map((p) => [p.name, p.id])), [positionOptions]);
   const positionNameById = useMemo(() => new Map(positionOptions.map((p) => [p.id, p.name])), [positionOptions]);
   const selectedPositionNames = draft.positionIds
@@ -238,6 +245,32 @@ export function MemberEditorDrawer({
                     value={draft.hireDate}
                     onChange={(event) => onChangeDraft((current) => ({ ...current, hireDate: event.target.value }))}
                   />
+                </FormField>
+              ) : null}
+
+              {canEditHireDate ? (
+                <FormField>
+                  <Label className="mb-2 block">Líder directo</Label>
+                  <Select
+                    items={{ [NO_LEADER_VALUE]: "Sin líder", ...Object.fromEntries(leaderChoices.map((o) => [o.id, o.name])) }}
+                    value={draft.leaderId || NO_LEADER_VALUE}
+                    onValueChange={(value) =>
+                      onChangeDraft((current) => ({ ...current, leaderId: value === NO_LEADER_VALUE ? "" : (value as string) }))
+                    }
+                  >
+                    <SelectTrigger className="w-full" aria-label="Líder directo">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_LEADER_VALUE}>Sin líder</SelectItem>
+                      {leaderChoices.map((option) => (
+                        <SelectItem key={option.id} value={option.id}>
+                          {option.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="mt-1 text-xs text-muted-foreground">Aprueba sus solicitudes de ausencia cuando la política lo indica.</p>
                 </FormField>
               ) : null}
 

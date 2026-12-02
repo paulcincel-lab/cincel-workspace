@@ -14,7 +14,7 @@ import { createTestQueryClient, renderWithQueryClient } from "@/lib/query/test-u
 import type { StaffFilesResult } from "@/lib/types/workspace-access";
 
 const state = vi.hoisted(() => ({ signedIn: true, shell: true, files: "ok" as "ok" | "not_found" }));
-const loaders = vi.hoisted(() => ({ loadProyectoShell: vi.fn(), loadProyectoArchivos: vi.fn() }));
+const loaders = vi.hoisted(() => ({ loadProyectoShell: vi.fn(), loadProyectoArchivos: vi.fn(), loadProyectoFotos: vi.fn() }));
 const pageData = vi.hoisted(() => ({ getProyectoShell: vi.fn(), getProyectoArchivosData: vi.fn() }));
 const tabsSeen = vi.hoisted(() => [] as ProjectTabsProps[]);
 
@@ -27,6 +27,9 @@ vi.mock("@/lib/auth/session", () => ({
 vi.mock("@/lib/ui/preferences-server", () => ({ getResolvedAppearance: async () => ({ style: "visual" }) }));
 vi.mock("@/lib/loaders/proyectos-shell", () => ({ loadProyectoShell: loaders.loadProyectoShell }));
 vi.mock("@/lib/loaders/proyectos", () => ({ loadProyectoArchivos: loaders.loadProyectoArchivos }));
+vi.mock("@/lib/loaders/proyectos-v2", () => ({ loadProyectoFotos: loaders.loadProyectoFotos }));
+// Fotos de obra has its own tests; it reads the prefetched fotos query.
+vi.mock("@/components/proyectos/ObraPhotosGallery", () => ({ ObraPhotosGallery: () => <section aria-label="Fotos de obra" /> }));
 vi.mock("@/lib/actions/page-data/proyectos-shell-actions", () => ({ getProyectoShell: pageData.getProyectoShell }));
 vi.mock("@/lib/actions/page-data/proyectos-actions", () => ({ getProyectoArchivosData: pageData.getProyectoArchivosData }));
 vi.mock("@/lib/actions/projects-actions", () => ({ retryProjectFolderAction: vi.fn() }));
@@ -71,6 +74,7 @@ beforeEach(() => {
   Object.assign(state, { signedIn: true, shell: true, files: "ok" });
   tabsSeen.length = 0;
   vi.clearAllMocks();
+  loaders.loadProyectoFotos.mockResolvedValue({ photos: [], coverDriveFileId: null });
   loaders.loadProyectoShell.mockImplementation(async () =>
     state.shell
       ? {
@@ -102,6 +106,8 @@ describe("Archivos tab", () => {
     expect(loaders.loadProyectoShell).toHaveBeenCalledTimes(1);
     expect(loaders.loadProyectoArchivos).toHaveBeenCalledTimes(1);
     expect(loaders.loadProyectoArchivos).toHaveBeenCalledWith(expect.anything(), { id: ID, folderId: null });
+    // The Fotos de obra gallery shows at the root, so its read is prefetched there.
+    expect(loaders.loadProyectoFotos).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("files").textContent).toBe("ok · retry sí");
     expect(tabsSeen.at(-1)).toMatchObject({ active: "archivos", counts: { archivos: 3 } });
     expect(pageData.getProyectoShell).not.toHaveBeenCalled();
@@ -112,6 +118,7 @@ describe("Archivos tab", () => {
     await renderPage({ folder: "cli" });
     expect(loaders.loadProyectoArchivos).toHaveBeenCalledTimes(1);
     expect(loaders.loadProyectoArchivos).toHaveBeenCalledWith(expect.anything(), { id: ID, folderId: "cli" });
+    expect(loaders.loadProyectoFotos).not.toHaveBeenCalled();
     // The shell keeps its Drive-free count until the root is cached.
     expect(tabsSeen.at(-1)).toMatchObject({ counts: { archivos: 0 } });
     expect(pageData.getProyectoArchivosData).not.toHaveBeenCalled();

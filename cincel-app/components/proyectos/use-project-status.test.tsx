@@ -11,7 +11,6 @@ const toastMock = vi.hoisted(() => {
 });
 vi.mock("sonner", () => ({ toast: toastMock }));
 vi.mock("@/lib/actions/projects-actions", () => ({ setProjectStatusAction: vi.fn() }));
-vi.mock("@/lib/proyectos-v2/flags", () => ({ PROYECTOS_SECCIONES_ENABLED: true }));
 
 import { setProjectStatusAction } from "@/lib/actions/projects-actions";
 import type { ProyectosPageData } from "@/lib/loaders/proyectos";

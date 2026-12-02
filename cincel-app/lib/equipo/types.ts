@@ -29,6 +29,8 @@ export type MemberDraft = {
   availability: TeamAvailability;
   /** Fecha de ingreso (YYYY-MM-DD, "" = sin fecha). Only administrators edit it. */
   hireDate: string;
+  /** Líder directo (staff id, "" = sin líder). Only administrators edit it. */
+  leaderId: string;
 };
 
 /**

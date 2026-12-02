@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import axe from "axe-core";
 
 vi.mock("@/lib/actions/staff-actions", () => ({
@@ -21,7 +21,6 @@ vi.mock("@/lib/actions/page-data/catalog-actions", () => ({
 import { ContactEditorSheet, emptyContactDraft } from "@/components/directorio/ContactEditorSheet";
 import { renderWithQueryClient } from "@/lib/query/test-utils";
 import { MemberEditorDrawer } from "@/components/equipo/MemberEditorDrawer";
-import { NewProjectDialog } from "@/components/proyectos/NewProjectDialog";
 import type { TeamCapabilities } from "@/lib/auth/permissions";
 import type { AccessPreviewState, MemberDraft } from "@/lib/equipo/types";
 
@@ -110,6 +109,7 @@ describe("form fields have accessible names", () => {
       capacity: 8,
       availability: "Disponible",
       hireDate: "",
+      leaderId: "",
     } as unknown as MemberDraft;
     render(
       <MemberEditorDrawer
@@ -131,13 +131,6 @@ describe("form fields have accessible names", () => {
       expect(screen.getByLabelText(name)).toBeTruthy();
     }
     expect(screen.getByRole("combobox", { name: "Disponibilidad" })).toBeTruthy();
-    expect(await nameViolations()).toEqual([]);
-  });
-
-  it("Proyectos: Nuevo proyecto", async () => {
-    render(<NewProjectDialog open onOpenChange={() => undefined} onConfirm={async () => undefined} presaleAutoStart />);
-    await waitFor(() => expect(screen.getByLabelText("Nombre del proyecto").tagName).toBe("INPUT"));
-    expect(screen.queryByRole("combobox")).toBeNull();
     expect(await nameViolations()).toEqual([]);
   });
 });

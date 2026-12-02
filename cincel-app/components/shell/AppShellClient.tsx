@@ -8,7 +8,6 @@ import { NewTaskDialogHost } from "@/components/tareas/NewTaskDialogHost";
 import { SidebarInset, SidebarProvider } from "@/components/ui/shadcn/sidebar";
 import type { SidebarSlotNodes } from "@/lib/shell/sidebar-slots";
 import { pageContentClass } from "@/lib/shell/page-padding";
-import { TOPBAR_ENABLED } from "@/lib/proyectos-v2/flags";
 import { isSearchVisible } from "@/lib/shell/visibility";
 import { useShellUi } from "@/lib/stores/shell-ui-store";
 import type { TodayStatus } from "@/lib/types/redesign";
@@ -66,13 +65,12 @@ export function AppShellClient({ children, nav: clientNav, session, today, slots
       <Sidebar
         nav={nav}
         activeKey={activeKey}
-        session={session}
         today={today}
         slots={slots}
       />
       <SidebarInset id="contenido" className="min-w-0">
         <MobileTopBar session={session} today={today} />
-        {TOPBAR_ENABLED ? <TopBar session={session} /> : null}
+        <TopBar session={session} />
         <div className={`flex flex-1 flex-col ${BOTTOM_TABS_CONTENT_CLASS}`}>
           <div data-slot="page-content" className={pageContentClass(pathname)}>
             <OfflineBanner />

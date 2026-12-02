@@ -17,6 +17,7 @@ import { setHireDate } from "@/lib/vacations/person-balances";
 import type { FlowExecutor } from "@/lib/project-flow/db";
 import { flowError } from "@/lib/project-flow/errors";
 import * as positionsRepository from "@/lib/repositories/positions-repository";
+import { setStaffLeader } from "@/lib/repositories/staff-leader-repository";
 import * as staffRepository from "@/lib/repositories/staff-repository";
 import type { EmergencyContact, Staff, StaffDetail, StaffInput, StaffProfile } from "@/lib/types/core";
 import {
@@ -321,6 +322,10 @@ async function saveMemberActionImpl(input: MemberEditorInput): Promise<StaffDeta
   const isAdmin = isAdministratorRole(user.access);
   if (parsed.staffId === null && parsed.staff.hireDate && !isAdmin) throw new Error("FORBIDDEN: hire date");
 
+  // Líder directo: only Administrador sets it; it cannot be the person themself.
+  if (parsed.leaderId !== undefined && !isAdmin) throw new Error("FORBIDDEN: leader");
+  if (parsed.leaderId && parsed.leaderId === parsed.staffId) throw new Error("INVALID: leader");
+
   const fields: StaffInput = {
     name: parsed.staff.name,
     lastName: parsed.staff.lastName,
@@ -364,6 +369,9 @@ async function saveMemberActionImpl(input: MemberEditorInput): Promise<StaffDeta
 
     if (parsed.credential) {
       await staffRepository.setStaffCredential(id, parsed.credential, tx);
+    }
+    if (parsed.leaderId !== undefined) {
+      await setStaffLeader({ staffId: id, leaderId: parsed.leaderId }, user.member.id, tx);
     }
     return id;
   });

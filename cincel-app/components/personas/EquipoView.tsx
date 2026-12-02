@@ -148,6 +148,7 @@ export function EquipoView({ people, emails, counts, canCreate, canAssign, canCr
           googleAccess={editor.editingGoogleAccess}
           canRecheckAccess={isAdministrator}
           canEditHireDate={editor.canEditHireDate}
+          leaderOptions={people.map((p) => ({ id: p.id, name: p.name }))}
         />
       ) : null}
     </div>

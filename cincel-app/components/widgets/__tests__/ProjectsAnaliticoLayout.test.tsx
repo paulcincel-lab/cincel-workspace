@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 const nav = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }));
@@ -51,6 +51,8 @@ vi.mock("@/lib/etapas/compat", () => {
 import { projectOpenTasksFilters } from "@/components/proyectos/projects-portfolio-data";
 import { PORTFOLIO, portfolioPageData } from "@/components/proyectos/projects-portfolio.fixtures";
 import { analiticoTaskRow } from "@/components/tareas/fixtures/analitico-summary";
+import { EXTRA_ANALITICO_COLUMNS, useProyectosColumns } from "@/lib/stores/proyectos-columns-store";
+import { PROYECTOS_PAGE_DESCRIPTION } from "@/lib/proyectos-v2/sections";
 import { StyleProvider } from "@/components/shell/StyleProvider";
 import { ProjectsAnaliticoLayout } from "@/components/widgets/ProjectsAnaliticoLayout";
 import type { ProyectosPageData } from "@/lib/loaders/proyectos";
@@ -85,7 +87,15 @@ function projectLinks(container: HTMLElement): string[] {
 
 /** The Etapa filter chips (the summary bar's legend has buttons with the same names). */
 function etapaChips(): HTMLElement {
-  return screen.getByRole("group", { name: "Etapa" });
+  return screen.getByRole("group", { name: "Filtros" });
+}
+
+/** The Mostrar select: opens it and picks `option`. */
+async function chooseMostrar(option: RegExp): Promise<void> {
+  fireEvent.click(screen.getByRole("combobox", { name: "Mostrar" }));
+  const item = await screen.findByRole("option", { name: option });
+  fireEvent.pointerDown(item, { pointerType: "mouse" });
+  fireEvent.click(item);
 }
 
 /** A project row's expand toggle. */
@@ -114,9 +124,14 @@ afterEach(() => {
 });
 
 describe("ProjectsAnaliticoLayout", () => {
+  // The slide's table opens on its own columns; today's analytic ones sit behind "Columnas".
+  beforeEach(() => {
+    useProyectosColumns.setState({ shown: [...EXTRA_ANALITICO_COLUMNS] });
+  });
+
   it("renders the header, KPIs, the etapa card and the grouped rows", () => {
     const { container } = renderLayout();
-    expect(screen.getByText("Portafolio por proyecto: avance contra plan, carga y retrasos.")).toBeTruthy();
+    expect(screen.getByText(PROYECTOS_PAGE_DESCRIPTION)).toBeTruthy();
     expect(screen.getByText("PROYECTOS ACTIVOS")).toBeTruthy();
     expect(screen.getByRole("region", { name: "Proyectos por etapa" })).toBeTruthy();
     // Two active projects; the paused one only with Incluir pausados.
@@ -124,11 +139,11 @@ describe("ProjectsAnaliticoLayout", () => {
     expect(screen.getByText("Heat: % vencidas > 45 % ámbar, > 60 % rojo · Desv. plan ≤ −5 ámbar, ≤ −8 rojo.")).toBeTruthy();
   });
 
-  it("filters write the URL with router.replace", () => {
-    vi.useFakeTimers();
+  it("filters write the URL with router.replace", async () => {
     const { container } = renderLayout();
 
-    fireEvent.click(screen.getByRole("radio", { name: /Con vencidas/ }));
+    await chooseMostrar(/Con vencidas/);
+    vi.useFakeTimers();
     expect(nav.replace).toHaveBeenLastCalledWith("/proyectos?mostrar=vencidas", { scroll: false });
     expect(projectLinks(container)).toEqual(["/proyectos/p-lomas"]);
 
@@ -141,7 +156,7 @@ describe("ProjectsAnaliticoLayout", () => {
 
     // The search waits for the debounce.
     const calls = nav.replace.mock.calls.length;
-    fireEvent.change(screen.getByLabelText("Buscar proyectos"), { target: { value: "lomas" } });
+    fireEvent.change(screen.getByLabelText("Buscar proyecto"), { target: { value: "lomas" } });
     expect(nav.replace.mock.calls.length).toBe(calls);
     act(() => {
       vi.advanceTimersByTime(300);
@@ -153,7 +168,7 @@ describe("ProjectsAnaliticoLayout", () => {
   it("restores the filters from the URL and ignores unknown values", () => {
     nav.params = new URLSearchParams("mostrar=nada&etapa=presale,inventado&mios=1");
     const { container } = renderLayout();
-    expect(screen.getByRole("radio", { name: /Todos/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("combobox", { name: "Mostrar" }).textContent).toMatch(/Todos/);
     expect(within(etapaChips()).getByRole("button", { name: /^Presale/, pressed: true })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Solo míos/, pressed: true })).toBeTruthy();
     expect(projectLinks(container)).toEqual(["/proyectos/p-andares"]);
@@ -236,9 +251,9 @@ describe("ProjectsAnaliticoLayout", () => {
     ]);
   });
 
-  it("no-match row and Quitar filtros", () => {
+  it("no-match row and Quitar filtros", async () => {
     const { container } = renderLayout();
-    fireEvent.click(screen.getByRole("radio", { name: /Atrasados vs plan/ }));
+    await chooseMostrar(/Atrasados vs plan/);
     fireEvent.click(within(etapaChips()).getByRole("button", { name: /^Presale/, pressed: false }));
     expect(screen.getByText("Ningún proyecto coincide con los filtros.")).toBeTruthy();
     expect(projectLinks(container)).toEqual([]);

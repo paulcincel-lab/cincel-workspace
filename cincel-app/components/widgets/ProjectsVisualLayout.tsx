@@ -20,7 +20,6 @@ import {
   searchProjects,
   summaryTone,
   etapaTone,
-  visualDescription,
   type AttentionProject,
   type PortfolioSummaryCard,
   type EtapaStep,
@@ -39,7 +38,6 @@ import type { TableRowAction } from "@/components/widgets/table-rows";
 import { useDeleteProject } from "@/components/proyectos/use-delete-project";
 import { useProjectStatusActions } from "@/components/proyectos/use-project-status";
 import { coverSrcSet, coverUrlAtWidth } from "@/lib/proyectos-v2/cover-width";
-import { PROYECTOS_SECCIONES_ENABLED } from "@/lib/proyectos-v2/flags";
 import { PROYECTOS_PAGE_DESCRIPTION } from "@/lib/proyectos-v2/sections";
 import type { ProyectosPageData } from "@/lib/loaders/proyectos";
 import { proyectosPageOptions } from "@/lib/query/options/proyectos";
@@ -410,7 +408,7 @@ function VisualPortfolio({ data, onNewProject }: { data: ProyectosPageData; onNe
     <div className="flex min-w-0 flex-col gap-5" data-slot="projects-visual">
       <PageHeader
         title={PROJECTS_TITLE}
-        description={PROYECTOS_SECCIONES_ENABLED ? PROYECTOS_PAGE_DESCRIPTION : visualDescription(listed.length, timeline.items.length)}
+        description={PROYECTOS_PAGE_DESCRIPTION}
         actions={newButton}
       />
 

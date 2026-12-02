@@ -268,15 +268,12 @@ test.describe("Proyecto · Resumen Visual (#995)", () => {
 });
 
 /**
- * Resumen v2 (#1219). Behind `RESUMEN_V2_ENABLED`, which stays off until the
- * performance gate, so it runs only with `E2E_PROYECTOS_V2=1`. The photo
+ * Resumen v2 (#1219). The photo
  * upload talks to Drive, so it also needs `E2E_DRIVE=1` (dev site only).
  */
-const V2 = process.env.E2E_PROYECTOS_V2 === "1";
 const DRIVE = process.env.E2E_DRIVE === "1";
 
 test.describe("Proyecto · Resumen v2", () => {
-  test.skip(!V2, "needs the Proyectos v2 flags on (E2E_PROYECTOS_V2=1)");
 
   test.beforeEach(async ({ page }) => {
     await seedAuth(page);

@@ -37,6 +37,7 @@ vi.mock("./TimeClock", () => ({
   TimeClock: ({ variant }: { variant?: string }) => <div data-testid="time-clock" data-variant={variant} />,
 }));
 vi.mock("./AvatarMenu", () => ({
+  avatarMenuLinks: () => [],
   AvatarMenu: ({ session }: { session: { name: string } }) => (
     <button type="button" data-slot="dropdown-menu-trigger" aria-label={`Menú de la cuenta de ${session.name}`} />
   ),

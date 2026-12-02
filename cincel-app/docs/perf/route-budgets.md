@@ -66,7 +66,7 @@ The script only opens pages and clicks sidebar links. It never writes data. The 
 
 ## Proyectos v2 baseline
 
-Issue 1198. Proyectos v2 (`docs/phases/proyectos-v2-milestones.md`) must not be slower than the views it replaces. This section records today's numbers. Every Proyectos v2 PR and the performance gate (#1218) compare against them.
+Issue 1198. Proyectos v2 (`docs/phases/proyectos-v2-milestones.md`) must not be slower than the views it replaces. This section records today's numbers. Every Proyectos v2 PR and the performance gate (#1218) compare against them. Proyectos v2 was turned on without that gate (owner decision), so these numbers are the reference for any later measurement.
 
 **Budget.** No Proyectos v2 view may exceed its baseline by more than 10 % on any measured number. Warm sidebar navigation into Proyectos stays under 500 ms.
 
@@ -75,7 +75,7 @@ Issue 1198. Proyectos v2 (`docs/phases/proyectos-v2-milestones.md`) must not be 
 | Item | Value |
 | --- | --- |
 | Commit | `a1dcfde` (main, before Proyectos v2) |
-| Flags | the five flags in `lib/proyectos-v2/flags.ts` off |
+| Flags | the five flags in `lib/proyectos-v2/flags.ts` off (the flags were later removed: Proyectos v2 is always on) |
 | Data set | pendiente (the 5 000-task seed or a copy of dev) |
 | Date | pendiente |
 | Signed in as | an administrator |

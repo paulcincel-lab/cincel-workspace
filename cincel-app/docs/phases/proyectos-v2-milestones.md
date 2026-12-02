@@ -6,6 +6,10 @@ Reference for GitHub milestones **Proyectos v2 Phase 0** to **Phase 7** and thei
 - **Mocks:** Design canvas "Cincel · Proyectos (Observaciones 5–9)", https://claude.ai/artifact/WHyk2UPVMmNFy7VrrXvbuZ. Frames: `Main` (Proyectos · En proceso, slide 6), `Proyecto` (Vista de un proyecto, slide 7), `NuevoProyecto` (Nuevo proyecto, slide 8), `Prospectos` (Proyectos · Prospectos, slide 9).
 - **Design system:** "Cincel", https://claude.ai/artifact/1XSbxkFNtTdDG8qxNNRpLz. Its README section "Proyectos (proposal …)" and 18 new components (JornadaCard, TopBar, SectionTabs, KpiTile, TrendCard, FilterBar, ProjectTable, ProgressBar, AvatarGroup, ProjectProgressCard, PhotoCarousel, InfoCard, TeamCard, NextUpList, ActivityTimeline, Stepper, OptionCard, Dropzone) and tokens `primary-tint`, `primary-border`, `secondary-border` are the visual contract.
 
+## Status
+
+Proyectos v2 is on for everyone. The five flags (`PROYECTOS_SECCIONES_ENABLED`, `PROSPECTOS_ENABLED`, `RESUMEN_V2_ENABLED`, `NUEVO_PROYECTO_V2_ENABLED`, `TOPBAR_ENABLED`) and `lib/proyectos-v2/flags.ts` are gone; the new screens are the only ones. The owner decided to turn it on without the performance gate (#1218), so the baseline in `docs/perf/route-budgets.md` stays the reference for later measurements. Existing flows, their data and the default flow are unchanged. User guide: `docs/proyectos-usuario.md`.
+
 ## Goal
 
 The Proyectos area covers a project's whole life: a **prospecto** that is quick to register and to delete, a project **en proceso** with its photo, team and progress, and a **terminado** archive. A project's Resumen shows its photos, key facts, client and team next to the progress it already shows. A new project is created in a 4-step page that captures everything the Ficha needs.
@@ -46,7 +50,7 @@ The Proyectos area covers a project's whole life: a **prospecto** that is quick 
 
 ## Delivery model
 
-Same as Soporte and Calendario. Phase 0 lands the schema, types, capability, query keys, typed stubs, flags and tokens, and measures today's performance. Phases 1–6 are coded at the same time against the stubs; component issues in Phase 1 are referenced as "Uses #n", a pointer, not a blocker. Each phase flips its own flag in `lib/proyectos-v2/flags.ts` (`PROYECTOS_SECCIONES_ENABLED`, `PROSPECTOS_ENABLED`, `RESUMEN_V2_ENABLED`, `NUEVO_PROYECTO_V2_ENABLED`, `TOPBAR_ENABLED`, all off). Phase 7 measures again against the baseline, runs the browser e2e on the dev site, turns the flags on and removes what the new screens replaced.
+Same as Soporte and Calendario. Phase 0 lands the schema, types, capability, query keys, typed stubs, flags and tokens, and measures today's performance. Phases 1–6 are coded at the same time against the stubs; component issues in Phase 1 are referenced as "Uses #n", a pointer, not a blocker. During delivery each phase flipped its own flag in `lib/proyectos-v2/flags.ts` (`PROYECTOS_SECCIONES_ENABLED`, `PROSPECTOS_ENABLED`, `RESUMEN_V2_ENABLED`, `NUEVO_PROYECTO_V2_ENABLED`, `TOPBAR_ENABLED`). In Phase 7 (#1220) the flags were turned on and then removed together with what the new screens replaced; see Status.
 
 ## Milestones and issues
 
@@ -93,7 +97,7 @@ Milestones **#102–#109**, issues **#1197–#1220**, labels `proyectos-v2:0` to
 ### Phase 7: Performance gate and cleanup (milestone #109)
 - #1218 [PERF]: Proyectos v2 performance gate: measure every new view against the baseline
 - #1219 [TEST]: Proyectos v2 browser e2e on the dev site and Playwright specs
-- #1220 [DOCS/OPS]: Proyectos v2: flags on, remove what the new screens replaced, docs
+- #1220 [DOCS/OPS]: Proyectos v2: flags on, remove what the new screens replaced, docs (done; #1218 skipped by owner decision)
 
 ## Shared
 

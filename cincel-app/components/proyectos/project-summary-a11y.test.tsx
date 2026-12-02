@@ -234,9 +234,8 @@ describe("Resumen Visual accessibility (#995)", () => {
       expect(table?.querySelector("caption")).not.toBeNull();
       expect(table?.querySelectorAll("tbody tr").length ?? 0).toBeGreaterThan(0);
     }
-    // The hero ring and the load rings are labelled images too.
+    // The progress ring is a labelled image too.
     expect(screen.getByRole("img", { name: /^Avance 82 %/ })).toBeTruthy();
-    expect(screen.getAllByRole("img", { name: /^Carga \d+ %$/ }).length).toBeGreaterThan(0);
   });
 
   it("external links announce new tab", () => {

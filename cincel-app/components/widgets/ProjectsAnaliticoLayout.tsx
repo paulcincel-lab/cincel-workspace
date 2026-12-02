@@ -62,12 +62,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FiltersBar, type FiltersBarChip } from "@/components/patterns/FiltersBar";
 import { ProjectThumb } from "@/components/widgets/ProjectThumb";
 import { useProjectStatusActions } from "@/components/proyectos/use-project-status";
-import { PROYECTOS_SECCIONES_ENABLED } from "@/lib/proyectos-v2/flags";
 import { PROYECTOS_PAGE_DESCRIPTION } from "@/lib/proyectos-v2/sections";
 import { EXTRA_ANALITICO_COLUMNS, selectShownColumns, useProyectosColumns } from "@/lib/stores/proyectos-columns-store";
-import { Input } from "@/components/ui/shadcn/input";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
-import { FilterCard, type FilterGroup } from "@/components/widgets/FilterCard";
 import { GroupedTable, type Group, type RowDetail } from "@/components/widgets/GroupedTable";
 import { useDeleteProject } from "@/components/proyectos/use-delete-project";
 import { KpiStrip } from "@/components/widgets/KpiStrip";
@@ -86,7 +83,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * /proyectos in Analítico (#994, frame `Proyectos-Analitico`): header with
- * Exportar (CSV of the visible rows) and Nuevo proyecto, one `FilterCard`
+ * Exportar (CSV of the visible rows) and Nuevo proyecto, one `FiltersBar`
  * (Mostrar, Etapa multi-select, Solo míos, Incluir pausados, search), the
  * `KpiStrip`, the "Proyectos por etapa" card (stacked bar and a legend whose
  * segments filter by etapa, expand / collapse all) and the portfolio in a
@@ -134,7 +131,6 @@ const NEW_ROW_MS = 60_000;
 type Sort = { key: PortfolioSortKey; direction: "asc" | "desc" } | null;
 const ROWS_GROUP_ID = "proyectos";
 
-const SEGMENT_LABEL = "font-mono text-[11px] uppercase tracking-[.08em] text-muted-foreground";
 
 /** Loading: header, 5 KPI blocks, the filter block and an 8-row table. */
 export function ProjectsAnaliticoSkeleton(): ReactNode {
@@ -154,48 +150,6 @@ export function ProjectsAnaliticoSkeleton(): ReactNode {
         {Array.from({ length: 8 }, (_, i) => (
           <Skeleton key={i} className="h-9" />
         ))}
-      </div>
-    </div>
-  );
-}
-
-/** Pressed toggles in a labelled group (Etapa multi-select, Solo míos, Incluir pausados). */
-function ToggleGroup({
-  group,
-  selected,
-  onToggle,
-  showLabel,
-}: {
-  group: FilterGroup;
-  selected: string[];
-  onToggle(value: string): void;
-  showLabel: boolean;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      {showLabel ? <span className={SEGMENT_LABEL}>{group.label}</span> : null}
-      <div role="group" aria-label={group.label} className="flex flex-wrap items-center gap-0.5 rounded-lg border p-0.5">
-        {group.options.map((option) => {
-          const pressed = selected.includes(option.value);
-          return (
-            <Button
-              key={option.value}
-              type="button"
-              size="sm"
-              variant={pressed ? "default" : "ghost"}
-              aria-pressed={pressed}
-              onClick={() => onToggle(option.value)}
-            >
-              {option.color ? (
-                <span aria-hidden="true" className="size-2 rounded-full" style={{ backgroundColor: option.color }} />
-              ) : null}
-              {option.label}
-              {option.count !== undefined ? (
-                <span className={cn("font-mono", pressed ? "text-primary-foreground" : "text-muted-foreground")}>{option.count}</span>
-              ) : null}
-            </Button>
-          );
-        })}
       </div>
     </div>
   );
@@ -298,7 +252,6 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
   // Sections on: the slide's table (Tareas and Equipo de apoyo added), today's analytic columns behind "Columnas".
   const shownExtra = useProyectosColumns(selectShownColumns);
   const tableColumns = useMemo(() => {
-    if (!PROYECTOS_SECCIONES_ENABLED) return columns;
     const extras: readonly string[] = EXTRA_ANALITICO_COLUMNS;
     const visible = columns.filter((c) => !extras.includes(c.key) || shownExtra.includes(c.key));
     const at = visible.findIndex((c) => c.key === "real") + 1;
@@ -416,7 +369,6 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
             ) : null}
           </div>
         );
-        if (!PROYECTOS_SECCIONES_ENABLED) return label;
         return (
           <div className="flex min-w-0 items-center gap-3">
             <ProjectThumb name={row.name} src={projectsById.get(row.id)?.coverUrl ?? null} />
@@ -603,7 +555,7 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
 
   const headerActions = (
     <>
-      {PROYECTOS_SECCIONES_ENABLED && listed.length > 0 ? (
+      {listed.length > 0 ? (
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button type="button" variant="outline" />}>{ANALITICO_COLUMNS_MENU_LABEL}</DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -633,7 +585,7 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
     <div className="flex flex-col gap-5" data-slot="projects-analitico">
       <PageHeader
         title={PROJECTS_TITLE}
-        description={PROYECTOS_SECCIONES_ENABLED ? PROYECTOS_PAGE_DESCRIPTION : PORTFOLIO_ANALITICO_DESCRIPTION}
+        description={PROYECTOS_PAGE_DESCRIPTION}
         actions={headerActions}
       />
 
@@ -646,47 +598,11 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
         />
       ) : (
         <>
-          {PROYECTOS_SECCIONES_ENABLED ? (
-            <FiltersBar
+          <FiltersBar
               chips={filterChips}
               selects={[responsableSelect, mostrarSelect]}
               search={{ value: filters.q, placeholder: ANALITICO_SEARCH_PROJECT_LABEL, onChange: handleSearch }}
             />
-          ) : (
-          <FilterCard
-            groups={[mostrarGroup]}
-            onChange={(groupId, value) => {
-              if (groupId === PORTFOLIO_FILTER_GROUP.mostrar) update({ ...filters, mostrar: value as PortfolioMostrar });
-            }}
-            extra={
-              <>
-                {etapaGroup.options.length > 0 ? (
-                  <ToggleGroup group={etapaGroup} selected={effective.etapas} onToggle={toggleEtapa} showLabel />
-                ) : null}
-                <ToggleGroup
-                  group={miosGroup}
-                  selected={filters.mios ? ["1"] : []}
-                  onToggle={() => update({ ...filters, mios: !filters.mios })}
-                  showLabel={false}
-                />
-                <ToggleGroup
-                  group={pausadosGroup}
-                  selected={filters.pausados ? ["1"] : []}
-                  onToggle={() => update({ ...filters, pausados: !filters.pausados })}
-                  showLabel={false}
-                />
-                <Input
-                  type="search"
-                  aria-label={ANALITICO_SEARCH_LABEL}
-                  placeholder="Buscar"
-                  value={filters.q}
-                  onChange={(event) => handleSearch(event.target.value)}
-                  className="h-8 w-40"
-                />
-              </>
-            }
-          />
-          )}
 
           <div className="flex flex-col gap-4">
             <KpiStrip items={kpis} />
@@ -763,9 +679,7 @@ function AnaliticoContent({ data, onNewProject }: { data: ProyectosPageData; onN
                   getRowId={(row) => row.id}
                   getRowLabel={(row) => row.name}
                   rowActions={
-                    deleteProject.canDelete || PROYECTOS_SECCIONES_ENABLED
-                      ? (row) => [...statusActions.rowActions(row.id), ...deleteProject.rowActions({ id: row.id, name: row.name })]
-                      : undefined
+                    (row) => [...statusActions.rowActions(row.id), ...deleteProject.rowActions({ id: row.id, name: row.name })]
                   }
                   rowDetail={rowDetail}
                   renderCell={renderCell}

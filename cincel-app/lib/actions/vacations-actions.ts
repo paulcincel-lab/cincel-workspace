@@ -40,6 +40,7 @@ import {
 } from "@/lib/vacations/reads";
 import { MAX_TIME_OFF_CALENDAR_DAYS, TimeOffRequestInputSchema, type TimeOffRequestInput } from "@/lib/vacations/time-off-inputs";
 import { filterDeciders } from "@/lib/vacations/approvers";
+import { getStaffLeader } from "@/lib/repositories/staff-leader-repository";
 import { decideTimeOffRequest } from "@/lib/vacations/decide";
 import { countVacationDays } from "@/lib/vacations/working-days";
 import {
@@ -81,7 +82,11 @@ function logFailure(msg: string, error: unknown, extra: Record<string, unknown> 
 /** In-app row + "vacaciones-solicitud" email to every decider but the requester; never the kind (BE §8.8). */
 async function notifyDecidersOfRequest(requester: AuthenticatedUser, row: VacationRequestRow): Promise<void> {
   const policy = await getVacationPolicy(db);
-  const deciders = filterDeciders(policy.approval.approver, await vacationsRepository.listDeciders(db)).filter(
+  const leader = await getStaffLeader(row.staffId, db);
+  const deciders = filterDeciders(policy.approval.approver, await vacationsRepository.listDeciders(db), {
+    requesterLeaderId: leader?.leaderId ?? null,
+    stage: "first",
+  }).filter(
     (d) => d.id !== row.staffId,
   );
   if (deciders.length === 0) return;

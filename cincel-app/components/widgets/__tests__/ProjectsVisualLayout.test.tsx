@@ -70,7 +70,7 @@ describe("ProjectsVisualLayout", () => {
     const { container } = renderLayout();
     expect(screen.getByRole("heading", { name: "Proyectos" })).toBeTruthy();
     // Two active projects (the paused one is reachable from Analítico) in two etapas; Casa Lomas delivers on day 2.
-    expect(screen.getByText("2 obras activas · 1 entrega en los próximos 11 días.")).toBeTruthy();
+    expect(screen.getByText("Gestiona el avance, tareas y etapas de todos los proyectos.")).toBeTruthy();
     const sections = [...container.querySelectorAll<HTMLElement>("[data-section], [data-slot=delivery-timeline]")].map(
       (el) => el.dataset.section ?? el.dataset.slot,
     );

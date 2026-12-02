@@ -301,13 +301,7 @@ test.describe("Proyectos · etapas", () => {
   });
 });
 
-/**
- * Proyectos v2 (#1219). These flows sit behind the Proyectos v2 flags
- * (`lib/proyectos-v2/flags.ts`), which stay off until the performance gate, so
- * they run only when the server under test was built with them on:
- * `E2E_PROYECTOS_V2=1`.
- */
-const V2 = process.env.E2E_PROYECTOS_V2 === "1";
+/** Proyectos v2 (#1219). */
 
 /** A client-less project in the given status, with a started Presale stage. */
 async function seedProjectWithStatus(name: string, status: "activo" | "pausado" | "completado"): Promise<string> {
@@ -331,7 +325,6 @@ async function projectStatus(projectId: string): Promise<string> {
 }
 
 test.describe("Proyectos v2 · secciones", () => {
-  test.skip(!V2, "needs the Proyectos v2 flags on (E2E_PROYECTOS_V2=1)");
 
   test.beforeEach(async ({ page }) => {
     await seedAuth(page);
@@ -404,7 +397,6 @@ test.describe("Proyectos v2 · secciones", () => {
 });
 
 test.describe("Proyectos v2 · Nuevo proyecto", () => {
-  test.skip(!V2, "needs the Proyectos v2 flags on (E2E_PROYECTOS_V2=1)");
 
   test.beforeEach(async ({ page }) => {
     await seedAuth(page);
@@ -469,7 +461,6 @@ test.describe("Proyectos v2 · Nuevo proyecto", () => {
 });
 
 test.describe("Proyectos v2 · barra superior y Jornada", () => {
-  test.skip(!V2, "needs the Proyectos v2 flags on (E2E_PROYECTOS_V2=1)");
 
   test.beforeEach(async ({ page }) => {
     await seedAuth(page);

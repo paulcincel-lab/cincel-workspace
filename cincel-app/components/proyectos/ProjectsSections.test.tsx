@@ -8,7 +8,6 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: nav.push, replace: vi.fn() }),
   usePathname: () => "/proyectos",
 }));
-vi.mock("@/lib/proyectos-v2/flags", () => ({ PROSPECTOS_ENABLED: true, PROYECTOS_SECCIONES_ENABLED: true }));
 const pageData = vi.hoisted(() => ({
   getProyectosCounts: vi.fn(),
   getProyectosTrend: vi.fn(),

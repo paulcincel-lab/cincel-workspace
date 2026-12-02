@@ -25,7 +25,6 @@ import { StatusDonutWidget } from "@/components/widgets/StatusDonutWidget";
 import { TeamLoadWidget } from "@/components/widgets/TeamLoadWidget";
 import { zonedIsoDate } from "@/lib/dates/zoned-formatters";
 import { etapaColorSlot } from "@/lib/etapas/compat";
-import { RESUMEN_V2_ENABLED } from "@/lib/proyectos-v2/flags";
 import { nextLabel, resumenActivity, tareasChipHref } from "@/lib/proyectos/resumen-v2";
 import {
   activityItems,
@@ -85,7 +84,7 @@ export type ResumenVisualLayoutProps = {
   recentIds?: readonly string[];
   /** Clock of the relative dates; defaults to the first render's time. */
   now?: Date;
-  /** The Resumen of the proposal (#1213); defaults to `RESUMEN_V2_ENABLED`. */
+  /** The Resumen of the proposal (#1213); on by default. */
   v2?: boolean;
   /** Checks a "Lo que sigue" item off (completes it) or back on; without it the check boxes only show. */
   onToggleTask?(id: string, done: boolean): void;
@@ -520,7 +519,7 @@ export function ResumenVisualLayout({
   onNewTask,
   recentIds = [],
   now: nowProp,
-  v2 = RESUMEN_V2_ENABLED,
+  v2 = true,
   onToggleTask,
   canUploadPhotos = false,
 }: ResumenVisualLayoutProps): ReactNode {

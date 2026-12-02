@@ -9,7 +9,6 @@ import { ProjectFiles } from "@/components/proyectos/ProjectFiles";
 import { ProjectTabs } from "@/components/proyectos/ProjectTabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/alert";
 import { proyectoArchivosOptions } from "@/lib/query/options/proyectos";
-import { RESUMEN_V2_ENABLED } from "@/lib/proyectos-v2/flags";
 import { proyectoShellOptions } from "@/lib/query/options/proyectos-shell";
 
 export const ARCHIVOS_NOT_FOUND = "El proyecto o la carpeta no existen.";
@@ -69,7 +68,7 @@ export function ProjectArchivosView({ projectId }: { projectId: string }) {
           <DriveErrorAlert />
         ) : (
           <>
-            {folder === null && RESUMEN_V2_ENABLED ? (
+            {folder === null ? (
               <Suspense fallback={<p className="text-sm text-muted-foreground">Cargando fotos…</p>}>
                 <ObraPhotosGallery projectId={projectId} canEdit={data.canRetry} />
               </Suspense>

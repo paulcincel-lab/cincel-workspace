@@ -8,7 +8,6 @@ import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { KpiRow, type KpiTileProps } from "@/components/v2/layout/KpiRow";
 import { SectionTabs, type SectionTabItem } from "@/components/widgets/SectionTabs";
 import { TrendCard } from "@/components/widgets/TrendCard";
-import { PROSPECTOS_ENABLED } from "@/lib/proyectos-v2/flags";
 import {
   formatTrendTotal,
   sectionHref,
@@ -62,7 +61,7 @@ export function ProjectsSections({ section, canSeeProspectos, pausedCount }: Pro
   const { data: trend } = useSuspenseQuery(proyectosTrendOptions());
   const prefetched = useRef(new Set<ProjectSection>());
 
-  const showProspectos = PROSPECTOS_ENABLED && canSeeProspectos;
+  const showProspectos = canSeeProspectos;
   const ids: ProjectSection[] = showProspectos ? ["prospectos", "en_proceso", "terminados"] : ["en_proceso", "terminados"];
   const items: SectionTabItem[] = ids.map((id) => ({
     id,

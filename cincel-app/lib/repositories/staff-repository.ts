@@ -47,6 +47,7 @@ export function toStaff(row: StaffRow): Staff {
     capacity: row.capacity,
     availability: row.availability,
     hireDate: row.hireDate,
+    leaderId: row.leaderId,
     active: row.active,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

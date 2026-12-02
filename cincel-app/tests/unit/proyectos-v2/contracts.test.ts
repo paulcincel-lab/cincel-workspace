@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * Proyectos v2 contracts (#1197): the flags stay off, every stub answers
+ * Proyectos v2 contracts (#1197): every stub answers
  * `NOT_IMPLEMENTED` or an empty default, the capability defaults and the
  * three tokens exist for every theme.
  */
@@ -11,7 +11,6 @@ import { canManageProspects } from "@/lib/auth/permissions";
 import { PERMISSIONS_MODULES_REGISTRY } from "@/lib/auth/permissionsRegistry";
 import { SYSTEM_ACCESS_ROLES, type SystemAccessRole } from "@/lib/data/roles";
 import { loadProspectos } from "@/lib/loaders/proyectos-v2";
-import * as flags from "@/lib/proyectos-v2/flags";
 import { SOPORTE_GITHUB_ENABLED } from "@/lib/soporte/flags";
 import { THEME_IDS, THEME_PRESETS } from "@/lib/ui/themes";
 import { PROSPECT_STAGE_LABEL, PROJECT_KIND_LABEL, PROJECT_SCOPE_LABEL } from "@/lib/types/proyectos-v2";
@@ -32,16 +31,6 @@ function userWith(role: SystemAccessRole): AuthenticatedUser {
 
 
 describe("flags", () => {
-  it("keeps the five flags off", () => {
-    expect({ ...flags }).toEqual({
-      PROYECTOS_SECCIONES_ENABLED: false,
-      PROSPECTOS_ENABLED: false,
-      RESUMEN_V2_ENABLED: false,
-      NUEVO_PROYECTO_V2_ENABLED: false,
-      TOPBAR_ENABLED: false,
-    });
-  });
-
   it("keeps SOPORTE_GITHUB_ENABLED off", () => {
     expect(SOPORTE_GITHUB_ENABLED).toBe(false);
   });
