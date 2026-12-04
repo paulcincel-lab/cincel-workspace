@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { HistoryEvent } from "@/lib/types/core";
 
-import { historyEventText, historyFieldLabel, historyValueText } from "./format";
+import { historyEventText, historyFieldLabel, historyValueText, visibleHistoryEvents } from "./format";
 
 const ANA = "807026ea-1111-4222-8333-444455556666";
 const LUIS = "cf46aaaa-1111-4222-8333-444455556666";
@@ -79,5 +79,37 @@ describe("historyEventText", () => {
 
   it("returns the comment of a comentario", () => {
     expect(historyEventText({ ...change(null, null, null), kind: "comentario", comment: "Hola" })).toBe("Hola");
+  });
+});
+
+describe("project activity wording", () => {
+  const project = (field: string, before: string | null, after: string | null, eventAt = "2026-03-05T10:00:00.000Z"): HistoryEvent => ({
+    ...change(field, before, after),
+    entity: "project",
+    entityId: "p1",
+    eventAt,
+  });
+
+  it("words client and members in Spanish", () => {
+    expect(historyEventText(project("client", "Acme", "Beta"))).toBe("Cambió cliente: Acme → Beta");
+    expect(historyEventText(project("members", "1", "2"))).toBe("Cambió miembros: 1 → 2");
+  });
+
+  it("reads the creation as one event", () => {
+    expect(historyEventText(project("created", null, "QA Reforma 2.0"))).toBe("Creó el proyecto");
+  });
+
+  it("drops changes with nothing on either side", () => {
+    expect(visibleHistoryEvents([project("client", null, GHOST)])).toEqual([]);
+    expect(visibleHistoryEvents([project("client", null, "Acme")])).toHaveLength(1);
+  });
+
+  it("keeps only the creation among the events written with it", () => {
+    const events = [
+      project("members", "0", "2", "2026-03-05T10:00:01.000Z"),
+      project("created", null, "QA", "2026-03-05T10:00:00.000Z"),
+      project("title", "QA", "QA 2", "2026-03-06T10:00:00.000Z"),
+    ];
+    expect(visibleHistoryEvents(events).map((e) => e.field)).toEqual(["created", "title"]);
   });
 });

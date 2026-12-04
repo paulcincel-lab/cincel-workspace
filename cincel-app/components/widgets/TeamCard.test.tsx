@@ -23,10 +23,18 @@ describe("TeamCard", () => {
     expect(screen.getByText("Carga media").getAttribute("data-level")).toBe("media");
   });
 
-  it("full: overflow count and all names for screen readers", () => {
-    render(<TeamCard manager={null} members={[1, 2, 3, 4, 5].map(member)} level="alta" />);
-    expect(screen.getByText("+1")).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Persona 1, Persona 2, Persona 3, Persona 4, Persona 5" })).toBeTruthy();
+  it("lists every member with name and role, and the team size", () => {
+    const members = [1, 2, 3, 4, 5].map((n) => ({ ...member(n), role: n === 1 ? "Arquitecta" : null }));
+    render(<TeamCard manager={{ staffId: "m", name: "Ana López" }} members={members} level="alta" />);
+    expect(screen.getByText("Equipo · 6 personas")).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getByText("Persona 5")).toBeTruthy();
+    expect(screen.getByText("Arquitecta")).toBeTruthy();
     expect(screen.getByText("Carga alta")).toBeTruthy();
+  });
+
+  it("singular team size", () => {
+    render(<TeamCard manager={null} members={[member(1)]} level={null} />);
+    expect(screen.getByText("Equipo · 1 persona")).toBeTruthy();
   });
 });

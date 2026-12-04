@@ -160,6 +160,6 @@ describe("Proyecto · Resumen accessibility", () => {
       expect(table?.querySelectorAll("tbody tr").length ?? 0).toBeGreaterThan(0);
     }
     // The progress ring is a labelled image too.
-    expect(screen.getByRole("img", { name: /^Avance 82 %/ })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /^Avance 82%/ })).toBeTruthy();
   });
 });

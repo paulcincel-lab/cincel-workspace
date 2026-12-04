@@ -1,3 +1,4 @@
+import type { ProjectStatus } from "@/lib/types/core";
 import { PROJECT_SECTIONS, type ProjectSection, type PortfolioTrend } from "@/lib/types/proyectos-v2";
 
 /** The URL param of the section tabs: `?seccion=prospectos|en_proceso|terminados`; En proceso leaves it out. */
@@ -19,6 +20,13 @@ export function parseSection(raw: string | null | undefined, prospectosAllowed: 
 /** The link of a section tab: shareable, and without the filters of another section. */
 export function sectionHref(pathname: string, section: ProjectSection): string {
   return section === DEFAULT_SECTION ? pathname : `${pathname}?${SECCION_PARAM}=${section}`;
+}
+
+/** The section a project lives in: Prospectos, Terminados (completed or cancelled) or En proceso. */
+export function sectionOfStatus(status: ProjectStatus | null | undefined): ProjectSection {
+  if (status === "prospecto") return "prospectos";
+  if (status === "completado" || status === "cancelado") return "terminados";
+  return DEFAULT_SECTION;
 }
 
 /** The section a tab link points at (hover prefetch); En proceso is the bare path. */

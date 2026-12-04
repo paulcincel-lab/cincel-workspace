@@ -61,6 +61,9 @@ describe("loadProjectShell", () => {
       projectType: null,
       addressCity: "CDMX",
       manager: null,
+      clientName: null,
+      endDate: null,
+      status: null,
     });
     expect(repos.getProject).toHaveBeenCalledWith(PROJECT, { staffId: "viewer", isAdmin: false });
     expect(repos.countProjectPortalAccess).toHaveBeenCalledWith(PROJECT);

@@ -402,7 +402,9 @@ describe("AppShellClient", () => {
 
   it("derives the active item from the pathname", () => {
     renderShell("/proyectos/123/cronograma");
-    expect(screen.getByRole("link", { name: "Proyectos" }).getAttribute("aria-current")).toBe("page");
+    const link = screen.getByRole("link", { name: "Proyectos" });
+    expect(link.getAttribute("aria-current")).toBe("page");
+    expect(link.hasAttribute("data-active")).toBe(true);
   });
 
   it("lights Ajustes on a settings page", () => {

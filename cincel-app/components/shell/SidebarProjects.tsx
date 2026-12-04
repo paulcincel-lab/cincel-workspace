@@ -57,14 +57,12 @@ export function SidebarProjectsEntry({
   const setOpen = useShellUi((s) => s.setProjectsOpen);
   const menuId = useId();
   const currentId = activeProjectId(pathname);
-  // The page itself is only "active" while no project of the list is.
-  const labelActive = active && currentId === null;
 
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
         className="h-9"
-        isActive={labelActive}
+        isActive={active}
         render={<Link href={item.href} prefetch aria-current={active ? "page" : undefined} {...prefetch} />}
       >
         <Icon aria-hidden="true" strokeWidth={1.8} />

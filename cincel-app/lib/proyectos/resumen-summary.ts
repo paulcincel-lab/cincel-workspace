@@ -200,15 +200,14 @@ const sumOf = (rows: ResumenManagerBucket[], pick: (row: ResumenManagerBucket) =
 
 // ── Visual and Esencial ──────────────────────────────────────────────────────
 
-/** `etapaProgress` from the summary: one row per started etapa. */
-export function resumenEtapaProgress(
+function etapaProgressRows(
   summary: Pick<ResumenTareasSummary, "buckets">,
-  catalog: WorkflowRef[],
+  etapas: WorkflowRef[],
   project: ProjectDetail,
 ): EtapaProgress[] {
   const started = new Map(project.etapas.map((t) => [t.id, t]));
   const totals = etapaTotals(summary);
-  return startedEtapas(catalog, project).map((etapa) => {
+  return etapas.map((etapa) => {
     const run = started.get(etapa.id) ?? null;
     const state = etapaRunState(project, etapa);
     const own = totals.get(etapa.id)?.totals ?? ZERO;
@@ -224,6 +223,27 @@ export function resumenEtapaProgress(
       startsOn: state === "next" ? own.earliestDue : (run?.startedAt?.slice(0, 10) ?? own.earliestDue),
     };
   });
+}
+
+/** `etapaProgress` from the summary: one row per started etapa. */
+export function resumenEtapaProgress(
+  summary: Pick<ResumenTareasSummary, "buckets">,
+  catalog: WorkflowRef[],
+  project: ProjectDetail,
+): EtapaProgress[] {
+  return etapaProgressRows(summary, startedEtapas(catalog, project), project);
+}
+
+/** "Avance por etapa": every etapa of the flow in etapa order, the ones not started included (0 %). */
+export function resumenEtapaBars(
+  summary: Pick<ResumenTareasSummary, "buckets">,
+  catalog: WorkflowRef[],
+  project: ProjectDetail,
+): EtapaProgress[] {
+  const started = startedEtapas(catalog, project);
+  const startedIds = new Set(started.map((etapa) => etapa.id));
+  const all = [...started, ...catalog.filter((etapa) => !startedIds.has(etapa.id))].sort((a, b) => a.sortOrder - b.sortOrder);
+  return etapaProgressRows(summary, all, project);
 }
 
 /** `statusCounts` from the summary: tasks per base status in the donut order. */

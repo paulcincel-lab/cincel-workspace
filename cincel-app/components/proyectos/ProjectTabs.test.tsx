@@ -107,7 +107,9 @@ describe("ProjectTabs", () => {
     });
     renderTabs({ project: { ...PROJECT, clientName: "Grupo Espinopapa", endDate: "2027-04-30" } });
     expect(screen.getByRole("heading", { level: 1, name: "Local Espinopapa" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "← Proyectos" }).getAttribute("href")).toBe("/proyectos");
+    const crumbs = screen.getByRole("navigation", { name: "Ruta del proyecto" });
+    expect(Array.from(crumbs.querySelectorAll("a")).map((a) => a.textContent)).toEqual(["Proyectos", "En proceso"]);
+    expect(crumbs.querySelector('[aria-current="page"]')?.textContent).toBe("Local Espinopapa");
     expect(screen.getByText(/Grupo Espinopapa/).closest("p")?.textContent).toBe("Grupo Espinopapa · Entrega final: 30 abr 2027");
     expect(screen.queryByRole("button", { name: "Nueva tarea" })).toBeNull();
     expect(reportHref("p1")).toBe("/proyectos/p1/cronograma/reporte");
@@ -121,9 +123,18 @@ describe("ProjectTabs", () => {
   it("links back to /proyectos and renders no style switch", () => {
     window.history.replaceState(null, "", "/proyectos/p1?estilo=visual");
     renderTabs();
-    expect(screen.getByRole("link", { name: "← Proyectos" }).getAttribute("href")).toBe("/proyectos");
+    expect(screen.getByRole("link", { name: "Proyectos" }).getAttribute("href")).toBe("/proyectos");
     expect(screen.queryByRole("radiogroup", { name: /estilo/i })).toBeNull();
     window.history.replaceState(null, "", "/");
+  });
+
+  it("sends the breadcrumb section link to the section of the project and dots the status badge", () => {
+    renderTabs({ project: { ...PROJECT, status: "completado" } });
+    const crumbs = screen.getByRole("navigation", { name: "Ruta del proyecto" });
+    const section = Array.from(crumbs.querySelectorAll("a")).find((a) => a.textContent === "Terminados");
+    expect(section?.getAttribute("href")).toBe("/proyectos?seccion=terminados");
+    expect(screen.getByText("Terminado").querySelector('span[aria-hidden="true"]')).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Volver a proyectos" }).getAttribute("href")).toBe("/proyectos?seccion=terminados");
   });
 
   describe("Eliminar proyecto (#1050)", () => {

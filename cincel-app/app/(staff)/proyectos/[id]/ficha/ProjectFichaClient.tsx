@@ -135,14 +135,6 @@ function linkErrorText(err: unknown): string {
   return actionErrorText(err);
 }
 
-const PROJECT_STATUS_LABEL: Record<ProjectDetail["status"], string> = {
-  prospecto: "Prospecto",
-  activo: "Activo",
-  pausado: "Pausado",
-  completado: "Completado",
-  cancelado: "Cancelado",
-};
-
 /** A staff picker with a "none" option (Responsable, Coordinador). */
 function StaffSelect({
   staff,
@@ -410,10 +402,7 @@ export function ProjectFichaClient({ projectId, tabs }: ProjectFichaClientProps)
 
         <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="flex items-center gap-3">
-              <h2 className="text-lg font-semibold text-foreground">Ficha</h2>
-              <Badge variant="secondary">{PROJECT_STATUS_LABEL[project.status]}</Badge>
-            </div>
+            <h2 className="text-lg font-semibold text-foreground">Ficha</h2>
             {isAdmin ? (
               <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
                 <span>Cliente:</span>

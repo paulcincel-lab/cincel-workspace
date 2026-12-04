@@ -128,11 +128,17 @@ export function ResumenTeamCard({
 }) {
   const { project, teamLoad } = data;
   const level = useMemo(() => resumenTeamLoadLevel(data, team.map((person) => person.id)), [data, team]);
+  const roleOf = (id: string): string | null => {
+    if (project.coordinator?.id === id) return "Coordinación";
+    const member = project.members.find((m) => m.id === id);
+    return member?.role?.trim() || data.staff[id]?.puesto?.trim() || null;
+  };
   const members: TeamCardMember[] = team
     .filter((person) => person.id !== project.manager?.id)
     .map((person) => ({
       staffId: person.id,
       name: person.name,
+      role: roleOf(person.id),
       loadPct: (teamLoad[person.id]?.capacity ?? 0) > 0 ? person.loadPct : null,
     }));
   const manager = project.manager

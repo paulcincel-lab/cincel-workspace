@@ -53,7 +53,7 @@ test.describe("Proyecto · Resumen y pestañas", () => {
     await expect(page).toHaveURL(new RegExp(`/proyectos/${projectId}$`));
     await expect(page.getByRole("heading", { level: 1, name: PROJECT_NAME })).toBeVisible({ timeout: 30_000 });
     // Header: back link and "{client} · {place} · entrega final {date}" (this project: place only).
-    await expect(page.getByRole("link", { name: "← Proyectos" })).toHaveAttribute("href", /^\/proyectos/);
+    await expect(page.getByRole("navigation", { name: "Ruta del proyecto" }).getByRole("link", { name: "Proyectos", exact: true })).toHaveAttribute("href", /^\/proyectos/);
     await expect(page.getByText("CDMX", { exact: true })).toBeVisible();
 
     const tabs = page.getByRole("navigation", { name: "Secciones del proyecto" });
@@ -204,7 +204,7 @@ test.describe("Proyecto · Resumen (#995)", () => {
     }
     // Four reads prefetched and hydrated: the first render needs no action call.
     expect(counts.actions).toBe(0);
-    await expect(page.getByRole("link", { name: "← Proyectos" })).toHaveAttribute("href", "/proyectos");
+    await expect(page.getByRole("navigation", { name: "Ruta del proyecto" }).getByRole("link", { name: "Proyectos", exact: true })).toHaveAttribute("href", "/proyectos");
   });
 
   test("a quick-added task shows in «Lo que sigue» without a reload", async ({ page }) => {
@@ -216,10 +216,10 @@ test.describe("Proyecto · Resumen (#995)", () => {
       if (request.resourceType() === "document") documentLoads += 1;
     });
     const title = `Rápida E2E ${Date.now()}`;
-    const input = next.getByRole("textbox", { name: /Nueva tarea en/ });
+    const input = next.getByRole("textbox", { name: "Nueva tarea" });
     await input.fill(title);
     await input.press("Enter");
-    await expect(next.getByRole("link", { name: new RegExp(title) })).toBeVisible({ timeout: 15_000 });
+    await expect(next.getByText(title)).toBeVisible({ timeout: 15_000 });
     expect(documentLoads).toBe(0);
   });
 
