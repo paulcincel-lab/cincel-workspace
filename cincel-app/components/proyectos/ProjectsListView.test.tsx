@@ -98,7 +98,7 @@ describe("ProjectsListView · En proceso", () => {
     expect(within(table).getByRole("progressbar", { name: "Avance de Casa Lomas" })).toBeTruthy();
     expect(within(table).getByText("Diseño")).toBeTruthy();
     expect(within(table).getAllByText("Ana López").length).toBeGreaterThan(0);
-    expect(within(table).getByText("20 dic")).toBeTruthy();
+    expect(within(table).getByText("20 dic 2026")).toBeTruthy();
     expect(within(table).getByText("+2")).toBeTruthy();
     expect(within(table).queryByText("Casa Antigua")).toBeNull();
   });

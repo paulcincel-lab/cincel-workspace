@@ -37,7 +37,6 @@ export function ProspectosView(props: ProspectosViewProps): ReactNode {
   const { rows, totalCount, recentIds, actions, edits, canEdit } = props;
   const grid = useCellGrid(true);
   const c = PROSPECTOS_COPY.columns;
-  const columnCount = 8;
 
   return (
     <CellGridContext.Provider value={grid.api}>
@@ -63,7 +62,7 @@ export function ProspectosView(props: ProspectosViewProps): ReactNode {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {props.quickAdd(columnCount)}
+            {props.quickAdd()}
             {rows.map((row, index) => {
               const state = (column: "stage" | "nextStep") => cellEditState(row, edits[column], canEdit).state;
               return (

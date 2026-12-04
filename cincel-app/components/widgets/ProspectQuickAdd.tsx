@@ -3,6 +3,9 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { Plus } from "lucide-react";
+
+import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/shadcn/select";
 import { TableCell, TableRow } from "@/components/ui/shadcn/table";
@@ -11,21 +14,19 @@ import { catalogOptions } from "@/lib/query/options/catalog";
 import { parseValueInput } from "@/lib/proyectos-v2/prospectos";
 
 /**
- * The first line of the Prospectos list (#1211): name, client and estimated
- * value. Enter adds the prospect (it enters as En revisión) and clears the
+ * The first line of the Prospectos list (#1211): a photo slot, name,
+ * client and estimated value, each under its column, and an Agregar button at the end. Enter adds the prospect (it enters as En revisión) and clears the
  * line for the next one; the row shows at once, the caller's `onAdd` is
- * optimistic. Clients load on first focus. Keyboard only: Tab walks the three
+ * optimistic. Clients load on first focus. Tab walks the three
  * fields, Enter adds from any of them.
  */
 export type ProspectQuickAddProps = {
-  /** Columns the table row spans. */
-  colSpan: number;
   onAdd(draft: { name: string; client: { id: string; name: string } | null; estimatedValueMxn: number | null }): void;
 };
 
 const NO_CLIENT = "none";
 
-export function ProspectQuickAdd({ colSpan, onAdd }: ProspectQuickAddProps): ReactNode {
+export function ProspectQuickAdd({ onAdd }: ProspectQuickAddProps): ReactNode {
   const ids = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
@@ -66,45 +67,65 @@ export function ProspectQuickAdd({ colSpan, onAdd }: ProspectQuickAddProps): Rea
     submit();
   }
 
-  const body = (
-    <div data-slot="prospect-quick-add" className="flex min-w-0 flex-col gap-1.5" onFocusCapture={() => setTouched(true)}>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <Input
-          ref={nameRef}
-          aria-label="Nombre del prospecto"
-          placeholder="+ Nuevo prospecto: nombre del proyecto"
-          maxLength={160}
-          value={name}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={`${ids}-hint`}
-          onChange={(e) => {
-            setName(e.target.value);
-            setError(null);
-          }}
-          onKeyDown={onEnter}
-          className="min-w-48 flex-[2_1_14rem]"
-        />
-        <div className="min-w-40 flex-[1_1_10rem]">
-          <Select
-            items={items}
-            value={clientId}
-            onValueChange={(v) => {
-              if (typeof v === "string") setClientId(v);
-            }}
+  return (
+    <TableRow data-slot="quick-add-row" onFocusCapture={() => setTouched(true)}>
+      <TableCell className="align-top">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            data-slot="quick-add-photo"
+            aria-hidden="true"
+            className="flex h-10 w-16 shrink-0 items-center justify-center rounded-sm border border-dashed text-muted-foreground"
           >
-            <SelectTrigger aria-label="Cliente">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_CLIENT}>{PROSPECTOS_COPY.noClient}</SelectItem>
-              {options.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <Plus className="size-4" />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <Input
+              ref={nameRef}
+              aria-label="Nombre del prospecto"
+              placeholder="Nuevo prospecto: nombre del proyecto"
+              maxLength={160}
+              value={name}
+              aria-invalid={error ? true : undefined}
+              aria-describedby={`${ids}-hint`}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
+              onKeyDown={onEnter}
+            />
+            <p
+              id={`${ids}-hint`}
+              role={error ? "alert" : undefined}
+              className={error ? "text-xs text-destructive-ink" : "text-xs text-muted-foreground"}
+            >
+              {error ?? PROSPECTOS_COPY.quickAddHint}
+            </p>
+          </div>
         </div>
+      </TableCell>
+      <TableCell className="align-top">
+        <Select
+          items={items}
+          value={clientId}
+          onValueChange={(v) => {
+            if (typeof v === "string") setClientId(v);
+          }}
+        >
+          <SelectTrigger aria-label="Cliente" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NO_CLIENT}>{PROSPECTOS_COPY.noClient}</SelectItem>
+            {options.map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </TableCell>
+      <TableCell />
+      <TableCell className="align-top">
         <Input
           aria-label="Valor estimado en MXN"
           placeholder="Valor MXN"
@@ -115,19 +136,14 @@ export function ProspectQuickAdd({ colSpan, onAdd }: ProspectQuickAddProps): Rea
             setError(null);
           }}
           onKeyDown={onEnter}
-          className="w-32 font-mono"
+          className="text-right font-mono"
         />
-      </div>
-      <p id={`${ids}-hint`} role={error ? "alert" : undefined} className={error ? "text-xs text-destructive-ink" : "text-xs text-muted-foreground"}>
-        {error ?? PROSPECTOS_COPY.quickAddHint}
-      </p>
-    </div>
-  );
-
-  return (
-    <TableRow data-slot="quick-add-row">
-      <TableCell colSpan={colSpan} className="whitespace-normal">
-        {body}
+      </TableCell>
+      <TableCell colSpan={2} />
+      <TableCell colSpan={2} className="text-right align-top">
+        <Button type="button" onClick={submit}>
+          Agregar
+        </Button>
       </TableCell>
     </TableRow>
   );

@@ -31,7 +31,7 @@ export const NEXT_DELIVERY_LABEL = "Próxima entrega";
 /** Pill on admin-only columns (Presup. ejercido). */
 export const ADMIN_COLUMN_BADGE = "ADMIN";
 
-const DELIVERY_DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "UTC" });
+const DELIVERY_DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 /** "{n} activos · avance, fase y entregas de cada obra." */
 export function projectsDescription(count: number): string {
@@ -79,7 +79,7 @@ export function placeOf(project: Pick<ProjectListItem, "addressCity" | "addressS
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
-/** `YYYY-MM-DD` (or ISO) → "12 nov" (es-MX, lowercase). */
+/** `YYYY-MM-DD` (or ISO) → "12 nov 2026" (es-MX, lowercase). */
 export function formatDeliveryDate(date: string): string {
   const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
   const parsed = day ? new Date(Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3]))) : new Date(date);
@@ -87,7 +87,7 @@ export function formatDeliveryDate(date: string): string {
   return DELIVERY_DATE.format(parsed).replace(".", "").toLowerCase();
 }
 
-/** "Plano de acabados · 12 nov", or null without a next delivery. */
+/** "Plano de acabados · 12 nov 2026", or null without a next delivery. */
 export function nextDeliveryText(row: PortfolioRow | undefined): string | null {
   if (!row?.nextDelivery) return null;
   return `${row.nextDelivery.title} · ${formatDeliveryDate(row.nextDelivery.date)}`;

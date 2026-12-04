@@ -1,5 +1,6 @@
 "use client";
 
+import { Archive, CalendarRange, ClipboardList, LayoutDashboard, UserRound, type LucideIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 
 import { SectionTabs } from "@/components/widgets/SectionTabs";
@@ -19,6 +20,14 @@ const SECTION_LABELS: Record<ProjectSection, string> = {
   cronograma: "Cronograma",
   archivos: "Archivos",
   clientes: "Clientes",
+};
+
+const SECTION_ICONS: Record<ProjectSection, LucideIcon> = {
+  resumen: LayoutDashboard,
+  ficha: ClipboardList,
+  cronograma: CalendarRange,
+  archivos: Archive,
+  clientes: UserRound,
 };
 
 /** Tabs the project shell keeps on phones (frame `MovilProyecto`); the rest move to the "Más opciones" menu. */
@@ -98,6 +107,7 @@ export function ProjectSectionNav({
         id: link.section,
         label: link.label,
         href: link.href,
+        icon: SECTION_ICONS[link.section],
         count: link.count,
         hideOnMobile: !MOBILE_PROJECT_SECTIONS.includes(link.section),
       }))}

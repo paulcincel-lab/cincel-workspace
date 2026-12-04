@@ -4,7 +4,7 @@ import { formatSignedDelta } from "@/lib/metrics/series";
 import { cn } from "@/lib/utils";
 
 /**
- * A KPI with a 56 px sparkline: label, value, a change pill or a unit
+ * A KPI with a compact sparkline beside the value (same row height as the KPI tiles): label, value, a change pill or a unit
  * ("MXN"). Server component; the sparkline is an SVG with an `aria-label`
  * that states the range.
  */
@@ -52,27 +52,30 @@ export function TrendCard({ label, value, unit, changePct, points, rangeLabel, c
         <span className="text-[12.5px] font-medium text-muted-foreground">{label}</span>
         {changePct !== null && changePct !== undefined ? <ChangePill pct={changePct} /> : null}
       </div>
-      <div className="flex items-baseline gap-1.5">
-        <span data-slot="kpi-value" className="font-mono text-[30px] leading-none font-semibold tracking-[-0.02em] tabular-nums">
-          {value}
-        </span>
-        {unit ? (
-          <span data-slot="trend-unit" className="text-xs text-muted-foreground">
-            {unit}
+      <div className="flex items-end justify-between gap-3">
+        <div className="flex items-baseline gap-1.5">
+          <span data-slot="kpi-value" className="font-mono text-[30px] leading-none font-semibold tracking-[-0.02em] tabular-nums">
+            {value}
           </span>
+          {unit ? (
+            <span data-slot="trend-unit" className="text-xs text-muted-foreground">
+              {unit}
+            </span>
+          ) : null}
+        </div>
+        {hasSparklineData(values) ? (
+          <Sparkline
+            points={values}
+            label={trendLabel(label, rangeLabel, values)}
+            width={120}
+            height={32}
+            area
+            endDot
+            strokeWidth={2}
+            className="h-8 w-28 text-foreground"
+          />
         ) : null}
       </div>
-      {hasSparklineData(values) ? (
-        <Sparkline
-          points={values}
-          label={trendLabel(label, rangeLabel, values)}
-          width={240}
-          height={56}
-          area
-          strokeWidth={2}
-          className="h-14 w-full text-foreground"
-        />
-      ) : null}
     </div>
   );
 }

@@ -8,12 +8,14 @@ import {
   CalendarCheck,
   CalendarDays,
   FileText,
+  Info,
   Layers,
   Mail,
   MapPin,
   Phone,
   Ruler,
   UserRound,
+  Activity,
   type LucideIcon,
 } from "lucide-react";
 
@@ -73,6 +75,7 @@ export function InformacionGeneralCard({ data, className }: { data: ProjectSumma
   return (
     <InfoCard
       title="Información general"
+      icon={Info}
       rows={rows}
       action={<EditLink href={`/proyectos/${encodeURIComponent(data.project.id)}/ficha`} />}
       className={className}
@@ -99,6 +102,7 @@ export function ClienteCard({ data, className }: { data: ProjectSummaryInput; cl
   return (
     <InfoCard
       title="Cliente"
+      icon={UserRound}
       header={
         <div className="flex items-center gap-3">
           <span
@@ -188,7 +192,8 @@ export function ActividadTimeline({
       className={cn("flex min-w-0 flex-col gap-3 rounded-[14px] border border-border bg-card p-[22px] text-card-foreground shadow-(--shadow-card)", className)}
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 id="resumen-actividad" className="text-[15px] font-semibold text-foreground">
+        <h2 id="resumen-actividad" className="flex items-center gap-2 text-[15px] font-semibold text-foreground">
+          <Activity aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           Actividad reciente
         </h2>
         <Link

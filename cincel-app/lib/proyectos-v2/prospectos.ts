@@ -61,9 +61,9 @@ export function parseValueInput(text: string): number | null | undefined {
   return Number.isFinite(n) && n <= 999_999_999_999 ? n : undefined;
 }
 
-const SHORT_DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "UTC" });
+const SHORT_DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-/** "12 dic" from an ISO date (`YYYY-MM-DD`) or timestamp; "—" when absent. */
+/** "12 dic 2026" from an ISO date (`YYYY-MM-DD`) or timestamp; "—" when absent. */
 export function formatShortDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);

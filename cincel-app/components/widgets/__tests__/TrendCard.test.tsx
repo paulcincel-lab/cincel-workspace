@@ -26,7 +26,13 @@ describe("TrendCard", () => {
     renderCard();
     const img = screen.getByRole("img", { name: trendLabel("Ingresos", "últimos 3 meses", [3, 5, 8]) });
     expect(img.getAttribute("aria-label")).toContain("últimos 3 meses");
-    expect(img.getAttribute("height")).toBe("56");
+    expect(img.getAttribute("height")).toBe("32");
+  });
+
+  it("draws the area and a dot on the last point", () => {
+    const { container } = renderCard();
+    expect(container.querySelector('[data-slot="sparkline-area"]')).not.toBeNull();
+    expect(container.querySelector('[data-slot="sparkline-end"]')).not.toBeNull();
   });
 
   it("shows the change pill or the unit", () => {

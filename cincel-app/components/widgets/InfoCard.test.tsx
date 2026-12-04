@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from "@testing-library/react";
-import { Mail } from "lucide-react";
+import { Info, Mail } from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { InfoCard } from "./InfoCard";
@@ -12,6 +12,12 @@ describe("InfoCard", () => {
     render(<InfoCard title="Cliente" rows={[]} />);
     expect(screen.getByText("Cliente")).toBeTruthy();
     expect(document.querySelector("dl")).toBeNull();
+  });
+
+  it("shows the title icon, hidden from assistive tech", () => {
+    render(<InfoCard title="Información general" icon={Info} rows={[]} />);
+    const svg = screen.getByText("Información general").querySelector("svg");
+    expect(svg?.getAttribute("aria-hidden")).toBe("true");
   });
 
   it("one row: term and value in a dl", () => {

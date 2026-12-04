@@ -115,4 +115,19 @@ describe("ProjectSectionNav", () => {
     render(<ProjectSectionNav projectId="p1" showClientes={false} />);
     expect(screen.queryByText("Clientes")).toBeNull();
   });
+
+  it("puts an icon on every tab", () => {
+    render(<ProjectSectionNav projectId="p1" />);
+    const nav = screen.getByRole("navigation", { name: "Secciones del proyecto" });
+    const links = nav.querySelectorAll("a");
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) expect(link.querySelector("svg")).not.toBeNull();
+  });
+
+  it("scrolls the tab row sideways only, never vertically", () => {
+    render(<ProjectSectionNav projectId="p1" />);
+    const nav = screen.getByRole("navigation", { name: "Secciones del proyecto" });
+    expect(nav.className).toContain("overflow-x-auto");
+    expect(nav.className).toContain("overflow-y-hidden");
+  });
 });

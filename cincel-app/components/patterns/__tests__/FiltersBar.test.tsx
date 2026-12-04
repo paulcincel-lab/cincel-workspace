@@ -148,6 +148,14 @@ describe("FiltersBar", () => {
     expect(onChange).toHaveBeenCalledWith("baño");
   });
 
+  it("puts the search box before the chips", () => {
+    const chip: FiltersBarChip = { key: "a", label: "Todos", pressed: true, href: "/x" };
+    render(<FiltersBar chips={[chip]} search={{ value: "", placeholder: "Buscar", onChange: vi.fn() }} />);
+    const box = screen.getByRole("searchbox", { name: "Buscar" });
+    const group = screen.getByRole("group", { name: "Filtros" });
+    expect(box.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("ignores the presentation style and uses no color className overrides", () => {
     const source = readFileSync(resolve(__dirname, "../FiltersBar.tsx"), "utf8");
     expect(source).not.toMatch(/StyleView|usePresentationStyle|useStyle\b/);

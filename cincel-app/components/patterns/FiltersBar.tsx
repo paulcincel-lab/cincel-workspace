@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
  * toggle chips and project select, generalized. Chips are links, so the filter
  * state lives in the URL (server-readable, no client-only state); the selects
  * slot takes the page's comboboxes (or `TaskMemberProjectFilters` itself).
+ * The search field comes first, then the chips and selects, as in the mocks.
  * The bar is not style-aware and renders the same in every presentation style.
  */
 export type FiltersBarChip = {
@@ -130,6 +131,17 @@ export function FiltersBar({ chips, selects, fields, search }: FiltersBarProps) 
 
   return (
     <div data-slot="filters-bar" className="flex flex-wrap items-center gap-2">
+      {search ? (
+        <div className="w-full sm:w-64">
+          <Input
+            type="search"
+            aria-label={search.placeholder}
+            placeholder={search.placeholder}
+            value={search.value}
+            onChange={(e) => search.onChange(e.target.value)}
+          />
+        </div>
+      ) : null}
       {chipList.length > 0 ? (
         <div role="group" aria-label="Filtros" className="flex flex-wrap items-center gap-1.5">
           {chipList.map((chip) => (
@@ -147,17 +159,6 @@ export function FiltersBar({ chips, selects, fields, search }: FiltersBarProps) 
           <FilterField field={field} />
         </div>
       ))}
-      {search ? (
-        <div className="w-full sm:ml-auto sm:w-64">
-          <Input
-            type="search"
-            aria-label={search.placeholder}
-            placeholder={search.placeholder}
-            value={search.value}
-            onChange={(e) => search.onChange(e.target.value)}
-          />
-        </div>
-      ) : null}
     </div>
   );
 }

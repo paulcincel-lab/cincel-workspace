@@ -56,7 +56,7 @@ function Count({ count, countStyle }: { count: number; countStyle: SectionTabsPr
 
 export function SectionTabs({ items, current, countStyle, ariaLabel, className }: SectionTabsProps) {
   return (
-    <nav aria-label={ariaLabel} className={cn("max-w-full overflow-x-auto", className)}>
+    <nav aria-label={ariaLabel} className={cn("max-w-full overflow-x-auto overflow-y-hidden", className)}>
       <Tabs value={current ?? undefined}>
         <TabsList variant="line" className="max-w-full">
           {items.map((item) => {
