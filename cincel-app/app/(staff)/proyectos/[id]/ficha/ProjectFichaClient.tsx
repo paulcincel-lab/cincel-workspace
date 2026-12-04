@@ -53,6 +53,7 @@ import { useActionMutation } from "@/lib/query/mutation";
 import { catalogContactsOptions, catalogStaffOptions, catalogEtapasOptions } from "@/lib/query/options/catalog";
 import { proyectoFichaOptions } from "@/lib/query/options/proyectos";
 import { tareasListInfiniteOptions } from "@/lib/query/options/tareas";
+import { formatFichaDate, formatSurface } from "@/lib/proyectos/ficha-format";
 import { useUpdateProjectInfoMutation, useUpdateProjectMutation } from "@/lib/proyectos/ficha-mutations";
 import {
   PROJECT_DESCRIPTION_MAX,
@@ -597,11 +598,11 @@ export function ProjectFichaClient({ projectId, tabs }: ProjectFichaClientProps)
               ) : (
                 <dl className="mt-4 grid gap-3 sm:grid-cols-2 text-sm">
                   <div><dt className="text-muted-foreground">Tipo</dt><dd>{project.projectKind ? (project.projectKind === "otro" && project.projectType ? project.projectType : PROJECT_KIND_LABEL[project.projectKind]) : project.projectType || "—"}</dd></div>
-                  <div><dt className="text-muted-foreground">Superficie</dt><dd>{project.surfaceM2 ? `${project.surfaceM2} m²` : "—"}</dd></div>
+                  <div><dt className="text-muted-foreground">Superficie</dt><dd>{formatSurface(project.surfaceM2)}</dd></div>
                   <div><dt className="text-muted-foreground">Alcance</dt><dd>{project.scope ? PROJECT_SCOPE_LABEL[project.scope] : "—"}</dd></div>
                   <div><dt className="text-muted-foreground">Dirección</dt><dd>{[project.addressStreet, project.addressCity, project.addressState].filter(Boolean).join(", ") || "—"}</dd></div>
-                  <div><dt className="text-muted-foreground">Inicio</dt><dd>{project.startDate || "—"}</dd></div>
-                  <div><dt className="text-muted-foreground">Fin</dt><dd>{project.endDate || "—"}</dd></div>
+                  <div><dt className="text-muted-foreground">Inicio</dt><dd>{formatFichaDate(project.startDate)}</dd></div>
+                  <div><dt className="text-muted-foreground">Fin</dt><dd>{formatFichaDate(project.endDate)}</dd></div>
                   <div><dt className="text-muted-foreground">Responsable</dt><dd>{project.manager?.name ?? "Sin responsable"}</dd></div>
                   <div><dt className="text-muted-foreground">Coordinador</dt><dd>{project.coordinator?.name ?? "Sin coordinador"}</dd></div>
                   <div className="sm:col-span-2"><dt className="text-muted-foreground">Descripción</dt><dd className="whitespace-pre-wrap">{project.description || "—"}</dd></div>

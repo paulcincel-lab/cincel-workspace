@@ -72,8 +72,19 @@ project page) and by the client portal.
 2. Manage members → add `cincel-todos` and the service account's email
    (`GOOGLE_SA_CLIENT_EMAIL`), both as **Content manager**.
 3. Copy the Shared Drive id from its URL
-   (`https://drive.google.com/drive/folders/<id>`) into
-   `GOOGLE_SHARED_DRIVE_ID`.
+   (`https://drive.google.com/drive/folders/<id>`, with the Shared Drive's
+   root open; ids usually start with `0A`) into `GOOGLE_SHARED_DRIVE_ID`.
+
+Ajustes › Google › Estado resolves the id with the service account
+(`drives.get`, then `files.get`) and shows whether it is a reachable Shared
+Drive, a regular folder (it works, but it is not a Shared Drive) or not found.
+While it is not found, "Crear carpetas faltantes" stays disabled.
+
+**External members.** A service account that lives outside the Workspace
+domain can only be added as a member when the Shared Drive allows members
+outside the domain (Shared Drive settings › Member access, or the admin
+console's sharing settings for the organizational unit). Otherwise Drive
+refuses the invitation and the check above reports "not found".
 
 ## Staff Drive consent
 

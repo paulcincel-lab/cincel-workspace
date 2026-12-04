@@ -16,7 +16,7 @@ export type ChipRadioProps = {
 
 export function ChipRadio({ value, label, disabled, className }: ChipRadioProps) {
   return (
-    <RadioGroupItem variant="chip" value={value} disabled={disabled} className={cn(className)}>
+    <RadioGroupItem variant="chip" value={value} aria-label={label} disabled={disabled} className={cn(className)}>
       <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
       <span>{label}</span>
     </RadioGroupItem>

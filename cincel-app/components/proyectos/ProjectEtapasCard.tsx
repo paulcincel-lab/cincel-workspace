@@ -13,6 +13,7 @@ import { setProjectCurrentEtapaAction } from "@/lib/actions/projects-actions";
 import { qk } from "@/lib/query/keys";
 import { useActionMutation } from "@/lib/query/mutation";
 import type { ProjectDetail, WorkflowRef } from "@/lib/types/core";
+import { formatWorkspaceDate } from "@/lib/dates/zoned-formatters";
 
 export interface ProjectEtapasCardProps {
   project: ProjectDetail;
@@ -28,9 +29,7 @@ export interface ProjectEtapasCardProps {
 
 /** "Iniciado el 3 nov 2026" style dates; the value is an ISO timestamp or date. */
 export function formatEtapaDate(value: string): string {
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00`) : new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
+  return formatWorkspaceDate(value, { day: "numeric", month: "short", year: "numeric" }) ?? value;
 }
 
 /** Deep link that opens the Iniciar etapa sheet for this project (B1). */

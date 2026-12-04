@@ -48,10 +48,10 @@ export function projectFilterOptions(options: readonly ProjectFilterOption[], te
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
 
-/** The button text: "Todos", the project's name, or "3 proyectos". Pure. */
+/** The button text: "Todos", "1 proyecto" or "3 proyectos"; the picked names show once, as the chips. Pure. */
 export function projectFilterSummary(options: readonly ProjectFilterOption[], selected: readonly string[]): string {
   if (selected.length === 0) return PROJECT_FILTER_ALL;
-  if (selected.length === 1) return options.find((o) => o.id === selected[0])?.name ?? "1 proyecto";
+  if (selected.length === 1) return "1 proyecto";
   return `${selected.length} proyectos`;
 }
 

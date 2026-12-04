@@ -37,6 +37,7 @@ const HEALTH: GoogleHealth = {
   roleGroupMappingCount: 1,
   serviceAccountEmail: "cincel@proyecto.iam.gserviceaccount.com",
   sharedDriveId: "0AJk3abcdefghijUk9PVA",
+  sharedDriveCheck: { state: "shared_drive", name: "Cincel Proyectos" },
   tokenKeyConfigured: true,
   lastDirectoryError: null,
   lastDriveError: null,
@@ -226,8 +227,14 @@ describe("Ajustes › Google", () => {
     expect((within(region("Carpetas de proyectos")).getByRole("button", { name: "Crear carpetas faltantes" }) as HTMLButtonElement).disabled).toBe(true);
     cleanup();
 
-    renderSettings({ mappings: [], positions: [], health: { ...HEALTH, sharedDriveId: null } });
+    renderSettings({ mappings: [], positions: [], health: { ...HEALTH, sharedDriveId: null, sharedDriveCheck: null } });
     expect((within(region("Carpetas de proyectos")).getByRole("button", { name: "Crear carpetas faltantes" }) as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+
+    renderSettings({ mappings: [], positions: [], health: { ...HEALTH, sharedDriveCheck: { state: "not_found" } } });
+    const carpetasNoEncontrada = region("Carpetas de proyectos");
+    expect((within(carpetasNoEncontrada).getByRole("button", { name: "Crear carpetas faltantes" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(carpetasNoEncontrada.textContent).toContain("Content manager");
   });
 
   it("runs the same backfill action as before", async () => {

@@ -250,6 +250,7 @@ function toGoogleHealth(health: GoogleHealth): GoogleHealth {
     roleGroupMappingCount: health.roleGroupMappingCount,
     serviceAccountEmail: health.serviceAccountEmail,
     sharedDriveId: health.sharedDriveId,
+    sharedDriveCheck: health.sharedDriveCheck ? { ...health.sharedDriveCheck } : null,
     tokenKeyConfigured: health.tokenKeyConfigured,
     lastDirectoryError: health.lastDirectoryError
       ? {

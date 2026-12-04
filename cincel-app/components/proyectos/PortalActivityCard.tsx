@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/shadcn/table";
 import { Alert, AlertDescription } from "@/components/ui/shadcn/alert";
 import { Badge } from "@/components/ui/shadcn/badge";
+import { WORKSPACE_TIME_ZONE } from "@/lib/dates/zoned-formatters";
 import { proyectoClientesActivityOptions } from "@/lib/query/options/proyectos";
 import type { PortalActivityRow } from "@/lib/types/portal";
 
@@ -18,7 +19,7 @@ export const PORTAL_ACTIVITY_ACTION_LABEL: Record<PortalActivityRow["action"], s
 const LOAD_ERROR = "No se pudo cargar la actividad.";
 const EMPTY = "Todavía no hay actividad de clientes en este proyecto.";
 
-const dateFormatter = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" });
+const dateFormatter = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: WORKSPACE_TIME_ZONE });
 
 const NO_ROWS: PortalActivityRow[] = [];
 

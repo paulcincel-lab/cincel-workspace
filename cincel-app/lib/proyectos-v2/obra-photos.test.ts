@@ -10,6 +10,7 @@ import {
   detectPhotoKind,
   ensurePhotosFolder,
   obraPhotoCacheValues,
+  obraPhotoErrorText,
   obraPhotoFileError,
   obraPhotoName,
   uploadObraPhotoToDrive,
@@ -46,6 +47,26 @@ describe("obraPhotoFileError", () => {
     );
     expect(obraPhotoFileError({ size: 10, type: "application/pdf", name: "a.pdf" })).toBe(OBRA_PHOTO_ERRORS.invalidType);
     expect(obraPhotoFileError({ size: 10, type: "image/gif", name: "a.gif" })).toBe(OBRA_PHOTO_ERRORS.invalidType);
+  });
+});
+
+describe("obraPhotoErrorText", () => {
+  it("passes the Spanish copy of the upload through", () => {
+    expect(obraPhotoErrorText(new Error(OBRA_PHOTO_ERRORS.driveNotReady))).toBe(OBRA_PHOTO_ERRORS.driveNotReady);
+    expect(obraPhotoErrorText(new Error(OBRA_PHOTO_ERRORS.tooLarge))).toBe(OBRA_PHOTO_ERRORS.tooLarge);
+    expect(obraPhotoErrorText(OBRA_PHOTO_ERRORS.driveFailed)).toBe(OBRA_PHOTO_ERRORS.driveFailed);
+  });
+
+  it("maps codes and hides anything else behind a plain sentence", () => {
+    expect(obraPhotoErrorText(new Error("FORBIDDEN: fotos de obra"))).toBe("No tienes permiso para realizar esta acción.");
+    expect(obraPhotoErrorText(new Error("GOOGLE_SHARED_DRIVE_ID no está configurado"))).toBe(
+      "No se pudo subir la foto. Inténtalo de nuevo.",
+    );
+    expect(obraPhotoErrorText(undefined)).toBe("No se pudo subir la foto. Inténtalo de nuevo.");
+  });
+
+  it("never carries an environment variable name", () => {
+    for (const text of Object.values(OBRA_PHOTO_ERRORS)) expect(text).not.toMatch(/GOOGLE_|SA_/);
   });
 });
 

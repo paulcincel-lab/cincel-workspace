@@ -714,7 +714,9 @@ describe("relativeWhen", () => {
 
   it("hace n h, ayer, weekday date, short date", () => {
     expect(relativeWhen("2026-11-06T16:00:00.000Z", now)).toBe("hace 2 h");
-    expect(relativeWhen("2026-11-06T17:50:00.000Z", now)).toBe("hace 1 h");
+    expect(relativeWhen("2026-11-06T16:50:00.000Z", now)).toBe("hace 1 h");
+    expect(relativeWhen("2026-11-06T17:50:00.000Z", now)).toBe("hace 10 min");
+    expect(relativeWhen("2026-11-06T17:59:30.000Z", now)).toBe("hace un momento");
     expect(relativeWhen("2026-11-05T18:00:00.000Z", now)).toBe("ayer");
     // 21:00 of the 5th in Mexico City, though the 6th in UTC.
     expect(relativeWhen("2026-11-06T03:00:00.000Z", now)).toBe("ayer");

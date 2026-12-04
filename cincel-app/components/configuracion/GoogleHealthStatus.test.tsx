@@ -12,6 +12,7 @@ import {
   googleSignInProgress,
   middleTruncate,
   pendingStaffText,
+  sharedDriveBlockedReason,
 } from "./GoogleHealthStatus";
 
 const healthy: GoogleHealth = {
@@ -21,6 +22,7 @@ const healthy: GoogleHealth = {
   roleGroupMappingCount: 2,
   serviceAccountEmail: "drive-sa@example-project.iam.gserviceaccount.com",
   sharedDriveId: "0AbCdEfGhIjKlUk9PVA",
+  sharedDriveCheck: { state: "shared_drive", name: "Cincel Proyectos" },
   tokenKeyConfigured: true,
   lastDirectoryError: null,
   lastDriveError: null,
@@ -71,6 +73,27 @@ describe("GoogleHealthStatus", () => {
     );
     expect(screen.getAllByText("Falta")).toHaveLength(5);
     expect(screen.queryByText("••••••••")).toBeNull();
+  });
+
+  it("says what the service account found for the Shared Drive id", () => {
+    const render1 = (sharedDriveCheck: GoogleHealth["sharedDriveCheck"]) => {
+      cleanup();
+      render(<GoogleHealthStatus health={{ ...healthy, sharedDriveCheck }} />);
+      return within(rowOf("Shared Drive ID"));
+    };
+    expect(render1({ state: "shared_drive", name: "Cincel Proyectos" }).getByText("Unidad compartida «Cincel Proyectos» accesible.")).toBeTruthy();
+    expect(render1({ state: "folder", name: "Proyectos" }).getByText(/es una carpeta, no una unidad compartida/)).toBeTruthy();
+    const missing = render1({ state: "not_found" });
+    expect(missing.getByText(/drive-sa@example-project\.iam\.gserviceaccount\.com\) no tiene acceso.*Content manager/)).toBeTruthy();
+    expect(missing.getByText("Error")).toBeTruthy();
+    expect(missing.getByText(/drive\/folders\/<id>.*0A/)).toBeTruthy();
+  });
+
+  it("explains why folders can't be created while the id can't be reached", () => {
+    expect(sharedDriveBlockedReason(healthy)).toBeNull();
+    expect(sharedDriveBlockedReason({ ...healthy, sharedDriveCheck: { state: "unavailable" } })).toBeNull();
+    expect(sharedDriveBlockedReason({ ...healthy, sharedDriveCheck: { state: "not_found" } })).toContain("Content manager");
+    expect(sharedDriveBlockedReason({ ...healthy, sharedDriveId: null, sharedDriveCheck: null })).toContain("id de la unidad compartida");
   });
 
   it("tints the pills: Configurado success, Error destructive, Falta outline", () => {

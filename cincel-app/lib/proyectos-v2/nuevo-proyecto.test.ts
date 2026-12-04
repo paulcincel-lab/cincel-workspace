@@ -60,6 +60,14 @@ describe("startForFlow and startForEtapa", () => {
     expect(startForFlow(OPTIONS, null)).toEqual({ flowId: F1, initialWorkflowId: W1, initialPhaseIds: [P1] });
     expect(startForFlow(OPTIONS, F2)).toEqual({ flowId: F2, initialWorkflowId: W2, initialPhaseIds: [P2] });
   });
+  it("preselects the flow's first etapa even when its auto-start is off", () => {
+    const manual: ProjectCreateStartOptions = {
+      ...OPTIONS,
+      defaultWorkflowId: null,
+      flows: [{ id: F2, name: "Diseño", isDefault: true, defaultWorkflowId: null, workflowIds: [W2] }],
+    };
+    expect(startForFlow(manual, F2)).toEqual({ flowId: F2, initialWorkflowId: W2, initialPhaseIds: [P2] });
+  });
   it("Ninguna clears the etapa and its fases", () => {
     expect(startForEtapa(OPTIONS, null)).toEqual({ initialWorkflowId: null, initialPhaseIds: [] });
     expect(startForEtapa(OPTIONS, W2)).toEqual({ initialWorkflowId: W2, initialPhaseIds: [P2] });

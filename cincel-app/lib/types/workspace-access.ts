@@ -74,6 +74,13 @@ export type GroupMappingResult = { ok: true; mapping: GroupMapping } | { ok: fal
 /** Where a Directory failure happened (Configuración → Google → Estado). */
 export type DirectoryErrorSource = "sign_in" | "group_mapping" | "recheck";
 
+/** Result of resolving `GOOGLE_SHARED_DRIVE_ID` with the service account (`drives.get`, then `files.get`). */
+export type SharedDriveCheck =
+  | { state: "shared_drive"; name: string }
+  | { state: "folder"; name: string }
+  | { state: "not_found" }
+  | { state: "unavailable" };
+
 /** Integration health and cutover progress (BE §A.7, FE §5). Never carries a key or secret. */
 export type GoogleHealth = {
   /** `GOOGLE_WORKSPACE_DOMAIN`, null when unset. */
@@ -85,6 +92,11 @@ export type GoogleHealth = {
   roleGroupMappingCount: number;
   serviceAccountEmail: string | null;
   sharedDriveId: string | null;
+  /**
+   * What the service account finds for `sharedDriveId`; null without an id.
+   * `unavailable` when Drive can't be asked (no service account, Google off, network error).
+   */
+  sharedDriveCheck: SharedDriveCheck | null;
   /** `TOKEN_ENCRYPTION_KEY` is set and well formed. */
   tokenKeyConfigured: boolean;
   lastDirectoryError: {

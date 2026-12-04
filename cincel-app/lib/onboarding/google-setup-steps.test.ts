@@ -21,6 +21,7 @@ const healthy: GoogleHealth = {
   roleGroupMappingCount: 0,
   serviceAccountEmail: "directory-sa@example-project.iam.gserviceaccount.com",
   sharedDriveId: null,
+  sharedDriveCheck: null,
   tokenKeyConfigured: false,
   lastDirectoryError: null,
   lastDriveError: null,

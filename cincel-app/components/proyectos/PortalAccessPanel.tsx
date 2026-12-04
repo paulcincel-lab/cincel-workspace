@@ -33,6 +33,7 @@ import {
 import type { PortalCapabilities } from "@/lib/auth/permissions";
 import { qk } from "@/lib/query/keys";
 import { useActionMutation } from "@/lib/query/mutation";
+import { WORKSPACE_TIME_ZONE } from "@/lib/dates/zoned-formatters";
 import { clientesAccessKeys, isClientesQuery } from "@/lib/query/options/proyectos-archivos-clientes";
 import type { PortalInvitableContact } from "@/lib/repositories/portal-contacts-repository";
 import type { PortalAccessRow, PortalAccessStatus, PortalMutationResult, ResendPortalInviteResult } from "@/lib/types/portal";
@@ -51,7 +52,7 @@ const STATUS_VARIANT: Record<PortalAccessStatus, "default" | "secondary" | "outl
   revoked: "outline",
 };
 
-const dateTime = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" });
+const dateTime = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: WORKSPACE_TIME_ZONE });
 
 function formatDateTime(value: string | null): string {
   if (!value) return "—";

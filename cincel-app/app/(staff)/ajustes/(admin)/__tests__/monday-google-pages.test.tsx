@@ -264,6 +264,7 @@ describe("/ajustes/google", () => {
     roleGroupMappingCount: 1,
     serviceAccountEmail: "cincel@proyecto.iam.gserviceaccount.com",
     sharedDriveId: "drive",
+    sharedDriveCheck: null,
     tokenKeyConfigured: true,
     lastDirectoryError: null,
     lastDriveError: null,

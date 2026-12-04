@@ -56,16 +56,18 @@ export function draftFlow(options: ProjectCreateStartOptions | null | undefined,
 }
 
 /**
- * The start fields of a flow: its first etapa when its auto-start is on, with
- * every fase checked (what the old dialog's untouched choice created).
+ * The start fields of a flow: its first etapa (the mock preselects it, #1165),
+ * with every fase checked.
  */
 export function startForFlow(
   options: ProjectCreateStartOptions,
   flowId: string | null,
 ): Pick<NewProjectDraft, "flowId" | "initialWorkflowId" | "initialPhaseIds"> {
   const flow = options.flows?.find((f) => f.id === flowId) ?? options.flows?.find((f) => f.isDefault) ?? options.flows?.[0];
-  const workflowId = flow ? flow.defaultWorkflowId : options.defaultWorkflowId;
-  const etapa = workflowId ? options.etapas.find((e) => e.id === workflowId) : undefined;
+  const inFlow = flow?.workflowIds;
+  const etapa = inFlow
+    ? inFlow.map((id) => options.etapas.find((e) => e.id === id)).find((e) => e !== undefined)
+    : options.etapas.find((e) => e.id === (flow ? flow.defaultWorkflowId : options.defaultWorkflowId));
   return {
     flowId: flow?.id ?? null,
     initialWorkflowId: etapa?.id ?? null,

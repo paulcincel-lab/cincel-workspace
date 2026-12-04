@@ -1,3 +1,4 @@
+import { formatWorkspaceDate } from "@/lib/dates/zoned-formatters";
 import {
   type ProspectKpis,
   type ProspectRow,
@@ -61,22 +62,10 @@ export function parseValueInput(text: string): number | null | undefined {
   return Number.isFinite(n) && n <= 999_999_999_999 ? n : undefined;
 }
 
-const SHORT_DATE = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-
-/** "12 dic 2026" from an ISO date (`YYYY-MM-DD`) or timestamp; "—" when absent. */
+/** "12 dic 2026" from an ISO date (`YYYY-MM-DD`) or a timestamp (read in the workspace time zone); "—" when absent. */
 export function formatShortDate(iso: string | null | undefined): string {
   if (!iso) return "—";
-  const d = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
-  return Number.isNaN(d.getTime()) ? "—" : SHORT_DATE.format(d).replace(".", "");
-}
-
-/** Initials of a name, at most two letters. */
-export function nameInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  return words
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
+  return formatWorkspaceDate(iso, { day: "numeric", month: "short", year: "numeric" })?.replace(".", "") ?? "—";
 }
 
 /** KPIs recomputed from the rows (the optimistic patches keep the counts and the potential value in step). */

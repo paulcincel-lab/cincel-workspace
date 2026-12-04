@@ -75,6 +75,13 @@ describe("drive-admin", () => {
     await expect(admin.getParents("drive-root")).resolves.toEqual([]);
   });
 
+  it("gets a Shared Drive with drives.get", async () => {
+    fetchMock.mockResolvedValueOnce(reply(200, { id: "0A1", name: "Cincel Proyectos" }));
+    await expect(drive().getSharedDrive("0A1")).resolves.toEqual({ id: "0A1", name: "Cincel Proyectos" });
+    expect(call(0).url.pathname).toBe("/drive/v3/drives/0A1");
+    expect(call(0).url.searchParams.get("fields")).toBe("id,name");
+  });
+
   it("lists a folder's children with all-drives flags and no trashed files", async () => {
     fetchMock.mockResolvedValue(reply(200, { files: [{ id: "c1", name: "a" }], nextPageToken: "t2" }));
     await expect(drive().list({ parentId: "fold'er", pageSize: 50, driveId: "sd" })).resolves.toEqual({

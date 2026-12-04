@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
@@ -13,7 +14,9 @@ import { Stepper } from "@/components/widgets/Stepper";
 import {
   CoverField,
   InfoFields,
+  ManagerField,
   StartFields,
+  SupportField,
   TeamFields,
   type StaffOption,
 } from "@/components/proyectos/NuevoProyectoFields";
@@ -21,6 +24,7 @@ import { NuevoProyectoSummary } from "@/components/proyectos/NuevoProyectoSummar
 import { uploadObraPhotoAction } from "@/lib/actions/project-photos-actions";
 import { createProjectV2Action, setProjectCoverAction } from "@/lib/actions/projects-actions";
 import { actionErrorCode } from "@/lib/errors";
+import { obraPhotoErrorText } from "@/lib/proyectos-v2/obra-photos-rules";
 import { qk } from "@/lib/query/keys";
 import { useActionMutation } from "@/lib/query/mutation";
 import { catalogOptions } from "@/lib/query/options/catalog";
@@ -189,18 +193,26 @@ function WizardBody({ canSeeAdminData }: { canSeeAdminData: boolean }) {
       return;
     }
     const id = created.id;
-    let partial = "";
+    let coverProblem: string | null = null;
     if (coverFile) {
-      const form = new FormData();
-      form.set("projectId", id);
-      form.set("file", coverFile);
-      const uploaded = await uploadObraPhotoAction(form);
-      const cover = uploaded.ok ? await setProjectCoverAction({ id, driveFileId: uploaded.data.driveFileId }) : null;
-      if (!uploaded.ok || !cover?.ok) partial = partial ? `${partial} ni la imagen` : "no se guardó la imagen";
+      try {
+        const form = new FormData();
+        form.set("projectId", id);
+        form.set("file", coverFile);
+        const uploaded = await uploadObraPhotoAction(form);
+        if (!uploaded.ok) {
+          coverProblem = obraPhotoErrorText(uploaded.error);
+        } else {
+          const cover = await setProjectCoverAction({ id, driveFileId: uploaded.data.driveFileId });
+          if (!cover.ok) coverProblem = obraPhotoErrorText(cover.error);
+        }
+      } catch (err) {
+        coverProblem = obraPhotoErrorText(err);
+      }
     }
     reset();
     toast.success("Proyecto creado");
-    if (partial) toast.error(`Proyecto creado, pero ${partial}. Puedes completarlo desde la ficha.`);
+    if (coverProblem) toast.error(`La portada no se guardó. ${coverProblem} Puedes subirla después en Archivos › Fotos de obra.`);
     router.push(`/proyectos/${id}`);
   }
 
@@ -209,9 +221,26 @@ function WizardBody({ canSeeAdminData }: { canSeeAdminData: boolean }) {
   const pending = create.isPending;
   const side = (
     <div className="space-y-4">
-      <CoverField file={coverFile} onFile={setCoverFile} />
-      <StartFields {...common} options={startOptions} withPhases={false} />
-      <TeamFields {...common} staff={staff} full={false} />
+      <Card>
+        <CardContent className="pt-4">
+          <CoverField file={coverFile} onFile={setCoverFile} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="pt-4">
+          <StartFields {...common} options={startOptions} withPhases={false} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="pt-4">
+          <ManagerField {...common} staff={staff} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardContent className="pt-4">
+          <SupportField {...common} staff={staff} />
+        </CardContent>
+      </Card>
     </div>
   );
 
@@ -273,9 +302,7 @@ function WizardBody({ canSeeAdminData }: { canSeeAdminData: boolean }) {
               />
             </CardContent>
           </Card>
-          <Card>
-            <CardContent className="pt-4">{side}</CardContent>
-          </Card>
+          {side}
         </div>
       ) : null}
 
@@ -296,7 +323,7 @@ function WizardBody({ canSeeAdminData }: { canSeeAdminData: boolean }) {
             <CardTitle>Equipo</CardTitle>
           </CardHeader>
           <CardContent>
-            <TeamFields {...common} staff={staff} full />
+            <TeamFields {...common} staff={staff} />
           </CardContent>
         </Card>
       ) : null}
@@ -316,7 +343,7 @@ function WizardBody({ canSeeAdminData }: { canSeeAdminData: boolean }) {
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button type="button" variant="ghost" onClick={cancel} disabled={pending}>
+        <Button type="button" variant="outline" onClick={cancel} disabled={pending}>
           Cancelar
         </Button>
         <div className="flex gap-2">
@@ -330,7 +357,10 @@ function WizardBody({ canSeeAdminData }: { canSeeAdminData: boolean }) {
               {pending ? "Creando…" : "Crear proyecto"}
             </Button>
           ) : (
-            <Button type="submit">Siguiente</Button>
+            <Button type="submit">
+              Siguiente
+              <ArrowRight aria-hidden="true" />
+            </Button>
           )}
         </div>
       </div>

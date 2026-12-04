@@ -39,7 +39,7 @@ describe("ProjectFilter helpers", () => {
 
   it("summarises the selection", () => {
     expect(projectFilterSummary(OPTIONS, [])).toBe("Todos");
-    expect(projectFilterSummary(OPTIONS, ["p1"])).toBe("Casa Lomas");
+    expect(projectFilterSummary(OPTIONS, ["p1"])).toBe("1 proyecto");
     expect(projectFilterSummary(OPTIONS, ["p1", "p2"])).toBe("2 proyectos");
   });
 
@@ -91,6 +91,12 @@ describe("ProjectFilter", () => {
     expect(screen.getByRole("button", { name: "Proyecto: 2 proyectos" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Quitar Casa Lomas" }));
     expect(onChange).toHaveBeenCalledWith(["p2"]);
+  });
+
+  it("shows a single selected project once, as its chip", () => {
+    renderFilter(["p1"]);
+    expect(screen.getByRole("button", { name: "Proyecto: 1 proyecto" })).toBeTruthy();
+    expect(screen.getAllByText("Casa Lomas")).toHaveLength(1);
   });
 
   it("is axe clean, open and closed", async () => {

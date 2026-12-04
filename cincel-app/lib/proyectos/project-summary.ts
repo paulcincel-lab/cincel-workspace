@@ -13,7 +13,7 @@ import { cuttoLinks } from "@/lib/integrations/cutto-links";
 import { ganttBySeccion, statusWeight } from "@/lib/cronograma/metrics";
 import { dominantEtapa, initialsOf } from "@/lib/people/aggregates";
 import { READINESS } from "@/lib/project-flow/catalog";
-import { zonedIsoDate } from "@/lib/dates/zoned-formatters";
+import { WORKSPACE_TIME_ZONE, zonedIsoDate } from "@/lib/dates/zoned-formatters";
 import type { EtapaStep } from "@/components/widgets/EtapaStepperWidget";
 import type { ProjectDetail, ProjectSpaceRef, ProjectStatus, TaskListItem, WorkflowPhaseRef, WorkflowRef } from "@/lib/types/core";
 import type { HistoryEvent, StaffRef, TaskListRow, TaskStatus } from "@/lib/types/core";
@@ -540,7 +540,7 @@ export function buildProjectSummary(input: ProjectSummaryInput): ProjectSummaryD
 // ── Visual (task-list derivations shared by the Resumen styles) ─────────────
 
 /** The project timezone of the Resumen's relative dates (same as the loader's "today"). */
-const RESUMEN_TIMEZONE = "America/Mexico_City";
+const RESUMEN_TIMEZONE = WORKSPACE_TIME_ZONE;
 
 const MONTHS_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const WEEKDAYS_SHORT = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
@@ -788,8 +788,8 @@ export function activityItems(events: HistoryEvent[], catalog: WorkflowRef[], no
 }
 
 /**
- * Relative time of an event or file in the project timezone: "hace {n} h"
- * the same day, "ayer", the weekday and date within the week ("vie 6 nov"),
+ * Relative time of an event or file in the project timezone: "hace un momento"
+ * under a minute, "hace {n} min" under an hour, "hace {n} h" the same day, "ayer", the weekday and date within the week ("vie 6 nov"),
  * else the short date ("20 oct"). "" for an unreadable date.
  */
 export function relativeWhen(iso: string, now: Date): string {
@@ -797,7 +797,12 @@ export function relativeWhen(iso: string, now: Date): string {
   if (Number.isNaN(at.getTime())) return "";
   const day = zonedIsoDate(at, RESUMEN_TIMEZONE);
   const diffDays = daysBetween(day, zonedIsoDate(now, RESUMEN_TIMEZONE));
-  if (diffDays <= 0) return `hace ${Math.max(1, Math.floor((now.getTime() - at.getTime()) / 3_600_000))} h`;
+  if (diffDays <= 0) {
+    const minutes = Math.floor((now.getTime() - at.getTime()) / 60_000);
+    if (minutes < 1) return "hace un momento";
+    if (minutes < 60) return `hace ${minutes} min`;
+    return `hace ${Math.floor(minutes / 60)} h`;
+  }
   if (diffDays === 1) return "ayer";
   const date = isoToDate(day);
   const short = `${date.getUTCDate()} ${MONTHS_SHORT[date.getUTCMonth()]}`;

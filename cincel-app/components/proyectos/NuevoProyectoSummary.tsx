@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/shadcn/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/shadcn/card";
+import { formatFichaDate, formatSurface } from "@/lib/proyectos/ficha-format";
 import { draftFlow, draftStartEtapa, NUEVO_PROYECTO_STEP_LABEL } from "@/lib/proyectos-v2/nuevo-proyecto";
 import type { NuevoProyectoStep } from "@/lib/stores/nuevo-proyecto-store";
 import type { ProjectCreateStartOptions } from "@/lib/types/core";
@@ -78,10 +79,10 @@ export function NuevoProyectoSummary({
         <Row label="Cliente" value={draft.clientId ? nameOf(clients, draft.clientId) : draft.newClientName ? `${draft.newClientName} (nuevo)` : ""} />
         <Row label="Tipo de proyecto" value={kind} />
         <Row label="Ubicación" value={location} />
-        <Row label="Superficie" value={draft.surfaceM2 === null ? "" : `${draft.surfaceM2} m²`} />
+        <Row label="Superficie" value={draft.surfaceM2 === null ? "" : formatSurface(draft.surfaceM2)} />
         <Row label="Alcance" value={draft.scope ? PROJECT_SCOPE_LABEL[draft.scope] : ""} />
-        <Row label="Inicio estimado" value={draft.startDate ?? ""} />
-        <Row label="Entrega estimada" value={draft.endDate ?? ""} />
+        <Row label="Inicio estimado" value={draft.startDate ? formatFichaDate(draft.startDate) : ""} />
+        <Row label="Entrega estimada" value={draft.endDate ? formatFichaDate(draft.endDate) : ""} />
         <Row label="Quién trajo el proyecto" value={nameOf(staff, draft.originStaffId ?? null)} />
         <Row label="Imagen" value={hasCover ? "Se sube al crear el proyecto" : ""} />
         <Row label="Descripción" value={draft.description} />

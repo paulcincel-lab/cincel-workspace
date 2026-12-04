@@ -94,19 +94,19 @@ describe("ProjectFoldersBackfill", () => {
     expect(isProjectArchivosQuery({ queryKey: qk.portal.files("p1", null) })).toBe(false);
   });
 
-  it("disables the button with a hint when no Shared Drive is configured", () => {
-    render(<ProjectFoldersBackfill sharedDriveConfigured={false} />);
+  it("disables the button with the reason when the Shared Drive can't be used", () => {
+    render(<ProjectFoldersBackfill blockedReason="La cuenta de servicio no tiene acceso a este id." />);
     const button = screen.getByRole("button", { name: "Crear carpetas faltantes" }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
-    expect(screen.getByText("Configura GOOGLE_SHARED_DRIVE_ID para crear carpetas")).toBeTruthy();
+    expect(screen.getByText("La cuenta de servicio no tiene acceso a este id.")).toBeTruthy();
     fireEvent.click(button);
     expect(actions.ensureMissingProjectFoldersAction).not.toHaveBeenCalled();
   });
 
-  it("shows no hint when the Shared Drive is configured", () => {
-    render(<ProjectFoldersBackfill sharedDriveConfigured />);
+  it("shows no hint when the Shared Drive is reachable", () => {
+    render(<ProjectFoldersBackfill />);
     expect((screen.getByRole("button", { name: "Crear carpetas faltantes" }) as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.queryByText("Configura GOOGLE_SHARED_DRIVE_ID para crear carpetas")).toBeNull();
+    expect(screen.queryByText("La cuenta de servicio no tiene acceso a este id.")).toBeNull();
   });
 
   it("shows an error when the action fails", async () => {
