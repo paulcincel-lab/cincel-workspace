@@ -30,6 +30,7 @@ import {
   type ProjectSummaryInput,
 } from "@/lib/proyectos/project-summary";
 import {
+  resumenEtapaBars,
   resumenEtapaProgress,
   resumenHeroCounts,
   resumenNextCards,
@@ -60,8 +61,8 @@ function plural(n: number, one: string, many: string): string {
 }
 
 function etapaLine(step: EtapaProgress): string {
-  if (step.state === "done") return `${step.pct} %${step.open > 0 ? ` · ${plural(step.open, "pendiente", "pendientes")}` : ""}`;
-  if (step.state === "current") return `${step.pct} % · en curso`;
+  if (step.state === "done") return `${step.pct}%${step.open > 0 ? ` · ${plural(step.open, "pendiente", "pendientes")}` : ""}`;
+  if (step.state === "current") return `${step.pct}% · en curso`;
   return step.startsOn ? `Inicia ${shortDate(step.startsOn)}` : "Sin iniciar";
 }
 
@@ -121,7 +122,7 @@ function EtapaTrack({
 }
 
 function EtapaBars({ progress, data }: { progress: EtapaProgress[]; data: ProjectSummaryInput }) {
-  const label = `Avance por etapa: ${progress.map((step) => `${step.label} ${step.pct} %`).join(", ")}`;
+  const label = `Avance por etapa: ${progress.map((step) => `${step.label} ${step.pct}%`).join(", ")}`;
   return (
     <>
       <div role="img" aria-label={label} className="flex flex-col gap-3.5">
@@ -131,7 +132,7 @@ function EtapaBars({ progress, data }: { progress: EtapaProgress[]; data: Projec
             <div key={step.etapaId} aria-hidden="true" className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2 text-[13px]">
                 <span className="truncate text-foreground">{step.label}</span>
-                <span className="font-mono tabular-nums text-foreground">{step.pct} %</span>
+                <span className="font-mono tabular-nums text-foreground">{step.pct}%</span>
               </div>
               <span className="block h-3 overflow-hidden rounded-full" style={{ background: tone.soft }}>
                 <span
@@ -156,7 +157,7 @@ function EtapaBars({ progress, data }: { progress: EtapaProgress[]; data: Projec
           {progress.map((step) => (
             <tr key={step.etapaId}>
               <th scope="row">{step.label}</th>
-              <td>{step.pct} %</td>
+              <td>{step.pct}%</td>
               <td>{step.total}</td>
             </tr>
           ))}
@@ -228,6 +229,7 @@ export function ProjectResumenView({ data }: ProjectResumenViewProps) {
   const events = useMemo(() => history.data?.pages[0]?.events ?? [], [history.data]);
 
   const progress = useMemo(() => resumenEtapaProgress(summary, etapaCatalog, project), [summary, etapaCatalog, project]);
+  const bars = useMemo(() => resumenEtapaBars(summary, etapaCatalog, project), [summary, etapaCatalog, project]);
   const counts = useMemo(() => resumenStatusCounts(summary), [summary]);
   const team = useMemo(() => resumenTeamLoadCards(data, summary), [data, summary]);
   const lines = useMemo(() => resumenActivity(data, events, now), [data, events, now]);
@@ -242,8 +244,9 @@ export function ProjectResumenView({ data }: ProjectResumenViewProps) {
 
   return (
     <div className="grid grid-cols-1 gap-[18px] lg:grid-cols-3">
-      <div className="min-w-0 lg:col-span-2">
+      <div className="flex min-w-0 lg:col-span-2">
         <ProjectProgressCard
+          className="flex-1"
           progress={real}
           etapa={current ? { name: current.label, colorSlot: etapaColorSlot(current.key), fase: data.taskStats.currentPhase } : null}
           next={nextLabel(data.portfolio?.nextDelivery ?? null)}
@@ -282,39 +285,42 @@ export function ProjectResumenView({ data }: ProjectResumenViewProps) {
         />
       </SectionCard>
       <SectionCard title="Avance por etapa" index={2}>
-        {progress.length > 0 ? (
-          <EtapaBars progress={progress} data={data} />
+        {bars.length > 0 ? (
+          <EtapaBars progress={bars} data={data} />
         ) : (
           <p className="text-sm text-muted-foreground">{RESUMEN_NO_ETAPA}</p>
         )}
       </SectionCard>
-      <section aria-labelledby="resumen-sigue" className="flex min-w-0 flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="resumen-sigue" className="text-[15px] font-semibold text-foreground">
-            Lo que sigue
-          </h2>
+      <NextUpList
+        className={cn(CARD, "rise lift p-[22px]")}
+        style={staggerStyle(3, SECTION_STEP_MS)}
+        action={
           <Link href={`/tareas?proyecto=${encodeURIComponent(projectId)}`} className={LINK}>
             Ver tareas →
           </Link>
-        </div>
-        <NextUpList
-          items={next.map((task) => ({ id: task.id, title: task.title, dueOn: task.dueDate, done: false }))}
-          onToggle={canChangeStatus ? (id, done) => setStatus.mutate({ id, done }) : undefined}
-          onAdd={
-            canCreate
-              ? (title) =>
-                  void create({
-                    title,
-                    projectId,
-                    etapaId: null,
-                    assigneeId: null,
-                    dueDate: null,
-                    priority: "media",
-                  })
-              : undefined
-          }
-        />
-      </section>
+        }
+        items={next.map((task) => ({
+            id: task.id,
+            title: task.title,
+            dueOn: task.dueDate,
+            done: false,
+            progress: task.subtasks.total > 0 ? Math.round((task.subtasks.done / task.subtasks.total) * 100) : 0,
+          }))}
+        onToggle={canChangeStatus ? (id, done) => setStatus.mutate({ id, done }) : undefined}
+        onAdd={
+          canCreate
+            ? (title) =>
+                void create({
+                  title,
+                  projectId,
+                  etapaId: null,
+                  assigneeId: null,
+                  dueDate: null,
+                  priority: "media",
+                })
+            : undefined
+        }
+      />
 
       <ActividadTimeline
         lines={lines}

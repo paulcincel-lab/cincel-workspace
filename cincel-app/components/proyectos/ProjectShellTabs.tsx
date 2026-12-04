@@ -21,7 +21,7 @@ export function ProjectShellTabs({ projectId, active }: ProjectShellTabsProps) {
   if (!shell) return null;
   return (
     <ProjectTabs
-      project={{ ...shell.project, clientName: shell.detail?.client?.name ?? null, endDate: shell.detail?.endDate ?? null, status: shell.detail?.status ?? null }}
+      project={shell.project}
       active={active}
       counts={shell.counts}
       canManagePortal={shell.canManagePortal}

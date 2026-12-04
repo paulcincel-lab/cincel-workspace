@@ -100,16 +100,20 @@ vi.mock("@/components/widgets/TeamCard", () => ({
   ),
 }));
 vi.mock("@/components/widgets/NextUpList", () => ({
-  NextUpList: (p: { items: Array<{ id: string; title: string }>; onToggle?: (id: string, done: boolean) => void }) => (
-    <ul aria-label="Siguientes tareas">
-      {p.items.map((item) => (
-        <li key={item.id}>
-          <button type="button" onClick={() => p.onToggle?.(item.id, true)}>
-            {item.title}
-          </button>
-        </li>
-      ))}
-    </ul>
+  NextUpList: (p: { items: Array<{ id: string; title: string }>; onToggle?: (id: string, done: boolean) => void; action?: unknown }) => (
+    <section>
+      <h2>Lo que sigue</h2>
+      {p.action as never}
+      <ul aria-label="Siguientes tareas">
+        {p.items.map((item) => (
+          <li key={item.id}>
+            <button type="button" onClick={() => p.onToggle?.(item.id, true)}>
+              {item.title}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   ),
 }));
 

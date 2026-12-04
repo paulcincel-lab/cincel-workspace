@@ -40,6 +40,8 @@ const FIELD_LABELS: Record<string, string> = {
   role: "rol",
   description: "descripción",
   autoStart: "inicio automático",
+  client: "cliente",
+  members: "miembros",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -98,9 +100,54 @@ export function historyValueText(field: string | null, value: string | null, nam
   return scrubIds(value, names);
 }
 
+/** Events of one entity this close to its creation belong to the creation itself. */
+const CREATION_WINDOW_MS = 5000;
+
+type HistoryChangeShape = { entity?: string; entityId: string; kind: string; field: string | null; at: number; before: string | null; after: string | null };
+
+/**
+ * Indexes of the entries worth showing: a change with nothing on either side
+ * is dropped, and so are the field changes written together with the creation
+ * of the same entity (the creation reads as one event).
+ */
+export function visibleHistoryIndexes(items: readonly HistoryChangeShape[], names?: HistoryNames): number[] {
+  const created = items.filter((i) => i.kind === "cambio" && i.field === "created");
+  const out: number[] = [];
+  items.forEach((item, index) => {
+    if (item.kind === "cambio") {
+      if (item.field !== "created" && created.some((c) => c.entityId === item.entityId && Math.abs(c.at - item.at) <= CREATION_WINDOW_MS)) return;
+      // A task's status ids resolve elsewhere (custom status joins), so only field changes are judged.
+      if (item.entity === "task") {
+        out.push(index);
+        return;
+      }
+      if (historyValueText(item.field, item.before, names) === EMPTY && historyValueText(item.field, item.after, names) === EMPTY) return;
+    }
+    out.push(index);
+  });
+  return out;
+}
+
+/** The events of a bitácora worth showing (see `visibleHistoryIndexes`). */
+export function visibleHistoryEvents(events: readonly HistoryEvent[], names?: HistoryNames): HistoryEvent[] {
+  const shapes = events.map((e) => ({
+    entity: e.entity,
+    entityId: e.entityId,
+    kind: e.kind,
+    field: e.field,
+    at: new Date(e.eventAt).getTime(),
+    before: e.beforeValue,
+    after: e.afterValue,
+  }));
+  return visibleHistoryIndexes(shapes, names).map((i) => events[i]);
+}
+
 /** One-line text for a bitácora entry: the comment, or the field change. */
 export function historyEventText(item: HistoryEvent, names?: HistoryNames): string {
   if (item.kind === "comentario") return item.comment ?? "";
+  if (item.field === "created") {
+    return item.entity === "project" ? "Creó el proyecto" : item.entity === "task" ? "Creó la tarea" : "Creó el registro";
+  }
   const before = historyValueText(item.field, item.beforeValue, names);
   const after = historyValueText(item.field, item.afterValue, names);
   // A task's etapa move stores the etapa names (`updateTask`, #1022).

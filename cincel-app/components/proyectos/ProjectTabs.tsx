@@ -11,6 +11,16 @@ import {
   projectSectionLinks,
 } from "@/components/proyectos/ProjectSectionNav";
 import { Badge } from "@/components/ui/shadcn/badge";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/shadcn/breadcrumb";
+import { sectionHref, sectionOfStatus } from "@/lib/proyectos-v2/sections";
+import { PROJECT_SECTION_LABEL } from "@/lib/types/proyectos-v2";
 import { headerSubtitle, projectStatusBadge } from "@/lib/proyectos/resumen-v2";
 import { buttonVariants } from "@/components/ui/shadcn/button";
 import {
@@ -88,12 +98,12 @@ function ProjectDeleteMenu({ project, children }: { project: { id: string; name:
 }
 
 /**
- * Project header + tabs, shared by every project tab: back link
- * "← Proyectos", the name, the
+ * Project header + tabs, shared by every project tab: breadcrumb
+ * "Proyectos › {section} › {project}", the name, the
  * subtitle "{client} · Entrega final: {fecha}" with the status Badge, then the tabs
  * (extends `ProjectSectionNav`): Resumen, Cronograma, Archivos,
  * Clientes (only with `portal.manageAccess`) and Ficha. On phones (frame
- * `MovilProyecto`) the back link is an icon, the tabs keep Resumen ·
+ * `MovilProyecto`) the breadcrumb is a back icon, the tabs keep Resumen ·
  * Archivos and the rest (plus "Reporte") move to "Más opciones".
  */
 export function ProjectTabs({ project, active, counts, canManagePortal }: ProjectTabsProps) {
@@ -102,6 +112,8 @@ export function ProjectTabs({ project, active, counts, canManagePortal }: Projec
   const subtitle = headerSubtitle(project);
   const user = useSessionStore(selectAuthenticatedUser);
   const backHref = "/proyectos";
+  // The breadcrumb's section link goes back to the Proyectos section the project lives in.
+  const section = sectionOfStatus(project.status);
   const moreLinks = projectSectionLinks(project.id, { showClientes: canManagePortal }).filter(
     (link) => !MOBILE_PROJECT_SECTIONS.includes(link.section)
   );
@@ -124,17 +136,28 @@ export function ProjectTabs({ project, active, counts, canManagePortal }: Projec
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
-        <Link
-          href={backHref}
-          className="hidden self-start text-[12.5px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:inline"
-        >
-          ← Proyectos
-        </Link>
+        <Breadcrumb aria-label="Ruta del proyecto" className="hidden md:block">
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink render={<Link href={backHref} />}>Proyectos</BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbLink render={<Link href={sectionHref(backHref, section)} />}>
+                {PROJECT_SECTION_LABEL[section]}
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>{project.name}</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
 
         <div className="flex flex-wrap items-center gap-3 md:gap-4">
           <Link
-            href={backHref}
             aria-label="Volver a proyectos"
+            href={sectionHref(backHref, section)}
             className={cn(buttonVariants({ variant: "ghost", size: "icon-lg" }), "md:hidden")}
           >
             <ChevronLeft aria-hidden="true" />
@@ -144,7 +167,12 @@ export function ProjectTabs({ project, active, counts, canManagePortal }: Projec
               <h1 className="truncate text-[22px] font-semibold tracking-[-0.02em] text-foreground md:text-[32px]">
                 {project.name}
               </h1>
-              {statusBadge ? <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge> : null}
+              {statusBadge ? (
+                <Badge variant={statusBadge.variant}>
+                  <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
+                  {statusBadge.label}
+                </Badge>
+              ) : null}
             </div>
             {subtitle ? <p className="text-[15px] text-muted-foreground">{subtitle}</p> : null}
           </div>

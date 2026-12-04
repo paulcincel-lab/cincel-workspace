@@ -6,7 +6,7 @@
  */
 import type { ProjectDetail } from "@/lib/types/core";
 import type { ActivityEntry, ProjectInfo, TeamLoadLevel } from "@/lib/types/proyectos-v2";
-import { historyFieldLabel, historyValueText } from "@/lib/history/format";
+import { historyFieldLabel, historyValueText, visibleHistoryIndexes } from "@/lib/history/format";
 
 /** Team load thresholds (P10): Baja under 60 %, Media 60 to 90 %, Alta over 90 %. */
 export const TEAM_LOAD_MEDIA_FROM_PCT = 60;
@@ -17,6 +17,8 @@ const ACTIVITY_TEXT_MAX = 140;
 
 /** How many lines "Actividad reciente" shows. */
 export const ACTIVITY_LIMIT = 3;
+/** Rows read so that dropped entries (empty changes, creation siblings) still leave a full feed. */
+export const ACTIVITY_FETCH = 30;
 
 /** The level of a load percentage. */
 export function loadLevelOfPct(pct: number): TeamLoadLevel {
@@ -133,6 +135,7 @@ function taskText(row: ActivityRow): string {
 
 function projectText(row: ActivityRow): string {
   if (row.kind === "comentario") return `Comentó: ${row.comment ?? ""}`.trim();
+  if (row.field === "created") return "Creó el proyecto";
   if (row.field === "archivo") return `Subió el archivo ${row.after ?? ""}`.trim();
   const label = historyFieldLabel(row.field);
   // Ids and lists have no readable value here: the line only says what changed.
@@ -142,7 +145,10 @@ function projectText(row: ActivityRow): string {
 
 /** The newest lines of "Actividad reciente" (P11), already newest first from the read. */
 export function activityEntriesOf(rows: readonly ActivityRow[], projectId: string): ActivityEntry[] {
-  return rows.slice(0, ACTIVITY_LIMIT).map((row) => {
+  const shown = visibleHistoryIndexes(
+    rows.map((r) => ({ entity: r.entity, entityId: r.entityId, kind: r.kind, field: r.field, at: r.at.getTime(), before: r.before, after: r.after })),
+  ).map((i) => rows[i]);
+  return shown.slice(0, ACTIVITY_LIMIT).map((row) => {
     const isTask = row.entity === "task";
     return {
       id: row.id,

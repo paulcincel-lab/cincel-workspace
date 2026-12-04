@@ -57,8 +57,8 @@ function lowerFirst(text: string): string {
 }
 
 function etapaLine(step: EtapaProgress): string {
-  if (step.state === "done") return `${step.pct} %${step.open > 0 ? ` · ${plural(step.open, "pendiente", "pendientes")}` : ""}`;
-  if (step.state === "current") return `${step.pct} % · en curso`;
+  if (step.state === "done") return `${step.pct}%${step.open > 0 ? ` · ${plural(step.open, "pendiente", "pendientes")}` : ""}`;
+  if (step.state === "current") return `${step.pct}% · en curso`;
   return step.startsOn ? `Inicia ${shortDate(step.startsOn)}` : "Sin iniciar";
 }
 
@@ -90,10 +90,10 @@ export function ProjectProgressCard({
     <section
       aria-label="Avance del proyecto"
       data-slot="project-progress-card"
-      className={cn(CARD, "flex flex-col gap-5 px-8 py-7", className)}
+      className={cn(CARD, "flex flex-col gap-4 px-6 py-5", className)}
       style={{ backgroundImage: `radial-gradient(circle at 100% 0, ${tone.soft}, transparent 40%)`, ...style }}
     >
-      <div className="flex flex-wrap items-center justify-center gap-8 sm:justify-start">
+      <div className="flex flex-wrap items-center justify-center gap-6 sm:justify-start">
         <ProgressRing
           percent={real}
           size={160}
@@ -101,15 +101,15 @@ export function ProjectProgressCard({
           color={tone.color}
           track={tone.soft}
           animated
-          label={planPct === null ? `Avance ${real} %` : `Avance ${real} %, plan ${planPct} %`}
+          label={planPct === null ? `Avance ${real}%` : `Avance ${real}%, plan ${planPct}%`}
         >
           <span aria-hidden="true" className="relative flex flex-col items-center justify-center gap-1">
-            <span className="font-mono text-[34px] leading-none font-semibold text-foreground tabular-nums">{real} %</span>
-            {planPct !== null ? <span className="font-mono text-[11px] text-muted-foreground">PLAN {planPct} %</span> : null}
+            <span className="font-mono text-[34px] leading-none font-semibold text-foreground tabular-nums">{real}%</span>
+            {planPct !== null ? <span className="font-mono text-[11px] text-muted-foreground">PLAN {planPct}%</span> : null}
           </span>
         </ProgressRing>
 
-        <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-[18px]">
+        <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-3.5">
           {showNoEtapa ? (
             noEtapa
           ) : (

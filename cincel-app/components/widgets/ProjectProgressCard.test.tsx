@@ -23,7 +23,7 @@ describe("ProjectProgressCard", () => {
         overdue={2}
       />,
     );
-    expect(screen.getByRole("img", { name: "Avance 42 %" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Avance 42%" })).toBeTruthy();
     expect(screen.getByText("Diseño · Planos")).toBeTruthy();
     expect(screen.getByText("1 tarea abierta")).toBeTruthy();
     expect(screen.getByText("2 vencidas")).toBeTruthy();
@@ -49,8 +49,8 @@ describe("ProjectProgressCard", () => {
         footer={<p>pie</p>}
       />,
     );
-    expect(screen.getByRole("img", { name: "Avance 60 %, plan 55 %" })).toBeTruthy();
-    expect(screen.getByText("60 % · en curso")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Avance 60%, plan 55%" })).toBeTruthy();
+    expect(screen.getByText("60% · en curso")).toBeTruthy();
     expect(screen.getByText("Siguiente: Decoración")).toBeTruthy();
     expect(screen.getByText("1 bloqueada")).toBeTruthy();
     expect(screen.queryByText("sin etapa")).toBeNull();

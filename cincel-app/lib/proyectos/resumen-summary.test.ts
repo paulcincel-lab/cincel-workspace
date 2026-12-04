@@ -25,6 +25,7 @@ import {
   resumenTeamLoadCards,
   resumenTeamLoadRows,
   resumenEtapaProgress,
+  resumenEtapaBars,
 } from "@/lib/proyectos/resumen-summary";
 import { dominantEtapa } from "@/lib/people/aggregates";
 import { isTaskClosed } from "@/lib/tasks/status-options";
@@ -169,5 +170,18 @@ describe("Resumen numbers from the summary match the ones derived from the task 
     // Every group with tasks (Decoración not started still has one), never an empty one.
     expect(lists.map((l) => l.id).sort()).toEqual(["admin", "w-construccion", "w-decoracion", "w-diseno", "w-presale"]);
     expect(resumenGroupLists(data, { ...summary, canViewTasks: false }, false)).toEqual([]);
+  });
+});
+
+describe("Avance por etapa lists every etapa of the flow", () => {
+  it("the started etapas keep their numbers and the rest of the catalog follows at 0 %", () => {
+    const started = resumenEtapaProgress(summary, data.etapaCatalog, data.project);
+    const bars = resumenEtapaBars(summary, data.etapaCatalog, data.project);
+    expect(bars.map((b) => b.etapaId)).toEqual([...data.etapaCatalog].sort((a, b) => a.sortOrder - b.sortOrder).map((e) => e.id));
+    for (const row of started) expect(bars.find((b) => b.etapaId === row.etapaId)).toEqual(row);
+    for (const row of bars.filter((b) => !started.some((s) => s.etapaId === b.etapaId))) {
+      expect(row.state).toBe("next");
+      expect(row.pct).toBe(0);
+    }
   });
 });

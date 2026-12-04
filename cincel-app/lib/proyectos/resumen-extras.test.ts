@@ -113,16 +113,29 @@ describe("activity lines (P11)", () => {
     expect(entries[2]!.text).toBe("Pasó «Planos» a En revisión");
   });
 
+  it("words the creation once and hides empty changes and its sibling events", () => {
+    const entries = activityEntriesOf(
+      [
+        row({ id: "m", entity: "project", field: "members", before: "0", after: "2", taskTitle: null }),
+        row({ id: "c", entity: "project", field: "client", before: null, after: "11111111-2222-4333-8444-555555555555", taskTitle: null }),
+        row({ id: "n", entity: "project", field: "created", before: null, after: "QA", taskTitle: null }),
+      ],
+      "p1",
+    );
+    expect(entries.map((e) => e.text)).toEqual(["Creó el proyecto"]);
+  });
+
   it("counts a closing custom status as a completion", () => {
     const [entry] = activityEntriesOf([row({ field: "customStatusId", statusName: "Entregada", statusCloses: true })], "p1");
     expect(entry!.text).toBe("Completó «Planos»");
   });
 
   it("does not print ids of project changes", () => {
-    const [entry] = activityEntriesOf(
+    const entries = activityEntriesOf(
       [row({ entity: "project", field: "managerId", before: "uuid-a", after: "uuid-b", taskTitle: null })],
       "p1",
     );
-    expect(entry!.text).toBe("Cambió responsable del proyecto");
+    // Both sides are ids with no name, so the change has nothing to show and is left out.
+    expect(entries).toEqual([]);
   });
 });

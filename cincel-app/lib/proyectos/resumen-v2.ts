@@ -66,7 +66,9 @@ function kindText(info: ProjectInfo): string | null {
   const kind = info.projectKind ? PROJECT_KIND_LABEL[info.projectKind] : null;
   const detail = info.projectType?.trim() || null;
   if (kind && info.projectKind !== "otro" && !detail) return kind;
-  if (kind && info.projectKind !== "otro") return `${kind} · ${detail}`;
+  if (kind && info.projectKind !== "otro" && detail) {
+    return detail.localeCompare(kind, "es", { sensitivity: "base" }) === 0 ? kind : `${kind} · ${detail}`;
+  }
   return detail ?? kind;
 }
 

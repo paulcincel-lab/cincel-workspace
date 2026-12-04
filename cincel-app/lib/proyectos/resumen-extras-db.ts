@@ -5,7 +5,7 @@ import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { contactPeople, contacts, driveFiles, historyEvents, projects, staff, taskStatuses, tasks } from "@/lib/db/schema";
 import {
-  ACTIVITY_LIMIT,
+  ACTIVITY_FETCH,
   activityEntriesOf,
   clientCardOf,
   type ActivityRow,
@@ -85,7 +85,7 @@ export async function loadProjectActivity(
     )
     .where(opts.includeTasks ? or(own, taskEvents) : own)
     .orderBy(desc(historyEvents.eventAt))
-    .limit(ACTIVITY_LIMIT);
+    .limit(ACTIVITY_FETCH);
   return activityEntriesOf(
     rows.filter((row): row is typeof row & { entity: "project" | "task" } => row.entity === "project" || row.entity === "task") as ActivityRow[],
     projectId,

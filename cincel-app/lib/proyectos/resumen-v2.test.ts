@@ -55,6 +55,8 @@ describe("Resumen v2 view models", () => {
       ["descripcion", "Remodelación completa"],
     ]);
     expect(infoFacts({ ...resumenInfo(data), projectKind: "comercial", projectType: null }).find((f) => f.key === "tipo")?.value).toBe("Comercial");
+    expect(infoFacts({ ...resumenInfo(data), projectKind: "oficinas", projectType: "Oficinas" }).find((f) => f.key === "tipo")?.value).toBe("Oficinas");
+    expect(infoFacts({ ...resumenInfo(data), projectKind: "oficinas", projectType: " oficinas " }).find((f) => f.key === "tipo")?.value).toBe("Oficinas");
   });
 
   it("builds the Cliente card only with access to the contacts", () => {
