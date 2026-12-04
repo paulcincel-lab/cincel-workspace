@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
-import { CheckCircle2, FolderOpen, Hourglass } from "lucide-react";
+import { CheckCircle2, FolderKanban, FolderOpen, Hourglass, PauseCircle } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 
@@ -9,7 +9,7 @@ import { KpiRow, type KpiTileProps } from "@/components/v2/layout/KpiRow";
 import { SectionTabs, type SectionTabItem } from "@/components/widgets/SectionTabs";
 import { TrendCard } from "@/components/widgets/TrendCard";
 import {
-  formatTrendTotal,
+  formatTrendPct,
   sectionHref,
   sectionOfHref,
   trendRangeLabel,
@@ -48,7 +48,7 @@ export type ProjectsSectionsProps = {
 /**
  * The block above the Estilo layouts (P1): the section tabs (Prospectos when
  * allowed, En proceso, Terminados, each with its count, `?seccion=`), the KPI
- * tiles and the "Avance general del portafolio" trend. Counts and trend are
+ * tiles (En proceso only: Prospectos and Terminados bring their own single row) and the "Avance general del portafolio" trend. Counts and trend are
  * their own cached queries, prefetched by the page; hovering or focusing the
  * Prospectos and Terminados tabs prefetches those sections' queries so the
  * switch is instant. Estilo is not in any key: switching it never refetches.
@@ -84,14 +84,16 @@ export function ProjectsSections({ section, canSeeProspectos, pausedCount }: Pro
     if (next !== section) router.push(sectionHref(pathname, next), { scroll: false });
   }
 
+  const showTrend = section === "en_proceso" && trend.total !== null && trend.points.length > 0;
   const total = counts.en_proceso + counts.terminados;
   const tiles: KpiTileProps[] = [
-    { id: "total", size: "lg", label: KPI_TOTAL_LABEL, value: total },
+    { id: "total", size: "lg", label: KPI_TOTAL_LABEL, value: total, icon: FolderKanban },
     {
       id: "en_proceso",
       size: "lg",
       label: PROJECT_SECTION_LABEL.en_proceso,
       value: counts.en_proceso,
+      icon: TAB_ICON.en_proceso,
       pressed: section === "en_proceso",
       onToggle: () => select("en_proceso"),
     },
@@ -100,10 +102,11 @@ export function ProjectsSections({ section, canSeeProspectos, pausedCount }: Pro
       size: "lg",
       label: PROJECT_SECTION_LABEL.terminados,
       value: counts.terminados,
+      icon: TAB_ICON.terminados,
       pressed: section === "terminados",
       onToggle: () => select("terminados"),
     },
-    { id: "pausa", size: "lg", label: KPI_PAUSED_LABEL, value: pausedCount },
+    { id: "pausa", size: "lg", label: KPI_PAUSED_LABEL, value: pausedCount, icon: PauseCircle },
   ];
 
   return (
@@ -111,16 +114,21 @@ export function ProjectsSections({ section, canSeeProspectos, pausedCount }: Pro
       <div onMouseOver={(event) => prefetchSection(event.target)} onFocusCapture={(event) => prefetchSection(event.target)}>
         <SectionTabs items={items} current={section} countStyle="pill" ariaLabel={SECTIONS_TABS_LABEL} />
       </div>
-      <KpiRow tiles={tiles} spacing="widget" />
-      {trend.total !== null && trend.points.length > 0 ? (
-        <TrendCard
-          label={TREND_LABEL}
-          value={formatTrendTotal(trend.total)}
-          unit={trend.unit}
-          changePct={trend.changePct}
-          points={trend.points}
-          rangeLabel={trendRangeLabel(trend)}
-        />
+      {section === "en_proceso" ? (
+        showTrend ? (
+          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]" data-slot="projects-kpi-trend">
+            <KpiRow tiles={tiles} spacing="widget" />
+            <TrendCard
+              label={TREND_LABEL}
+              value={formatTrendPct(trend.total as number)}
+              changePct={trend.changePct}
+              points={trend.points}
+              rangeLabel={trendRangeLabel(trend)}
+            />
+          </div>
+        ) : (
+          <KpiRow tiles={tiles} spacing="widget" />
+        )
       ) : null}
     </div>
   );

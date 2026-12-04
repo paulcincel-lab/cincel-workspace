@@ -12,6 +12,7 @@ vi.mock("next/link", () => ({
 
 import type { TerminadoRow } from "@/lib/types/proyectos-v2";
 
+import { formatShortDate } from "@/lib/proyectos-v2/prospectos";
 import { TerminadosWidget, entregaLabel, type TerminadosWidgetProps } from "./TerminadosWidget";
 
 const ROWS: TerminadoRow[] = [
@@ -20,6 +21,7 @@ const ROWS: TerminadoRow[] = [
     name: "Casa Lomas",
     status: "completado",
     closedAt: "2026-10-12",
+    endDate: "2026-10-12",
     finalProgress: 100,
     coverUrl: null,
     managerId: "s1",
@@ -34,6 +36,7 @@ const ROWS: TerminadoRow[] = [
     name: "Oficinas Norte",
     status: "completado",
     closedAt: "2026-05-02",
+    endDate: "2026-05-02",
     finalProgress: 100,
     coverUrl: null,
     managerId: "s2",
@@ -48,6 +51,7 @@ const ROWS: TerminadoRow[] = [
     name: "Local Centro",
     status: "cancelado",
     closedAt: "2026-03-01",
+    endDate: "2026-03-01",
     finalProgress: 100,
     coverUrl: null,
     managerId: null,
@@ -106,6 +110,18 @@ describe("TerminadosWidget", () => {
     expect(screen.getByText("Familia Soto")).toBeTruthy();
     expect(screen.getByText("Oficinas Norte")).toBeTruthy();
     expect(screen.getByText("Local Centro")).toBeTruthy();
+  });
+
+  it("renders one KPI row with the large tile style", () => {
+    const { container } = renderIn(props());
+    const tiles = container.querySelectorAll('[data-slot="kpi-tile"]');
+    expect(tiles).toHaveLength(4);
+    expect(container.querySelectorAll('[data-slot="kpi-value"]')).toHaveLength(4);
+  });
+
+  it("shows the closing date and the delivery date", () => {
+    renderIn(props());
+    expect(screen.getAllByText(formatShortDate("2026-10-12")).length).toBe(2);
   });
 
   it("links each project to its page", () => {

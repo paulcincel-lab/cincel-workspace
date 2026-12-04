@@ -53,7 +53,7 @@ function props(rows: ProspectRow[], handlers = { onEdit: vi.fn(), onPromote: vi.
     recentIds: [],
     edits: { stage: noopEdit, nextStep: noopEdit },
     canEdit: () => true,
-    quickAdd: (colSpan) => <ProspectQuickAdd colSpan={colSpan} onAdd={vi.fn()} />,
+    quickAdd: () => <ProspectQuickAdd onAdd={vi.fn()} />,
     actions: (r) => prospectActions(r, handlers),
   };
 }
@@ -80,6 +80,15 @@ describe("ProspectosView", () => {
     expect(screen.getByLabelText("Acciones de «Casa 1»")).toBeTruthy();
   });
 
+  it("shows the next step's date and note in the row, and says Sin fecha for a note without a date", () => {
+    const { container } = renderView(props([row("1"), row("2", { nextStepOn: null })]));
+    const cells = [...container.querySelectorAll("tbody tr")].map((tr) => tr.querySelectorAll("td")[6]?.textContent ?? "");
+    expect(cells[1]).toContain("10 dic");
+    expect(cells[1]).toContain("Llamar al cliente");
+    expect(cells[2]).toContain("Sin fecha");
+    expect(cells[2]).toContain("Llamar al cliente");
+  });
+
   it("shows the empty state, and a different one when a filter hides everything", () => {
     renderView(props([]));
     expect(screen.getByText("Todavía no hay prospectos")).toBeTruthy();
@@ -104,7 +113,7 @@ describe("ProspectQuickAdd", () => {
       <QueryClientProvider client={createTestQueryClient()}>
         <table>
           <tbody>
-            <ProspectQuickAdd colSpan={8} onAdd={onAdd} />
+            <ProspectQuickAdd onAdd={onAdd} />
           </tbody>
         </table>
       </QueryClientProvider>,
@@ -121,6 +130,18 @@ describe("ProspectQuickAdd", () => {
     expect(onAdd).toHaveBeenCalledWith({ name: "Casa Lomas", client: null, estimatedValueMxn: 1_500_000 });
     expect(name.value).toBe("");
     expect((screen.getByLabelText("Valor estimado en MXN") as HTMLInputElement).value).toBe("");
+  });
+
+  it("adds with the Agregar button and lines the fields up under their columns", () => {
+    const onAdd = vi.fn();
+    renderAdd(onAdd);
+    fireEvent.change(screen.getByLabelText("Nombre del prospecto"), { target: { value: "Casa Lomas" } });
+    const row = document.querySelector('[data-slot="quick-add-row"]') as HTMLElement;
+    expect(row.querySelector('[data-slot="quick-add-photo"]')).not.toBeNull();
+    const cells = Array.from(row.querySelectorAll("td"));
+    expect(cells.reduce((sum, td) => sum + td.colSpan, 0)).toBe(8);
+    fireEvent.click(screen.getByRole("button", { name: "Agregar" }));
+    expect(onAdd).toHaveBeenCalledWith({ name: "Casa Lomas", client: null, estimatedValueMxn: null });
   });
 
   it("does not add without a name and says why", () => {

@@ -54,7 +54,7 @@ export function RowActionsMenu({ rowLabel, actions }: RowActionsMenuProps): Reac
       >
         <span aria-hidden="true">⋯</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" className="w-max min-w-40">
         {ordered.map((action, index) => (
           <Fragment key={action.id}>
             {action.destructive && index > 0 && index === plain.length ? <DropdownMenuSeparator /> : null}
@@ -66,7 +66,7 @@ export function RowActionsMenu({ rowLabel, actions }: RowActionsMenuProps): Reac
                 action.onSelect();
               }}
             >
-              {action.label}
+              <span className="whitespace-nowrap">{action.label}</span>
             </DropdownMenuItem>
           </Fragment>
         ))}

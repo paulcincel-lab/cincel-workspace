@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 
 import { StyleProvider } from "@/components/shell/StyleProvider";
-import { Sparkline, hasSparklineData, sparklinePath } from "@/components/widgets/Sparkline";
+import { Sparkline, hasSparklineData, sparklineEndPoint, sparklinePath } from "@/components/widgets/Sparkline";
 import type { PresentationStyle } from "@/lib/types/redesign";
 
 afterEach(cleanup);
@@ -51,5 +51,10 @@ describe("Sparkline", () => {
     expect(hasSparklineData([1])).toBe(false);
     expect(hasSparklineData([0, 0])).toBe(false);
     expect(hasSparklineData([0, 1])).toBe(true);
+  });
+
+  it("sparklineEndPoint is the last point of the line", () => {
+    expect(sparklineEndPoint([0, 10], 100, 20)).toEqual({ x: 98.5, y: 1.5 });
+    expect(sparklineEndPoint([], 100, 20)).toBeNull();
   });
 });

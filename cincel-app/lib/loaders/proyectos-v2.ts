@@ -156,6 +156,7 @@ export async function loadTerminados(user: AuthenticatedUser, filters: Terminado
       name: projects.name,
       status: projects.status,
       closedAt: projects.closedAt,
+      updatedAt: projects.updatedAt,
       progress: projects.progress,
       endDate: projects.endDate,
       coverDriveFileId: projects.coverDriveFileId,
@@ -188,15 +189,17 @@ export async function loadTerminados(user: AuthenticatedUser, filters: Terminado
 
   const page = found.slice(0, TERMINADOS_PAGE_SIZE);
   const last = found.length > TERMINADOS_PAGE_SIZE ? page[page.length - 1] : null;
+  // A project closed before closed_at existed falls back to its last update, the same date the sort and "Este año" use.
   const rows: TerminadoRow[] = page.map((r) => ({
     id: r.id,
     name: r.name,
     status: r.status === "cancelado" ? "cancelado" : "completado",
-    closedAt: r.closedAt ? r.closedAt.toISOString() : null,
+    closedAt: (r.closedAt ?? r.updatedAt).toISOString(),
+    endDate: r.endDate,
     finalProgress: r.progress,
     finalProgressPct: r.progress,
     deliveredOnTime:
-      r.status === "cancelado" || !r.endDate || !r.closedAt ? null : r.closedAt.toISOString().slice(0, 10) <= r.endDate,
+      r.status === "cancelado" || !r.endDate ? null : (r.closedAt ?? r.updatedAt).toISOString().slice(0, 10) <= r.endDate,
     coverUrl:
       r.coverDriveFileId || r.coverUpdatedAt || r.photosFolderId ? projectCoverUrl(r.id, r.coverUpdatedAt, 128) : null,
     managerId: r.managerId,

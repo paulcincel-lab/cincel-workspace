@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { RefreshCw, Search, Send, Users, type LucideIcon } from "lucide-react";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 
 import { PromoteProspectDialog } from "@/components/proyectos/PromoteProspectDialog";
@@ -57,13 +58,20 @@ function changePct(series: number[]): number | null {
   return Math.round(((last - first) / first) * 100);
 }
 
+const STAGE_ICON: Record<ProspectStage, LucideIcon> = {
+  en_revision: Search,
+  propuesta_enviada: Send,
+  seguimiento: RefreshCw,
+};
+
 function kpiTiles(kpis: ProspectKpis, stage: ProspectStage | null, setStage: (s: ProspectStage | null) => void) {
   return [
-    { id: "total", label: "Prospectos", value: kpis.count, size: "lg" as const, pressed: stage === null, onToggle: () => setStage(null) },
+    { id: "total", label: "Prospectos", value: kpis.count, icon: Users, size: "lg" as const, pressed: stage === null, onToggle: () => setStage(null) },
     ...PROSPECT_STAGES.map((s) => ({
       id: s,
       label: PROSPECT_STAGE_LABEL[s],
       value: kpis.byStage[s],
+      icon: STAGE_ICON[s],
       size: "lg" as const,
       pressed: stage === s,
       onToggle: () => setStage(stage === s ? null : s),
@@ -98,9 +106,8 @@ export function ProspectosSection() {
     recentIds: recent,
     edits,
     canEdit: prospectCanEdit,
-    quickAdd: (colSpan) => (
+    quickAdd: () => (
       <ProspectQuickAdd
-        colSpan={colSpan}
         onAdd={(draft) =>
           mutations.create.mutate({
             tempId: `${TEMP_PROSPECT_PREFIX}${crypto.randomUUID()}`,

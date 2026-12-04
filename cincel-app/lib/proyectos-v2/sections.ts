@@ -36,22 +36,18 @@ export function sectionOfHref(href: string | null | undefined): ProjectSection {
   return parseSection(new URLSearchParams(query).get(SECCION_PARAM), true);
 }
 
-/** "$ 12.4 M" or "$ 850 mil": the trend card's value. */
-export function formatTrendTotal(total: number): string {
-  if (Math.abs(total) >= 1_000_000) {
-    return `$ ${new Intl.NumberFormat("es-MX", { maximumFractionDigits: 1 }).format(total / 1_000_000)} M`;
-  }
-  if (Math.abs(total) >= 1_000) {
-    return `$ ${new Intl.NumberFormat("es-MX", { maximumFractionDigits: 0 }).format(total / 1_000)} mil`;
-  }
-  return `$ ${new Intl.NumberFormat("es-MX", { maximumFractionDigits: 0 }).format(total)}`;
+/** "62.5 %": the trend card's value, the portfolio's average progress. */
+export function formatTrendPct(total: number): string {
+  return `${new Intl.NumberFormat("es-MX", { maximumFractionDigits: 1 }).format(total)} %`;
 }
 
 const DAY_MS = 86_400_000;
 
-/** The sparkline's spoken range: "últimos 30 días", from the trend's own dates. */
+/** The sparkline's spoken range ("últimos 6 meses", "últimos 30 días"), from the trend's own dates. */
 export function trendRangeLabel(trend: Pick<PortfolioTrend, "from" | "to">): string {
   if (!trend.from || !trend.to) return "período disponible";
   const days = Math.round((Date.parse(trend.to) - Date.parse(trend.from)) / DAY_MS) + 1;
-  return Number.isFinite(days) && days > 1 ? `últimos ${days} días` : "período disponible";
+  if (!Number.isFinite(days) || days <= 1) return "período disponible";
+  if (days < 60) return `últimos ${days} días`;
+  return `últimos ${Math.round(days / 30.4)} meses`;
 }

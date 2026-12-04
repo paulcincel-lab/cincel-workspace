@@ -1,3 +1,5 @@
+import { Users } from "lucide-react";
+
 import { AvatarCircle } from "@/components/v2/status/PersonAvatar";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/shadcn/card";
@@ -24,7 +26,10 @@ export function TeamCard({ manager, members, level, className }: TeamCardProps) 
   return (
     <Card data-slot="team-card" className={className}>
       <CardHeader>
-        <CardTitle>Equipo y carga</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          <Users aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          Equipo y carga
+        </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex items-center gap-3">

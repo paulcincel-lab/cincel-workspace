@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatTrendTotal, parseSection, sectionHref, sectionOfHref, trendRangeLabel } from "./sections";
+import { formatTrendPct, parseSection, sectionHref, sectionOfHref, trendRangeLabel } from "./sections";
 
 describe("sections URL", () => {
   it("falls back to En proceso for unknown values and for Prospectos without access", () => {
@@ -22,14 +22,14 @@ describe("sections URL", () => {
 });
 
 describe("trend copy", () => {
-  it("formats the total in millions, thousands or pesos", () => {
-    expect(formatTrendTotal(12_400_000)).toBe("$ 12.4 M");
-    expect(formatTrendTotal(850_000)).toBe("$ 850 mil");
-    expect(formatTrendTotal(900)).toBe("$ 900");
+  it("formats the total as a percentage", () => {
+    expect(formatTrendPct(62.5)).toBe("62.5 %");
+    expect(formatTrendPct(40)).toBe("40 %");
   });
 
   it("names the sparkline's range from its dates", () => {
     expect(trendRangeLabel({ from: "2026-11-01", to: "2026-11-30" })).toBe("últimos 30 días");
+    expect(trendRangeLabel({ from: "2026-06-30", to: "2026-11-30" })).toBe("últimos 5 meses");
     expect(trendRangeLabel({ from: null, to: null })).toBe("período disponible");
   });
 });

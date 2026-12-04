@@ -65,6 +65,7 @@ const TERMINADOS: TerminadosPageData = {
       name: "Casa Antigua",
       status: "completado",
       closedAt: "2026-10-12",
+      endDate: "2026-10-12",
       finalProgress: 100,
       coverUrl: null,
       managerId: "s1",

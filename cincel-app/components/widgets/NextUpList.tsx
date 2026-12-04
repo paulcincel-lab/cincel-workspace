@@ -7,6 +7,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { ListChecks } from "lucide-react";
 
 import { Button } from "@/components/ui/shadcn/button";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
@@ -71,8 +72,9 @@ export function NextUpList({
       <div className="flex items-center justify-between gap-3">
         <h2
           id={headingId}
-          className="text-[15px] font-semibold text-foreground"
+          className="flex items-center gap-2 text-[15px] font-semibold text-foreground"
         >
+          <ListChecks aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           Lo que sigue
         </h2>
         <div className="flex items-center gap-3">

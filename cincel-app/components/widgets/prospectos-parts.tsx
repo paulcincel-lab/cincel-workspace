@@ -24,8 +24,8 @@ export type ProspectosLayoutProps = {
   rows: ProspectRow[];
   /** Rows before the filters: tells "no prospects yet" from "nothing matches". */
   totalCount: number;
-  /** The quick-add line: the first table row, spanning `colSpan` columns. */
-  quickAdd: (colSpan: number) => ReactNode;
+  /** The quick-add line: the first table row, one cell under each column. */
+  quickAdd: () => ReactNode;
   /** Ids of the rows just added: they animate in. */
   recentIds: readonly string[];
   /** The menu entries of a row; empty for a row still being created. */
@@ -50,6 +50,7 @@ export const PROSPECTOS_COPY = {
     actions: "Acciones",
   },
   noNextStep: "Sin próximo paso",
+  noNextStepDate: "Sin fecha",
   noClient: "Sin cliente",
   noManager: "Sin responsable",
   edit: "Editar",
@@ -76,7 +77,11 @@ export function ProspectNextStep({ row }: { row: ProspectRow }): ReactNode {
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       <CalendarDays aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="shrink-0 font-mono text-xs">{formatShortDate(row.nextStepOn)}</span>
+      {row.nextStepOn ? (
+        <span className="shrink-0 font-mono text-xs">{formatShortDate(row.nextStepOn)}</span>
+      ) : (
+        <span className="shrink-0 text-xs text-muted-foreground">{PROSPECTOS_COPY.noNextStepDate}</span>
+      )}
       {row.nextStepNote ? <span className="truncate text-muted-foreground">{row.nextStepNote}</span> : null}
     </span>
   );

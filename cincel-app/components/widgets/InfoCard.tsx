@@ -11,6 +11,8 @@ export type InfoCardRow = { icon?: LucideIcon; term: string; value: ReactNode };
 
 export type InfoCardProps = {
   title: string;
+  /** Icon before the title. */
+  icon?: LucideIcon;
   rows: InfoCardRow[];
   /** A block above the rows (the company block of the Cliente card). */
   header?: ReactNode;
@@ -19,11 +21,14 @@ export type InfoCardProps = {
   className?: string;
 };
 
-export function InfoCard({ title, rows, header, action, className }: InfoCardProps) {
+export function InfoCard({ title, icon: TitleIcon, rows, header, action, className }: InfoCardProps) {
   return (
     <Card data-slot="info-card" className={className}>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          {TitleIcon ? <TitleIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /> : null}
+          {title}
+        </CardTitle>
         {action ? <CardAction>{action}</CardAction> : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">

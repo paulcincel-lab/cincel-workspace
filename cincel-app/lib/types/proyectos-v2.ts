@@ -163,7 +163,10 @@ export type TerminadoRow = {
   id: string;
   name: string;
   status: "completado" | "cancelado";
+  /** When it was closed; falls back to the last update when no closing date is stored. */
   closedAt: string | null;
+  /** Delivery date (the project's end date, YYYY-MM-DD); null when not set. */
+  endDate: string | null;
   /** Progress at the time of the query (a closed project no longer moves), 0 to 100. */
   finalProgress: number;
   /** The cover route URL (`/api/proyectos/[id]/cover`); null shows the initials. */

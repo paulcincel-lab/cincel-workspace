@@ -145,7 +145,7 @@ describe("projects portfolio data", () => {
   });
 
   it("formats delivery dates in lowercase es-MX", () => {
-    expect(formatDeliveryDate("2026-11-12")).toBe("12 nov");
+    expect(formatDeliveryDate("2026-11-12")).toBe("12 nov 2026");
   });
 
   it("draws a text sparkline", () => {

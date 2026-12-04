@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { CalendarCheck, CheckCircle2, Clock, TimerOff } from "lucide-react";
 
 import { EmptyState } from "@/components/shell/EmptyState";
 import { PersonCell, ProjectCell, ProjectTable, type ProjectTableColumn } from "@/components/proyectos/ProjectTable";
@@ -97,7 +98,13 @@ const COLUMNS: ProjectTableColumn<TerminadoRow>[] = [
     header: "Entrega",
     cell: (row) => {
       const label = entregaLabel(row);
-      return label ? <Badge variant="outline">{label}</Badge> : <span className="text-muted-foreground">—</span>;
+      if (!label && !row.endDate) return <span className="text-muted-foreground">—</span>;
+      return (
+        <span className="flex flex-wrap items-center gap-2">
+          {row.endDate ? <span className="font-mono text-xs">{formatShortDate(row.endDate)}</span> : null}
+          {label ? <Badge variant="outline">{label}</Badge> : null}
+        </span>
+      );
     },
   },
 ];
@@ -120,10 +127,10 @@ export function TerminadosWidget(props: TerminadosWidgetProps) {
       <KpiRow
         spacing="widget"
         tiles={[
-          { id: "total", label: "Terminados", value: props.kpis.total },
-          { id: "este-anio", label: "Este año", value: props.kpis.thisYear },
-          { id: "a-tiempo", label: TERMINADOS_ON_TIME, value: props.kpis.onTime, tone: "ok" },
-          { id: "con-retraso", label: TERMINADOS_LATE, value: props.kpis.late, tone: props.kpis.late > 0 ? "warn" : "default" },
+          { id: "total", size: "lg", label: "Terminados", value: props.kpis.total, icon: CheckCircle2 },
+          { id: "este-anio", size: "lg", label: "Este año", value: props.kpis.thisYear, icon: CalendarCheck },
+          { id: "a-tiempo", size: "lg", label: TERMINADOS_ON_TIME, value: props.kpis.onTime, icon: Clock, tone: "ok" },
+          { id: "con-retraso", size: "lg", label: TERMINADOS_LATE, value: props.kpis.late, icon: TimerOff, tone: props.kpis.late > 0 ? "warn" : "default" },
         ]}
       />
       <div className="flex flex-wrap items-center gap-3">
