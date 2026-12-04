@@ -16,7 +16,11 @@ export function obraPhotoInvalidations(projectId: string): QueryKey[] {
   return [qk.proyectos.fotos(projectId), qk.proyectos.detail(projectId), qk.proyectos.list()];
 }
 
-/** Uploads one photo. Call `mutateAsync` once per file; every call refreshes the gallery, carousel and list. */
+/**
+ * Uploads one photo. Call `mutateAsync` once per file; every call refreshes the
+ * gallery, carousel and list. A failure throws to the caller, which shows
+ * `obraPhotoErrorText(error)` inline next to the files it kept (#1233), so no toast.
+ */
 export function useUploadObraPhotoMutation(projectId: string) {
   return useActionMutation<File, ObraPhoto>(
     (file) => {
@@ -25,7 +29,7 @@ export function useUploadObraPhotoMutation(projectId: string) {
       form.set("file", file);
       return uploadObraPhotoAction(form);
     },
-    { errorContext: { entity: "project" }, invalidate: () => obraPhotoInvalidations(projectId) },
+    { onFormError: () => undefined, invalidate: () => obraPhotoInvalidations(projectId) },
   );
 }
 

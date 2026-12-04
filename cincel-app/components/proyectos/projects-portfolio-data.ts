@@ -15,6 +15,7 @@ import type { PortfolioRow, PresentationStyle } from "@/lib/types/redesign";
 import type { DistributionSegment, EntityCard, RecordColumn, RecordTableData } from "@/lib/types/widgets";
 import { CSV_BOM, escapeCsvFormula } from "@/lib/utils/export-service";
 import { readEtapaParam } from "@/lib/ui/etapa-param";
+import { nameInitials } from "@/lib/utils/initials";
 
 /** Statuses the list shows (the archived ones live in the ficha and the legacy list). */
 const LISTED_STATUSES: ReadonlySet<ProjectListItem["status"]> = new Set(["activo", "pausado"]);
@@ -312,12 +313,7 @@ export function etapaSteps(
   });
 }
 
-/** Two-letter initials of a name. */
-export function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] ?? "").slice(0, 2);
-  return letters.toUpperCase();
-}
+export const initialsOf = nameInitials;
 
 /** The project's team for the card avatars: encargado and coordinador. */
 export function projectTeam(project: ProjectListItem): { id: string; name: string; initials: string }[] {

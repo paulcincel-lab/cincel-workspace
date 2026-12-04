@@ -5,8 +5,11 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull } from "drizzle-o
 import { DIRECTORY_ERROR_EVENT_KINDS } from "@/lib/auth/directory-error-log";
 import { db } from "@/lib/db/client";
 import { authEvents, projects, staff, workspaceGroupMappings } from "@/lib/db/schema";
+import { FOLDER_MIME_TYPE, isDriveNotFound, type DriveAdmin } from "@/lib/google/drive-admin";
+import { isGoogleFake } from "@/lib/google/fake";
+import { openServiceAccountDriveAdmin } from "@/lib/google/project-folders-app";
 import { tokenEncryptionKey } from "@/lib/google/token-crypto";
-import type { DirectoryErrorSource, GoogleHealth } from "@/lib/types/workspace-access";
+import type { DirectoryErrorSource, GoogleHealth, SharedDriveCheck } from "@/lib/types/workspace-access";
 
 /**
  * Data for Configuración → Google → Estado (BE §A.7, FE §5): which settings
@@ -45,6 +48,33 @@ export function directoryErrorMessage(kind: string, status: number | null): stri
   if (kind === "timeout") return "El Directorio de Google no respondió a tiempo";
   if (kind === "http") return `El Directorio de Google respondió ${status ?? "con un error"}`;
   return "No se pudo contactar el Directorio de Google o no está configurado";
+}
+
+/**
+ * Resolves the configured Shared Drive id as the service account sees it:
+ * `drives.get` first, then `files.get` (a regular folder still works for
+ * project folders). A 404 on both means the account has no access; any other
+ * failure (network, token) says nothing about the id, so it is `unavailable`.
+ */
+export async function checkSharedDrive(drive: DriveAdmin, id: string): Promise<SharedDriveCheck> {
+  try {
+    return { state: "shared_drive", name: (await drive.getSharedDrive(id)).name };
+  } catch (error) {
+    if (!isDriveNotFound(error)) return { state: "unavailable" };
+  }
+  try {
+    const file = await drive.get(id, "id,name,mimeType");
+    return file.mimeType === FOLDER_MIME_TYPE ? { state: "folder", name: file.name } : { state: "not_found" };
+  } catch (error) {
+    return isDriveNotFound(error) ? { state: "not_found" } : { state: "unavailable" };
+  }
+}
+
+async function sharedDriveCheck(env: Env, id: string | null): Promise<SharedDriveCheck | null> {
+  if (!id) return null;
+  if (isGoogleFake(env)) return { state: "unavailable" };
+  const drive = openServiceAccountDriveAdmin(env);
+  return drive ? checkSharedDrive(drive, id) : { state: "unavailable" };
 }
 
 export async function loadGoogleHealth(env: Env = process.env): Promise<GoogleHealth> {
@@ -96,13 +126,16 @@ export async function loadGoogleHealth(env: Env = process.env): Promise<GoogleHe
     };
   }
 
+  const sharedDriveId = set(env.GOOGLE_SHARED_DRIVE_ID);
+
   return {
     workspaceDomain: set(env.GOOGLE_WORKSPACE_DOMAIN)?.toLowerCase() ?? null,
     oauthClientConfigured: Boolean(set(env.GOOGLE_OAUTH_CLIENT_ID) && set(env.GOOGLE_OAUTH_CLIENT_SECRET)),
     groupMappingCount,
     roleGroupMappingCount,
     serviceAccountEmail: set(env.GOOGLE_SA_CLIENT_EMAIL),
-    sharedDriveId: set(env.GOOGLE_SHARED_DRIVE_ID),
+    sharedDriveId,
+    sharedDriveCheck: await sharedDriveCheck(env, sharedDriveId),
     tokenKeyConfigured: tokenKeyConfigured(env),
     lastDirectoryError,
     lastDriveError: driveError?.message ? { at: driveError.at.toISOString(), message: driveError.message } : null,

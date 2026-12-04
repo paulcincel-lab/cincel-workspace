@@ -6,6 +6,7 @@ import {
   computeKpis,
   filterProspects,
   formatProspectValue,
+  formatShortDate,
   parseValueInput,
   patchProspect,
   removeProspect,
@@ -125,5 +126,17 @@ describe("filters and copy", () => {
   it("formats a missing value as a dash", () => {
     expect(formatProspectValue(null)).toBe("—");
     expect(formatProspectValue(1500)).toContain("1,500");
+  });
+});
+
+describe("formatShortDate", () => {
+  it("reads a timestamp in the workspace time zone", () => {
+    expect(formatShortDate("2026-12-03T03:30:00.000Z")).toBe("2 dic");
+    expect(formatShortDate("2026-12-03T06:30:00.000Z")).toBe("3 dic");
+  });
+
+  it("keeps a plain date and shows a dash when absent", () => {
+    expect(formatShortDate("2026-12-02")).toBe("2 dic");
+    expect(formatShortDate(null)).toBe("—");
   });
 });

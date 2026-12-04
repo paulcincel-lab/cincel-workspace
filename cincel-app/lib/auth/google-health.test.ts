@@ -16,7 +16,51 @@ vi.mock("@/lib/db/client", () => {
   return { db: { select: () => chain(results.queue.shift() ?? []) } };
 });
 
-import { directoryErrorMessage, loadGoogleHealth, parseDirectoryErrorReason } from "./google-health";
+const drive = vi.hoisted(() => ({ open: vi.fn() }));
+vi.mock("@/lib/google/project-folders-app", () => ({ openServiceAccountDriveAdmin: drive.open }));
+
+import { DriveAdminError, FOLDER_MIME_TYPE, type DriveAdmin } from "@/lib/google/drive-admin";
+
+import { checkSharedDrive, directoryErrorMessage, loadGoogleHealth, parseDirectoryErrorReason } from "./google-health";
+
+const notFound = () => new DriveAdminError("File not found", 404, "notFound");
+
+function fakeDrive(overrides: Partial<DriveAdmin>): DriveAdmin {
+  return overrides as DriveAdmin;
+}
+
+describe("checkSharedDrive", () => {
+  it("names a Shared Drive the account can see", async () => {
+    const getSharedDrive = vi.fn().mockResolvedValue({ id: "0A1", name: "Cincel Proyectos" });
+    expect(await checkSharedDrive(fakeDrive({ getSharedDrive }), "0A1")).toEqual({ state: "shared_drive", name: "Cincel Proyectos" });
+  });
+
+  it("falls back to files.get and reports a folder", async () => {
+    const drive = fakeDrive({
+      getSharedDrive: vi.fn().mockRejectedValue(notFound()),
+      get: vi.fn().mockResolvedValue({ id: "f1", name: "Proyectos", mimeType: FOLDER_MIME_TYPE }),
+    });
+    expect(await checkSharedDrive(drive, "f1")).toEqual({ state: "folder", name: "Proyectos" });
+    expect(drive.get).toHaveBeenCalledWith("f1", "id,name,mimeType");
+  });
+
+  it("is not_found when both lookups answer 404, or the id is a plain file", async () => {
+    const missing = fakeDrive({ getSharedDrive: vi.fn().mockRejectedValue(notFound()), get: vi.fn().mockRejectedValue(notFound()) });
+    expect(await checkSharedDrive(missing, "x")).toEqual({ state: "not_found" });
+    const file = fakeDrive({
+      getSharedDrive: vi.fn().mockRejectedValue(notFound()),
+      get: vi.fn().mockResolvedValue({ id: "d", name: "Doc", mimeType: "application/pdf" }),
+    });
+    expect(await checkSharedDrive(file, "d")).toEqual({ state: "not_found" });
+  });
+
+  it("is unavailable on any other failure", async () => {
+    const down = fakeDrive({ getSharedDrive: vi.fn().mockRejectedValue(new DriveAdminError("boom", 500)) });
+    expect(await checkSharedDrive(down, "x")).toEqual({ state: "unavailable" });
+    const second = fakeDrive({ getSharedDrive: vi.fn().mockRejectedValue(notFound()), get: vi.fn().mockRejectedValue(new Error("network")) });
+    expect(await checkSharedDrive(second, "x")).toEqual({ state: "unavailable" });
+  });
+});
 
 const KEY = "ab".repeat(32);
 const env = {
@@ -45,6 +89,10 @@ describe("parseDirectoryErrorReason", () => {
 describe("loadGoogleHealth", () => {
   beforeEach(() => {
     results.queue = [];
+    drive.open.mockReset();
+    drive.open.mockReturnValue(
+      fakeDrive({ getSharedDrive: vi.fn().mockResolvedValue({ id: "0AbcSharedDrive", name: "Cincel Proyectos" }) }),
+    );
   });
 
   it("returns every GoogleHealth field with the last Directory and Drive errors", async () => {
@@ -77,6 +125,7 @@ describe("loadGoogleHealth", () => {
       roleGroupMappingCount: 2,
       serviceAccountEmail: "sa@cincel.iam.gserviceaccount.com",
       sharedDriveId: "0AbcSharedDrive",
+      sharedDriveCheck: { state: "shared_drive", name: "Cincel Proyectos" },
       tokenKeyConfigured: true,
       lastDirectoryError: {
         at: at.toISOString(),
@@ -104,6 +153,16 @@ describe("loadGoogleHealth", () => {
     expect(json).not.toContain(KEY);
     expect(json).not.toContain("client-secret-value");
     expect(json).not.toContain("PRIVATE KEY");
+  });
+
+  it("is unavailable without a service account or with Google off, and null without an id", async () => {
+    results.queue = [[], [], [], [{ active: 1, googleLinked: 0 }]];
+    drive.open.mockReturnValue(null);
+    expect((await loadGoogleHealth(env)).sharedDriveCheck).toEqual({ state: "unavailable" });
+    results.queue = [[], [], [], [{ active: 1, googleLinked: 0 }]];
+    expect((await loadGoogleHealth({ ...env, GOOGLE_FAKE: "1" })).sharedDriveCheck).toEqual({ state: "unavailable" });
+    results.queue = [[], [], [], [{ active: 1, googleLinked: 0 }]];
+    expect((await loadGoogleHealth({ ...env, GOOGLE_SHARED_DRIVE_ID: "" })).sharedDriveCheck).toBeNull();
   });
 
   it("flags missing domain, OAuth client and mappings", async () => {

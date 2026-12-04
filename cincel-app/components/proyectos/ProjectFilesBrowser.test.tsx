@@ -16,6 +16,7 @@ import { qk } from "@/lib/query/keys";
 import { createTestQueryClient, renderWithQueryClient } from "@/lib/query/test-utils";
 import type { StaffFileItem, StaffFilesResult } from "@/lib/types/workspace-access";
 
+import { DRIVE_FOLDER_ERROR_GENERIC, DRIVE_FOLDER_ERROR_NOT_CONFIGURED } from "@/lib/google/drive-folder-error-copy";
 import { ProjectFilesBrowser, formatSize } from "./ProjectFilesBrowser";
 
 const PROJECT_ID = "00000000-0000-4000-8000-000000000001";
@@ -94,16 +95,25 @@ afterEach(() => {
 });
 
 describe("ProjectFilesBrowser", () => {
-  it("shows the pending folder with Reintentar carpeta for users who can edit the project", () => {
+  it("shows the pending folder with Reintentar for users who can edit the project", () => {
     renderBrowser({ status: "pending" });
     expect(screen.getByText("Creando la carpeta del proyecto…")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Reintentar carpeta" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
   });
 
-  it("hides Reintentar carpeta without canEditProjectGeneral", () => {
+  it("ends the creating state when a folder error is stored, in plain language", () => {
+    renderBrowser({ status: "pending", error: "GOOGLE_SHARED_DRIVE_ID no está configurado" });
+    expect(screen.queryByText("Creando la carpeta del proyecto…")).toBeNull();
+    expect(screen.getByText("No se pudo crear la carpeta del proyecto en Drive.")).toBeTruthy();
+    expect(screen.getByText(DRIVE_FOLDER_ERROR_NOT_CONFIGURED)).toBeTruthy();
+    expect(screen.queryByText(/GOOGLE_SHARED_DRIVE_ID/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+  });
+
+  it("hides Reintentar without canEditProjectGeneral", () => {
     renderBrowser({ status: "pending" }, false);
     expect(screen.getByText("Creando la carpeta del proyecto…")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Reintentar carpeta" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
   });
 
   it("shows the failure with its error and retries the folder, invalidating Archivos, Resumen and the shell", async () => {
@@ -111,9 +121,10 @@ describe("ProjectFilesBrowser", () => {
     const { client } = renderBrowser({ status: "failed", error: "Drive quota exceeded" });
 
     expect(screen.getByText("No se pudo crear la carpeta del proyecto en Drive.")).toBeTruthy();
-    expect(screen.getByText("Drive quota exceeded")).toBeTruthy();
+    expect(screen.getByText(DRIVE_FOLDER_ERROR_GENERIC)).toBeTruthy();
+    expect(screen.queryByText("Drive quota exceeded")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Reintentar carpeta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     await waitFor(() => expect(invalidated(client, SEEDED.root)).toBe(true));
     expect(actions.retryProjectFolderAction).toHaveBeenCalledWith(PROJECT_ID);
     // The whole `proyectos.archivos(id)` prefix, plus Resumen and the shell; nothing else.
@@ -129,7 +140,7 @@ describe("ProjectFilesBrowser", () => {
     actions.retryProjectFolderAction.mockResolvedValue({ ok: false, error: "forbidden" });
     const { client } = renderBrowser({ status: "failed" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Reintentar carpeta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("No tienes permiso para crear la carpeta.")).toBeTruthy();
     expect(invalidated(client, SEEDED.root)).toBe(false);
     expect(invalidated(client, SEEDED.shell)).toBe(false);

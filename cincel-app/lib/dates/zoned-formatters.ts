@@ -83,10 +83,30 @@ export function zonedHourMinute(at: Date, timeZone: string): string {
   return `${hour}:${minute}`;
 }
 
-/** One es-MX "medium date, short time" formatter in the viewer's time zone ("3 nov 2026, 12:00"). */
-const mediumDateTimeFormatter = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" });
+/** The workspace time zone (the only one `regional.timeZone` allows). Server and client both format in it. */
+export const WORKSPACE_TIME_ZONE = "America/Mexico_City";
 
-/** `at` as an es-MX medium date and short time, in the viewer's time zone. */
+/** One es-MX "medium date, short time" formatter in the workspace time zone ("3 nov 2026, 12:00"). */
+const mediumDateTimeFormatter = new Intl.DateTimeFormat("es-MX", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: WORKSPACE_TIME_ZONE,
+});
+
+/** `at` as an es-MX medium date and short time, in the workspace time zone. */
 export function formatMediumDateTime(at: Date): string {
   return mediumDateTimeFormatter.format(at);
+}
+
+/**
+ * A timestamp or a plain `YYYY-MM-DD` date as an es-MX date in the workspace
+ * time zone. A plain date has no time of day, so it is read as that calendar
+ * day (never shifted). `options` picks the parts, e.g. `{ day: "numeric", month: "short" }`.
+ * Returns `null` for an unreadable value.
+ */
+export function formatWorkspaceDate(value: string, options: Intl.DateTimeFormatOptions): string | null {
+  const plain = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const at = new Date(plain ? `${value}T12:00:00Z` : value);
+  if (Number.isNaN(at.getTime())) return null;
+  return cachedDateTimeFormat("es-MX", { ...options, timeZone: plain ? "UTC" : WORKSPACE_TIME_ZONE }).format(at);
 }

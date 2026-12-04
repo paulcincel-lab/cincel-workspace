@@ -55,6 +55,8 @@ export type DriveFile = {
   thumbnailLink?: string;
 };
 
+export type SharedDriveInfo = { id: string; name: string };
+
 export type DriveFileList = { files: DriveFile[]; nextPageToken?: string };
 
 export type ListOptions = {
@@ -108,6 +110,8 @@ export type DriveAdmin = {
   rename(fileId: string, name: string): Promise<DriveFile>;
   /** id, name, parents and trashed (plus the default fields). */
   get(fileId: string, fields?: string): Promise<DriveFile>;
+  /** A Shared Drive by id (`drives.get`); 404 when the id isn't a Shared Drive or the account isn't a member. */
+  getSharedDrive(driveId: string): Promise<SharedDriveInfo>;
   /** The file's parent ids (empty for a Shared Drive root). */
   getParents(fileId: string): Promise<string[]>;
   list(options?: ListOptions): Promise<DriveFileList>;
@@ -256,6 +260,12 @@ export function createDriveAdmin(options: DriveAdminOptions): DriveAdmin {
 
     get(fileId, fields = DEFAULT_FILE_FIELDS) {
       return json<DriveFile>(fileUrl(fileId, { fields }));
+    },
+
+    getSharedDrive(driveId) {
+      return json<SharedDriveInfo>(
+        withParams(`${DRIVE_API_URL}/drives/${encodeURIComponent(driveId)}`, { fields: "id,name" })
+      );
     },
 
     async getParents(fileId) {

@@ -46,17 +46,26 @@ export async function uploadObraPhotoForProject(
   const admin = getDrive();
   if (!admin) throw new Error(OBRA_PHOTO_ERRORS.driveUnavailable);
 
-  const { file: uploaded, name, folderId } = await uploadObraPhotoToDrive(
-    { internalFolderId: project.internalFolderId, photosFolderId: project.photosFolderId },
-    file,
-    {
-      drive: admin,
-      sanitize: sanitizeObraPhoto,
-      async savePhotosFolderId(folderId) {
-        await db.update(projects).set({ photosFolderId: folderId, updatedAt: new Date() }).where(eq(projects.id, projectId));
+  let result: Awaited<ReturnType<typeof uploadObraPhotoToDrive>>;
+  try {
+    result = await uploadObraPhotoToDrive(
+      { internalFolderId: project.internalFolderId, photosFolderId: project.photosFolderId },
+      file,
+      {
+        drive: admin,
+        sanitize: sanitizeObraPhoto,
+        async savePhotosFolderId(folderId) {
+          await db.update(projects).set({ photosFolderId: folderId, updatedAt: new Date() }).where(eq(projects.id, projectId));
+        },
       },
-    },
-  );
+    );
+  } catch (error) {
+    // A Drive failure is not a plain `Error`, so the action would rethrow it and the user would see nothing.
+    if (error instanceof Error && error.constructor === Error) throw error;
+    console.error(`[obra-photos] upload failed for project ${projectId}`, error);
+    throw new Error(OBRA_PHOTO_ERRORS.driveFailed);
+  }
+  const { file: uploaded, name, folderId } = result;
 
   const now = new Date();
   await db.transaction(async (tx) => {

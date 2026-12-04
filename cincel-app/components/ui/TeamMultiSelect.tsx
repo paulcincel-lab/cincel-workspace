@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Checkbox } from "@/components/ui/shadcn/checkbox";
 import { Input } from "@/components/ui/shadcn/input";
+import { nameInitials } from "@/lib/utils/initials";
 
 type Props = {
   options: string[];
@@ -18,14 +19,7 @@ type Props = {
   emptyText?: string;
 };
 
-export function getPersonInitials(name: string): string {
-  return name
-    .split(" ")
-    .map((word) => word[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-}
+export const getPersonInitials = nameInitials;
 
 export function TeamMembersCompact({ members }: { members: string[] }) {
   if (members.length === 0) {

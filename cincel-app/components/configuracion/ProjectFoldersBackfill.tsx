@@ -31,7 +31,8 @@ export function projectsWithoutFolderText(count: number): string {
 }
 
 export type ProjectFoldersBackfillProps = {
-  sharedDriveConfigured?: boolean;
+  /** Why the button can't run (no Shared Drive id, or the service account can't reach it); shown under it. */
+  blockedReason?: string | null;
   /**
    * Live projects without / with their Drive folders (`GoogleHealth`). With
    * them the summary line shows and the button is disabled at 0 missing.
@@ -46,9 +47,9 @@ export type ProjectFoldersBackfillProps = {
 
 /**
  * Configuración → Google, section 3 "Carpetas de proyectos" (FE §2.5). The page is Administrador only.
- * Without a Shared Drive there is nowhere to create folders, so the button stays disabled with a hint.
+ * Without a reachable Shared Drive there is nowhere to create folders, so the button stays disabled with the reason.
  */
-export function ProjectFoldersBackfill({ sharedDriveConfigured = true, bare = false, folderCounts = null }: ProjectFoldersBackfillProps) {
+export function ProjectFoldersBackfill({ blockedReason = null, bare = false, folderCounts = null }: ProjectFoldersBackfillProps) {
   // New folders show on Ajustes › Google (Estado) and in every project's Archivos.
   const backfill = useActionMutation(ensureMissingProjectFoldersAction, {
     invalidate: [qk.ajustes.page("google")],
@@ -88,16 +89,16 @@ export function ProjectFoldersBackfill({ sharedDriveConfigured = true, bare = fa
         <Button
           type="button"
           onClick={run}
-          disabled={isPending || !sharedDriveConfigured || folderCounts?.withoutFolder === 0}
-          aria-describedby={sharedDriveConfigured ? undefined : "project-folders-shared-drive-hint"}
+          disabled={isPending || blockedReason !== null || folderCounts?.withoutFolder === 0}
+          aria-describedby={blockedReason ? "project-folders-shared-drive-hint" : undefined}
         >
           {isPending ? "Creando carpetas…" : "Crear carpetas faltantes"}
         </Button>
-        {sharedDriveConfigured ? null : (
+        {blockedReason ? (
           <p id="project-folders-shared-drive-hint" className="text-sm text-muted-foreground">
-            Configura GOOGLE_SHARED_DRIVE_ID para crear carpetas
+            {blockedReason}
           </p>
-        )}
+        ) : null}
       </div>
 
       {error ? (

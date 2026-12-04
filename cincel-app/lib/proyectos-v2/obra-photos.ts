@@ -13,6 +13,7 @@ export {
   OBRA_PHOTO_ERRORS,
   OBRA_PHOTO_MAX_BYTES,
   PHOTOS_FOLDER_NAME,
+  obraPhotoErrorText,
   obraPhotoFileError,
 } from "@/lib/proyectos-v2/obra-photos-rules";
 

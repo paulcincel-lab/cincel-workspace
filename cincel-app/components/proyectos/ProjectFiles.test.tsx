@@ -168,7 +168,7 @@ describe("ProjectFiles empty and folder states", () => {
     cleanup();
     renderIn("analitico", { status: "failed", error: "quota" });
     expect(screen.getByText("No se pudo crear la carpeta del proyecto en Drive.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Reintentar carpeta" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
   });
 });
 

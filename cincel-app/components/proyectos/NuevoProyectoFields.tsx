@@ -89,7 +89,7 @@ export function InfoFields({
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <FormField className="sm:col-span-2">
-        <FieldLabel required>Nombre del proyecto</FieldLabel>
+        <FieldLabel htmlFor="np-name" required>Nombre del proyecto</FieldLabel>
         <Input
           id="np-name"
           value={draft.name}
@@ -124,6 +124,7 @@ export function InfoFields({
         {creatingClient ? (
           <Input
             id="np-new-client"
+            aria-label="Nombre del cliente nuevo"
             value={draft.newClientName ?? ""}
             maxLength={160}
             onChange={(e) => patch({ newClientName: e.target.value })}
@@ -136,7 +137,7 @@ export function InfoFields({
             value={draft.clientId ?? undefined}
             onValueChange={(v) => patch({ clientId: (v as string | null) ?? null })}
           >
-            <SelectTrigger id="np-client" className="mt-1 w-full" {...errorProps("np-client", errors.clientId)}>
+            <SelectTrigger id="np-client" aria-label="Cliente" className="mt-1 w-full" {...errorProps("np-client", errors.clientId)}>
               <SelectValue placeholder="Elige un cliente" />
             </SelectTrigger>
             <SelectContent>
@@ -252,7 +253,7 @@ export function InfoFields({
           value={draft.scope ?? undefined}
           onValueChange={(v) => patch({ scope: (v as ProjectScope | null) ?? null })}
         >
-          <SelectTrigger id="np-scope" className="mt-1 w-full" {...errorProps("np-scope", errors.scope)}>
+          <SelectTrigger id="np-scope" aria-label="Alcance" className="mt-1 w-full" {...errorProps("np-scope", errors.scope)}>
             <SelectValue placeholder="Elige el alcance" />
           </SelectTrigger>
           <SelectContent>
@@ -296,7 +297,7 @@ export function InfoFields({
             Quién trajo el proyecto
           </FieldLabel>
           <Select items={staffItems} value={draft.originStaffId ?? undefined} onValueChange={(v) => patch({ originStaffId: (v as string | null) ?? null })}>
-            <SelectTrigger id="np-origin" className="mt-1 w-full" {...errorProps("np-origin", errors.originStaffId)}>
+            <SelectTrigger id="np-origin" aria-label="Quién trajo el proyecto" className="mt-1 w-full" {...errorProps("np-origin", errors.originStaffId)}>
               <SelectValue placeholder="Elige a una persona" />
             </SelectTrigger>
             <SelectContent>
@@ -356,7 +357,7 @@ export function StartFields({
         <FormField>
           <FieldLabel htmlFor="np-flow">Flujo</FieldLabel>
           <Select items={flowItems} value={flow?.id} onValueChange={(v) => v && patch(startForFlow(options, v as string))}>
-            <SelectTrigger id="np-flow" className="mt-1 w-full">
+            <SelectTrigger id="np-flow" aria-label="Flujo" className="mt-1 w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -410,36 +411,98 @@ function loadHint(load: number | undefined): string {
   return load === undefined ? "" : ` · ${load} ${load === 1 ? "tarea abierta" : "tareas abiertas"}`;
 }
 
-/** Responsable select, plus Coordinador and Equipo de apoyo when `full` (step 3). */
-export function TeamFields({
-  draft,
-  errors,
-  patch,
-  staff,
-  full,
-}: FieldsCommon & { staff: StaffOption[]; full: boolean }) {
+type TeamPickerProps = FieldsCommon & { staff: StaffOption[] };
+
+function staffItems(staff: StaffOption[], extra: Record<string, string> = {}) {
+  return { ...extra, ...Object.fromEntries(staff.map((s) => [s.id, `${s.name}${loadHint(s.load)}`])) };
+}
+
+/** Responsable select. */
+export function ManagerField({ draft, patch, staff }: TeamPickerProps) {
+  return (
+    <FormField>
+      <FieldLabel htmlFor="np-manager">Responsable</FieldLabel>
+      <Select
+        items={staffItems(staff, { [NO_VALUE]: "Sin responsable" })}
+        value={draft.managerId ?? NO_VALUE}
+        onValueChange={(v) => patch({ managerId: !v || v === NO_VALUE ? null : (v as string) })}
+      >
+        <SelectTrigger id="np-manager" className="mt-1 w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NO_VALUE}>Sin responsable</SelectItem>
+          {staff.map((s) => (
+            <SelectItem key={s.id} value={s.id}>
+              {s.name}
+              {loadHint(s.load)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </FormField>
+  );
+}
+
+/** Equipo de apoyo: MemberChips and the picker to add one more. */
+export function SupportField({ draft, patch, staff }: TeamPickerProps) {
   const byId = new Map(staff.map((s) => [s.id, s]));
-  const items = (extra: Record<string, string> = {}) => ({
-    ...extra,
-    ...Object.fromEntries(staff.map((s) => [s.id, `${s.name}${loadHint(s.load)}`])),
-  });
   const supportCandidates = staff.filter(
     (s) => !draft.supportIds.includes(s.id) && s.id !== draft.managerId && s.id !== draft.coordinatorId,
   );
   return (
+    <div>
+      <FieldLabel htmlFor="np-support">Equipo de apoyo</FieldLabel>
+      <ul className="mt-1 flex flex-wrap gap-2" aria-label="Equipo de apoyo">
+        {draft.supportIds.map((id) => (
+          <li key={id}>
+            <MemberChip
+              staffId={id}
+              name={byId.get(id)?.name ?? "Persona"}
+              onRemove={(sid) => patch({ supportIds: draft.supportIds.filter((x) => x !== sid) })}
+            />
+          </li>
+        ))}
+      </ul>
+      <Select
+        items={staffItems(staff)}
+        value={null}
+        onValueChange={(v) => v && patch({ supportIds: [...draft.supportIds, v as string] })}
+      >
+        <SelectTrigger id="np-support" className="mt-2 w-full" disabled={supportCandidates.length === 0}>
+          <SelectValue placeholder="Agregar a una persona" />
+        </SelectTrigger>
+        <SelectContent>
+          {supportCandidates.map((s) => (
+            <SelectItem key={s.id} value={s.id}>
+              {s.name}
+              {loadHint(s.load)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+/** Step 3: Responsable, Coordinador and Equipo de apoyo. */
+export function TeamFields(props: TeamPickerProps) {
+  const { draft, errors, patch, staff } = props;
+  return (
     <div className="space-y-4">
+      <ManagerField {...props} />
       <FormField>
-        <FieldLabel htmlFor="np-manager">Responsable</FieldLabel>
+        <FieldLabel htmlFor="np-coordinator">Coordinador</FieldLabel>
         <Select
-          items={items({ [NO_VALUE]: "Sin responsable" })}
-          value={draft.managerId ?? NO_VALUE}
-          onValueChange={(v) => patch({ managerId: !v || v === NO_VALUE ? null : (v as string) })}
+          items={staffItems(staff, { [NO_VALUE]: "Sin coordinador" })}
+          value={draft.coordinatorId ?? NO_VALUE}
+          onValueChange={(v) => patch({ coordinatorId: !v || v === NO_VALUE ? null : (v as string) })}
         >
-          <SelectTrigger id="np-manager" className="mt-1 w-full">
+          <SelectTrigger id="np-coordinator" className="mt-1 w-full" {...errorProps("np-coordinator", errors.coordinatorId)}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NO_VALUE}>Sin responsable</SelectItem>
+            <SelectItem value={NO_VALUE}>Sin coordinador</SelectItem>
             {staff.map((s) => (
               <SelectItem key={s.id} value={s.id}>
                 {s.name}
@@ -448,62 +511,9 @@ export function TeamFields({
             ))}
           </SelectContent>
         </Select>
+        <FieldError id="np-coordinator" message={errors.coordinatorId} />
       </FormField>
-      {full ? (
-        <FormField>
-          <FieldLabel htmlFor="np-coordinator">Coordinador</FieldLabel>
-          <Select
-            items={items({ [NO_VALUE]: "Sin coordinador" })}
-            value={draft.coordinatorId ?? NO_VALUE}
-            onValueChange={(v) => patch({ coordinatorId: !v || v === NO_VALUE ? null : (v as string) })}
-          >
-            <SelectTrigger id="np-coordinator" className="mt-1 w-full" {...errorProps("np-coordinator", errors.coordinatorId)}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_VALUE}>Sin coordinador</SelectItem>
-              {staff.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  {s.name}
-                  {loadHint(s.load)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldError id="np-coordinator" message={errors.coordinatorId} />
-        </FormField>
-      ) : null}
-      <div>
-        <FieldLabel htmlFor="np-support">Equipo de apoyo</FieldLabel>
-        <ul className="mt-1 flex flex-wrap gap-2" aria-label="Equipo de apoyo">
-          {draft.supportIds.map((id) => (
-            <li key={id}>
-              <MemberChip
-                staffId={id}
-                name={byId.get(id)?.name ?? "Persona"}
-                onRemove={(sid) => patch({ supportIds: draft.supportIds.filter((x) => x !== sid) })}
-              />
-            </li>
-          ))}
-        </ul>
-        <Select
-          items={items()}
-          value={null}
-          onValueChange={(v) => v && patch({ supportIds: [...draft.supportIds, v as string] })}
-        >
-          <SelectTrigger id="np-support" className="mt-2 w-full" disabled={supportCandidates.length === 0}>
-            <SelectValue placeholder="Agregar a una persona" />
-          </SelectTrigger>
-          <SelectContent>
-            {supportCandidates.map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {s.name}
-                {loadHint(s.load)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <SupportField {...props} />
     </div>
   );
 }

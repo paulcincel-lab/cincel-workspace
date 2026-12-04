@@ -16,6 +16,8 @@ import {
 } from "@/components/ui/shadcn/breadcrumb";
 import { Button, buttonVariants } from "@/components/ui/shadcn/button";
 import { retryProjectFolderAction, type RetryProjectFolderResult } from "@/lib/actions/projects-actions";
+import { WORKSPACE_TIME_ZONE } from "@/lib/dates/zoned-formatters";
+import { driveFolderErrorText } from "@/lib/google/drive-folder-error-copy";
 import { useActionMutation } from "@/lib/query/mutation";
 import { retryFolderKeys } from "@/lib/query/options/proyectos-archivos-clientes";
 import type { StaffFileItem, StaffFilesResult } from "@/lib/types/workspace-access";
@@ -34,7 +36,7 @@ const RETRY_ERRORS: Record<"forbidden" | "not_found", string> = {
 
 const RETRY_FAILED = "No se pudo reintentar. Intenta de nuevo.";
 
-const dateTime = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" });
+const dateTime = new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short", timeZone: WORKSPACE_TIME_ZONE });
 
 export function formatModified(value: string): string {
   if (!value) return "—";
@@ -103,25 +105,29 @@ type Props = {
 export function ProjectFilesBrowser({ projectId, result, canRetry }: Props) {
   switch (result.status) {
     case "pending":
-      return (
-        <FolderState projectId={projectId} canRetry={canRetry}>
-          <Alert>
-            <Loader2 />
-            <AlertTitle>Creando la carpeta del proyecto…</AlertTitle>
-            {result.error ? <AlertDescription>{result.error}</AlertDescription> : null}
-          </Alert>
-        </FolderState>
-      );
-    case "failed":
+    case "failed": {
+      // A stored error means the creation already ended: no "creating" state, only the reason and Reintentar.
+      const reason = driveFolderErrorText(result.error);
+      if (result.status === "pending" && !reason) {
+        return (
+          <FolderState projectId={projectId} canRetry={canRetry}>
+            <Alert>
+              <Loader2 />
+              <AlertTitle>Creando la carpeta del proyecto…</AlertTitle>
+            </Alert>
+          </FolderState>
+        );
+      }
       return (
         <FolderState projectId={projectId} canRetry={canRetry}>
           <Alert variant="destructive">
             <ShieldAlert />
             <AlertTitle>No se pudo crear la carpeta del proyecto en Drive.</AlertTitle>
-            {result.error ? <AlertDescription>{result.error}</AlertDescription> : null}
+            {reason ? <AlertDescription>{reason}</AlertDescription> : null}
           </Alert>
         </FolderState>
       );
+    }
     case "needs_consent":
       return (
         <Alert>
@@ -179,7 +185,7 @@ function FolderState({
         <div>
           <Button variant="outline" size="sm" onClick={retry} disabled={pending}>
             <RefreshCw />
-            {pending ? "Reintentando…" : "Reintentar carpeta"}
+            {pending ? "Reintentando…" : "Reintentar"}
           </Button>
         </div>
       ) : null}

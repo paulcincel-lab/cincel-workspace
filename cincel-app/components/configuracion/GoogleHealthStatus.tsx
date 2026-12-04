@@ -47,6 +47,39 @@ export function googleNotConfigured(health: Pick<GoogleHealth, "oauthClientConfi
   return !health.oauthClientConfigured || health.groupMappingCount === 0;
 }
 
+/** Where to copy the Shared Drive id from. */
+export const SHARED_DRIVE_ID_FORMAT =
+  "El id de https://drive.google.com/drive/folders/<id>, en la raíz de la unidad compartida. Suele empezar con 0A.";
+
+function notFoundText(health: Pick<GoogleHealth, "serviceAccountEmail">): string {
+  const account = health.serviceAccountEmail ? `La cuenta de servicio (${health.serviceAccountEmail})` : "La cuenta de servicio";
+  return `${account} no tiene acceso a este id. Agrégala como Content manager en la unidad compartida.`;
+}
+
+/** What the service account found for the Shared Drive id; null when no id is set. */
+export function sharedDriveCheckText(health: Pick<GoogleHealth, "sharedDriveId" | "sharedDriveCheck" | "serviceAccountEmail">): string | null {
+  const check = health.sharedDriveCheck;
+  if (!health.sharedDriveId || !check) return null;
+  switch (check.state) {
+    case "shared_drive":
+      return `Unidad compartida «${check.name}» accesible.`;
+    case "folder":
+      return `Carpeta «${check.name}»: funciona, pero es una carpeta, no una unidad compartida.`;
+    case "not_found":
+      return notFoundText(health);
+    case "unavailable":
+      return "No se pudo comprobar el acceso a Drive.";
+  }
+}
+
+/** Why "Crear carpetas faltantes" can't run: no id, or the service account can't reach it. Null when it can. */
+export function sharedDriveBlockedReason(
+  health: Pick<GoogleHealth, "sharedDriveId" | "sharedDriveCheck" | "serviceAccountEmail">,
+): string | null {
+  if (!health.sharedDriveId) return "Configura el id de la unidad compartida para crear carpetas.";
+  return health.sharedDriveCheck?.state === "not_found" ? notFoundText(health) : null;
+}
+
 type StatusTone = "configured" | "missing" | "error";
 
 const STATUS_PILL: Record<StatusTone, { label: string; className: string }> = {
@@ -69,7 +102,19 @@ function StatusPill({ tone }: { tone: StatusTone }) {
 }
 
 /** One `.st` row: label · Geist Mono value · status pill on the right. */
-function Row({ label, value, tone, valueTitle }: { label: string; value: ReactNode; tone?: StatusTone; valueTitle?: string }) {
+function Row({
+  label,
+  value,
+  tone,
+  valueTitle,
+  notes,
+}: {
+  label: string;
+  value: ReactNode;
+  tone?: StatusTone;
+  valueTitle?: string;
+  notes?: (string | null)[];
+}) {
   return (
     <div
       data-slot="google-status-row"
@@ -81,6 +126,7 @@ function Row({ label, value, tone, valueTitle }: { label: string; value: ReactNo
           {value}
         </span>
         {tone ? <StatusPill tone={tone} /> : null}
+        {notes?.map((note) => (note ? <p key={note} className="basis-full text-xs text-muted-foreground">{note}</p> : null))}
       </dd>
     </div>
   );
@@ -165,7 +211,8 @@ function GoogleHealthBody({ health }: { health: GoogleHealth | null }) {
           label="Shared Drive ID"
           value={health.sharedDriveId ? middleTruncate(health.sharedDriveId) : "—"}
           valueTitle={health.sharedDriveId ?? undefined}
-          tone={health.sharedDriveId ? "configured" : "missing"}
+          tone={!health.sharedDriveId ? "missing" : health.sharedDriveCheck?.state === "not_found" ? "error" : "configured"}
+          notes={[sharedDriveCheckText(health), SHARED_DRIVE_ID_FORMAT]}
         />
         <Row
           label="Último error de Drive"

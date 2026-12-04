@@ -10,6 +10,7 @@ import {
   GoogleAccessProgress,
   GoogleHealthStatus,
   googleNotConfigured,
+  sharedDriveBlockedReason,
 } from "@/components/configuracion/GoogleHealthStatus";
 import { GoogleSetupBanner } from "@/components/configuracion/GoogleSetupBanner";
 import {
@@ -62,7 +63,7 @@ export function GoogleSettings() {
       <SettingsSection title={PROJECT_FOLDERS_TITLE} description={PROJECT_FOLDERS_DESCRIPTION} level={3}>
         {/* Health unknown (load failed): leave the button enabled; the action reports its own errors. */}
         <ProjectFoldersBackfill
-          sharedDriveConfigured={health === null || health.sharedDriveId !== null}
+          blockedReason={health ? sharedDriveBlockedReason(health) : null}
           folderCounts={health ? { withoutFolder: health.projectsWithoutFolder, withFolder: health.projectsWithFolder } : null}
           bare
         />

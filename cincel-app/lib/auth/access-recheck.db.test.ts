@@ -343,6 +343,7 @@ describe.skipIf(!url)("access re-check (test DB)", async () => {
         "roleGroupMappingCount",
         "serviceAccountEmail",
         "sharedDriveId",
+        "sharedDriveCheck",
         "tokenKeyConfigured",
         "workspaceDomain",
       ].sort(),
