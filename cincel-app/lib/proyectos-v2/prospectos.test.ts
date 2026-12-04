@@ -131,12 +131,12 @@ describe("filters and copy", () => {
 
 describe("formatShortDate", () => {
   it("reads a timestamp in the workspace time zone", () => {
-    expect(formatShortDate("2026-12-03T03:30:00.000Z")).toBe("2 dic");
-    expect(formatShortDate("2026-12-03T06:30:00.000Z")).toBe("3 dic");
+    expect(formatShortDate("2026-12-03T03:30:00.000Z")).toBe("2 dic 2026");
+    expect(formatShortDate("2026-12-03T06:30:00.000Z")).toBe("3 dic 2026");
   });
 
   it("keeps a plain date and shows a dash when absent", () => {
-    expect(formatShortDate("2026-12-02")).toBe("2 dic");
+    expect(formatShortDate("2026-12-02")).toBe("2 dic 2026");
     expect(formatShortDate(null)).toBe("—");
   });
 });
