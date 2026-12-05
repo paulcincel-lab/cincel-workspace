@@ -157,6 +157,16 @@ export type ProspectsCapabilities = {
 };
 
 /**
+ * Talentos v2 (D13, D15, D16): HR data of the team (evaluaciones, prestaciones
+ * and the personal data of a profile). Stored under module id "people"
+ * (`people.canManagePeople`). Administrador and Dirección by default; a puesto
+ * can be granted it in Ajustes › Permisos.
+ */
+export type PeopleCapabilities = {
+  canManagePeople: boolean;
+};
+
+/**
  * Ajustes › Facturación (#1188): the workspace's billing from the external
  * service. Stored under module id "billing" (`billing.canViewBilling`).
  * Administrador only by default; editable in Ajustes › Permisos.
@@ -844,6 +854,10 @@ const PROSPECTS_CAPABILITIES_BY_ROLE: Record<SystemAccessRole, ProspectsCapabili
   SYSTEM_ACCESS_ROLES.map((role) => [role, { canManageProspects: canManageCompanyStructureByRole(role) }])
 ) as Record<SystemAccessRole, ProspectsCapabilities>;
 
+const PEOPLE_CAPABILITIES_BY_ROLE: Record<SystemAccessRole, PeopleCapabilities> = Object.fromEntries(
+  SYSTEM_ACCESS_ROLES.map((role) => [role, { canManagePeople: canManageCompanyStructureByRole(role) }])
+) as Record<SystemAccessRole, PeopleCapabilities>;
+
 const BILLING_CAPABILITIES_BY_ROLE: Record<SystemAccessRole, BillingCapabilities> = Object.fromEntries(
   SYSTEM_ACCESS_ROLES.map((role) => [role, { canViewBilling: role === "Administrador" }])
 ) as Record<SystemAccessRole, BillingCapabilities>;
@@ -1093,6 +1107,19 @@ export function resolveProspectsCapabilities(user: AuthenticatedUser | null): Pr
 /** Whether the user sees and manages Prospectos (Administrador and Dirección by default, grantable to a puesto). */
 export function canManageProspects(user: AuthenticatedUser | null): boolean {
   return resolveProspectsCapabilities(user).canManageProspects;
+}
+
+export function resolvePeopleCapabilitiesFromDefaults(user: AuthenticatedUser | null): PeopleCapabilities {
+  return PEOPLE_CAPABILITIES_BY_ROLE[resolveAccess(user)];
+}
+
+export function resolvePeopleCapabilities(user: AuthenticatedUser | null): PeopleCapabilities {
+  return withOverrides(resolvePeopleCapabilitiesFromDefaults(user), user, ["people"]);
+}
+
+/** Whether the user manages the HR data of the team (Administrador and Dirección by default, grantable to a puesto). */
+export function canManagePeople(user: AuthenticatedUser | null): boolean {
+  return resolvePeopleCapabilities(user).canManagePeople;
 }
 
 export function resolveBillingCapabilitiesFromDefaults(user: AuthenticatedUser | null): BillingCapabilities {

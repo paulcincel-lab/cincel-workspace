@@ -22,7 +22,9 @@ import type { CalView, CalendarioFilters } from "@/lib/types/calendario";
 import type { TaskStatus } from "@/lib/types/core";
 import type { TicketFilters } from "@/lib/types/soporte";
 import type { MeteringPeriod, UsageGroupBy } from "@/lib/metering/types";
+import type { ArchivadosFilters, ClientesFilters, PotencialesFilters } from "@/lib/types/clientes-v2";
 import type { ProspectosFilters, TerminadosFilters } from "@/lib/types/proyectos-v2";
+import type { PersonasOverviewFilters } from "@/lib/types/talentos-v2";
 import type { LocationReportFilters } from "@/lib/types/work-location";
 import type { PresentationStyle } from "@/lib/types/redesign";
 
@@ -185,10 +187,39 @@ export const qk = {
     detail: (staffId: string) => ["personas", "detail", staffId] as const,
     /** The puestos catalog the collaborator editor reads when it opens. */
     positions: () => ["personas", "positions"] as const,
+    /** Talentos v2: the overview (KPIs by área, Activos and the cards) for `f`. */
+    overview: (f: PersonasOverviewFilters) => ["personas", "overview", f] as const,
+    /** Talentos v2: the worker profile (datos generales, laboral, vacaciones). */
+    perfil: (id: string) => ["personas", "perfil", id] as const,
+    /** Talentos v2: the habilidades of a person and the team's suggestions. */
+    skills: (id: string) => ["personas", "perfil", id, "skills"] as const,
+    /** Talentos v2: the projects a person was on. */
+    experiencia: (id: string) => ["personas", "perfil", id, "experiencia"] as const,
+    /** Talentos v2: Análisis de Chavita. */
+    analisis: (id: string) => ["personas", "perfil", id, "analisis"] as const,
+    /** Talentos v2: the prestaciones of a person (Bienestar Cincel). */
+    bienestar: (id: string) => ["personas", "perfil", id, "bienestar"] as const,
+    /** Talentos v2: the prestaciones catalog of Ajustes › Prestaciones. */
+    beneficios: () => ["personas", "beneficios"] as const,
+    /** Talentos v2: the evaluaciones de desempeño of a person. */
+    reviews: (id: string) => ["personas", "perfil", id, "reviews"] as const,
   },
   contacts: {
     detail: (id: string) => ["contacts", id] as const,
     history: (id: string) => ["contacts", id, "history"] as const,
+  },
+  /** Clientes v2 (#1267): the `/clientes` area. Archived clients are in `archivados` only. */
+  clientes: {
+    all: ["clientes"] as const,
+    /** Clientes activos: counts, KPIs, filter options and rows for `f`. */
+    list: (f: ClientesFilters) => ["clientes", "list", f] as const,
+    /** Potenciales: KPIs and rows (needs `canManageProspects`). */
+    potenciales: (f: PotencialesFilters) => ["clientes", "potenciales", f] as const,
+    archivados: (f: ArchivadosFilters) => ["clientes", "archivados", f] as const,
+    /** The client page. */
+    ficha: (id: string) => ["clientes", "ficha", id] as const,
+    /** Every note of a client. */
+    notas: (id: string) => ["clientes", "ficha", id, "notas"] as const,
   },
   biblioteca: { links: (section: string | null) => ["biblioteca", "links", section] as const },
   vacations: {

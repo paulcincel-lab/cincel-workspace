@@ -21,3 +21,4 @@ export * from "./assistant";
 export * from "./calendar";
 export * from "./support";
 export * from "./metering";
+export * from "./talentos";

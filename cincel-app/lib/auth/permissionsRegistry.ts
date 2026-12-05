@@ -23,7 +23,9 @@ import {
   resolvePortalCapabilitiesFromDefaults,
   resolveSupportCapabilitiesFromDefaults,
   type SupportCapabilities,
+  resolvePeopleCapabilitiesFromDefaults,
   resolveProspectsCapabilitiesFromDefaults,
+  type PeopleCapabilities,
   type ProspectsCapabilities,
   resolveBillingCapabilitiesFromDefaults,
   type BillingCapabilities,
@@ -554,6 +556,21 @@ export const PERMISSIONS_MODULES_REGISTRY = ([
       },
     ],
     isEnabled: (values) => values.canManageProspects === true,
+  },
+  {
+    id: "people",
+    name: "Personas",
+    order: 16,
+    resolver: resolvePeopleCapabilitiesFromDefaults,
+    actions: [
+      {
+        id: "canManagePeople",
+        label: "Gestionar datos de personas: evaluaciones, prestaciones y datos personales",
+        type: "boolean",
+        getValue: (capabilities) => (capabilities as PeopleCapabilities).canManagePeople,
+      },
+    ],
+    isEnabled: (values) => values.canManagePeople === true,
   },
   {
     id: "billing",
