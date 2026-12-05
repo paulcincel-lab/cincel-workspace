@@ -58,6 +58,17 @@ The owner confirms or changes these; issues marked `question` wait for D2, D3, D
 - **Clientes (#1267):** `contacts.legal_name`, `contacts.industry`, `contacts.archived_at`, `contacts.archived_by`; `client_notes`; `prospect_stage` values only after D2.
 - **Talentos (#1278):** `staff_profiles.contract_type`; `staff_skills`; `benefits` and `staff_benefits`; `performance_reviews`; `project_client_ratings` only after D14.
 
+## Phase 0 contracts (#1267, #1278)
+
+Landed as additive, nullable schema in two generated migrations (`0047` Clientes, `0048` Talentos), typed stubs and the flags `CLIENTES_V2_ENABLED` (`lib/clientes-v2/flags.ts`) and `PERSONAS_V2_ENABLED` (`lib/personas-v2/flags.ts`), both off.
+
+- **Decisions D1–D18** are recorded in the table above. Confirmed by default: D1, D4–D6, D9–D12, D15–D18. **Pending the owner:** D2, D3, D7, D8, D13, D14; the default of each is what the stubs and types assume.
+- **D2:** `prospect_stage` keeps today's three values (`en_revision`, `propuesta_enviada`, `seguimiento`) until the owner confirms; adding `contacto` and `por_cotizar` is a later additive migration.
+- **D14:** no `project_client_ratings` table yet; `PersonaAnalisis.calificacionClientes` is null until it exists.
+- **Schema:** `contacts.legal_name`, `industry`, `archived_at`, `archived_by` and the index `(type, archived_at) where deleted_at is null`; `client_notes` (today's `contacts.notes` is copied as the first note, author null; `contacts.notes` itself is untouched); `staff_profiles.contract_type`; `staff_skills` (unique per person and folded label); `benefits` and `staff_benefits`; `performance_reviews`.
+- **Capability:** `canManagePeople` (module `people`; Administrador and Dirección by default, grantable per puesto) for evaluaciones, prestaciones and personal data. Potenciales reuse `canManageProspects`.
+- **Names:** types in `lib/types/clientes-v2.ts` and `lib/types/talentos-v2.ts`; zod in `lib/validation/{clientes,talentos}-v2.ts`; loaders in `lib/loaders/{clientes,talentos}-v2.ts`; page-data reads in `lib/actions/page-data/{clientes,talentos}-v2-actions.ts`; writes in `lib/actions/clientes-actions.ts` and `lib/actions/talentos-actions.ts`; `queryOptions` in `lib/query/options/{clientes,talentos}-v2.ts`; keys `qk.clientes.*` and the additions to `qk.personas.*`; UI stores `lib/stores/clientes-ui.ts` and `lib/stores/personas-ui.ts`; component entry points in `components/clientes/` and `components/talentos/`.
+
 ## Delivery model
 
 Same as Proyectos v2: Phase 0 lands the schema, types, query keys, typed stubs and the flag (`CLIENTES_V2_ENABLED`, `PERSONAS_V2_ENABLED`); the other phases code against the stubs at the same time; the last issue of each area runs the browser pass on the dev site, measures the routes, turns the flag on and removes the replaced code.

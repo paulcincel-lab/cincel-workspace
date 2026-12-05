@@ -12,7 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { core, soft, stamps, staffKind } from "./_schema";
+import { contractType, core, soft, stamps, staffKind } from "./_schema";
 import { workflowPhases } from "./workflows";
 
 /** Whether a Workspace group mapping grants a role or a puesto (BE §3.11). */
@@ -91,6 +91,8 @@ export const staffProfiles = core.table(
     vacationDays: integer("vacation_days"),
     /** Email signature the person edits in Ajustes › Perfil (redesign FE §3.8); null = none. */
     emailSignature: text("email_signature"),
+    /** Talentos v2: kind of contract shown in Información laboral; null = not set. */
+    contractType: contractType("contract_type"),
     ...stamps,
   },
   (t) => [

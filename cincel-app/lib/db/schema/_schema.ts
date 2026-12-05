@@ -41,6 +41,8 @@ export const projectStatus = core.enum("project_status", [
 ]);
 /** Proyectos v2 (P2): where a prospecto stands. */
 export const prospectStage = core.enum("prospect_stage", ["en_revision", "propuesta_enviada", "seguimiento"]);
+/** Talentos v2: the kind of contract of a person (Información laboral). */
+export const contractType = core.enum("contract_type", ["tiempo_completo", "medio_tiempo", "por_proyecto", "practicas"]);
 /** Proyectos v2 (P12): backfilled from the free-text `project_type`, which stays for the "Otro" detail. */
 export const projectKind = core.enum("project_kind", ["residencial", "comercial", "oficinas", "otro"]);
 /** Proyectos v2: what the firm does on the project. */
