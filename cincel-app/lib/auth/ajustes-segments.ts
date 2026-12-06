@@ -6,10 +6,12 @@
  * imports): client gating mirrors the rules for rendering only.
  */
 import type { AuthenticatedUser } from "@/lib/auth/auth-service";
+import { PERSONAS_V2_ENABLED } from "@/lib/personas-v2/flags";
 import {
   canManageAppearance,
   canManageGeneralSettings,
   canDecideVacations,
+  canManagePeople,
   canManageTimeTracking,
   canViewBilling,
   canViewTeamHours,
@@ -26,6 +28,7 @@ export type AjustesAdminSegment =
   | "etapas"
   | "flujos"
   | "puestos"
+  | "prestaciones"
   | "estatus"
   | "permisos"
   | "monday"
@@ -44,6 +47,7 @@ export const AJUSTES_ADMIN_SEGMENTS: readonly AjustesAdminSegment[] = [
   "etapas",
   "flujos",
   "puestos",
+  "prestaciones",
   "estatus",
   "permisos",
   "monday",
@@ -87,6 +91,8 @@ export const AJUSTES_SEGMENT_CAPABILITY: Readonly<Record<AjustesAdminSegment, Aj
   // Ajustes › Flujos: same rule as Etapas y fases (it edits how those etapas chain).
   flujos: (user) => PROJECT_FLOW_SETTINGS_PAGES.etapas && isSettingsAdministrator(user),
   puestos: (user) => PROJECT_FLOW_SETTINGS_PAGES.puestos && isSettingsAdministrator(user),
+  // Ajustes › Prestaciones (#1286, D15): the Bienestar Cincel catalog; `canManagePeople`, behind the Talentos v2 flag.
+  prestaciones: (user) => PERSONAS_V2_ENABLED && canManagePeople(user),
   estatus: (user) => isSettingsAdministrator(user),
   permisos: (user) => isSettingsAdministrator(user),
   monday: (user) => isSettingsAdministrator(user),

@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, date, index, integer, numeric, primaryKey, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { core, foldedText, soft, stamps } from "./_schema";
+import { boolean, check, date, index, integer, jsonb, numeric, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { core, foldedText, projectKind, soft, stamps } from "./_schema";
 import { staff } from "./people";
+import { projects } from "./projects";
 
 /** Talentos v2 (D17): free skill labels of a person, with suggestions from the labels already used. */
 export const staffSkills = core.table(
@@ -78,3 +79,42 @@ export const performanceReviews = core.table(
       .where(sql`${t.deletedAt} is null`),
   ]
 );
+
+/** Talentos v2 (D14): a client rating of a finished project, entered by an admin at closing. */
+export const projectClientRatings = core.table(
+  "project_client_ratings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    /** 1 to 5. */
+    rating: integer("rating").notNull(),
+    comment: text("comment"),
+    ratedById: uuid("rated_by_id").references(() => staff.id, { onDelete: "set null" }),
+    ...stamps,
+  },
+  (t) => [
+    check("project_client_ratings_rating_check", sql`${t.rating} between 1 and 5`),
+    uniqueIndex("project_client_ratings_project_uq").on(t.projectId),
+  ]
+);
+
+/** Talentos v2 (D14): the nightly "Análisis de Chavita" of a person, one row each; rows without data stay null. */
+export const staffAnalysis = core.table("staff_analysis", {
+  staffId: uuid("staff_id")
+    .primaryKey()
+    .references(() => staff.id, { onDelete: "cascade" }),
+  summary: text("summary"),
+  destacaEn: projectKind("destaca_en"),
+  /** Average delivery against the due date, in days; negative = ahead of plan. */
+  entregaVsPlanDays: numeric("entrega_vs_plan_days", { precision: 7, scale: 1, mode: "number" }),
+  ratingAverage: numeric("rating_average", { precision: 3, scale: 2, mode: "number" }),
+  ratingCount: integer("rating_count"),
+  /** Up to three comments, as a JSON array of strings. */
+  mejoresComentarios: jsonb("mejores_comentarios").$type<string[]>(),
+  /** Hash of the metrics the summary was written from; the model runs again only when it changes. */
+  inputsHash: text("inputs_hash"),
+  computedAt: timestamp("computed_at", { withTimezone: true }).notNull().defaultNow(),
+  ...stamps,
+});

@@ -18,6 +18,7 @@ export const CRON_JOB_NAMES = [
   "support-github-sync",
   "sync-metering",
   "vacation-ledger",
+  "personas-analisis",
 ] as const;
 export type CronJobName = (typeof CRON_JOB_NAMES)[number];
 

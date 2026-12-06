@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 
 export type AjustesNavKey =
   | "perfil" | "apariencia" | "notificaciones" | "integraciones" | "solicitudes" | "mi-consumo"
-  | "general" | "tema" | "menu" | "horario" | "ubicaciones" | "vacaciones" | "etapas" | "flujos" | "puestos" | "estatus" | "permisos" | "monday" | "google" | "facturacion" | "eliminados" | "consumo";
+  | "general" | "tema" | "menu" | "horario" | "ubicaciones" | "vacaciones" | "etapas" | "flujos" | "puestos" | "prestaciones" | "estatus" | "permisos" | "monday" | "google" | "facturacion" | "eliminados" | "consumo";
 
 export type AjustesNavProps = {
   active: AjustesNavKey;
@@ -68,6 +68,7 @@ const ORGANIZATION_ITEMS: ReadonlyArray<{ key: AjustesAdminSegment; label: strin
   { key: "etapas", label: "Etapas y fases" },
   { key: "flujos", label: "Flujos" },
   { key: "puestos", label: "Puestos" },
+  { key: "prestaciones", label: "Prestaciones" },
   { key: "estatus", label: "Estatus" },
   { key: "permisos", label: "Permisos" },
   { key: "monday", label: "Importar de monday" },

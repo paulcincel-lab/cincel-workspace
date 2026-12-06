@@ -6,13 +6,11 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { createPerformanceReviewAction, setPersonaBenefitsAction } from "@/lib/actions/talentos-actions";
 import type { AuthenticatedUser, TeamMember } from "@/lib/auth/auth-service";
 import { canManagePeople } from "@/lib/auth/permissions";
 import { PERMISSIONS_MODULES_REGISTRY } from "@/lib/auth/permissionsRegistry";
 import { CLIENTES_V2_ENABLED } from "@/lib/clientes-v2/flags";
 import { SYSTEM_ACCESS_ROLES, type SystemAccessRole } from "@/lib/data/roles";
-import { loadPersonaAnalisis, loadPersonaReviews } from "@/lib/loaders/talentos-v2";
 import { PERSONAS_V2_ENABLED } from "@/lib/personas-v2/flags";
 import { SOPORTE_GITHUB_ENABLED } from "@/lib/soporte/flags";
 import { CLIENTE_ESTADO_LABEL, CLIENTES_SECTIONS } from "@/lib/types/clientes-v2";
@@ -72,20 +70,6 @@ describe("Clientes v2 stubs", () => {
 });
 
 describe("Talentos v2 stubs", () => {
-  const user = userWith("Administrador");
-
-  it("reads return empty defaults", async () => {
-    expect(await loadPersonaAnalisis(user, { id: ID })).toBeNull();
-    expect(await loadPersonaReviews(user, { id: ID })).toEqual({ reviews: [], canWrite: false });
-  });
-
-  it("writes answer NOT_IMPLEMENTED", async () => {
-    expect(await setPersonaBenefitsAction({ staffId: ID, benefitIds: [] })).toEqual({ ok: false, error: "NOT_IMPLEMENTED" });
-    expect(
-      await createPerformanceReviewAction({ staffId: ID, periodLabel: "2026", reviewedOn: "2026-12-01", score: 4.5, feedback: null }),
-    ).toEqual({ ok: false, error: "NOT_IMPLEMENTED" });
-  });
-
   it("labels the contract types and parses the inputs", () => {
     expect(CONTRACT_TYPE_LABEL.tiempo_completo).toBe("Tiempo completo");
     expect(SkillLabelSchema.safeParse("").success).toBe(false);
