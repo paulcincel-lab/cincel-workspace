@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * Clientes v2 and Talentos v2 contracts (#1267, #1278): the flags are off,
+ * Clientes v2 and Talentos v2 contracts (#1267, #1278): the flags are on,
  * the stubs answer `NOT_IMPLEMENTED` or an empty default, `canManagePeople` is
  * registered and the zod inputs parse.
  */
@@ -34,9 +34,9 @@ function userWith(role: SystemAccessRole): AuthenticatedUser {
 }
 
 describe("flags", () => {
-  it("are off", () => {
-    expect(CLIENTES_V2_ENABLED).toBe(false);
-    expect(PERSONAS_V2_ENABLED).toBe(false);
+  it("are on for Clientes and Personas, and the GitHub flag stays off", () => {
+    expect(CLIENTES_V2_ENABLED).toBe(true);
+    expect(PERSONAS_V2_ENABLED).toBe(true);
     expect(SOPORTE_GITHUB_ENABLED).toBe(false);
   });
 });

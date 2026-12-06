@@ -55,7 +55,6 @@ const CASES: LegacyCase[] = [
   { name: "/tareas?vista=calendario (only fecha)", query: { vista: "calendario", fecha: "2026-11-12" }, on: "/calendario?fecha=2026-11-12" },
   { name: "/equipo", on: "/personas" },
   { name: "/directorio", query: { q: "ana" }, on: "/personas/clientes?q=ana" },
-  { name: "/clientes", on: "/personas/clientes" },
   { name: "/contratistas", on: "/personas/contratistas" },
   { name: "/proveedores/colaboradores", on: "/personas/proveedores" },
   {

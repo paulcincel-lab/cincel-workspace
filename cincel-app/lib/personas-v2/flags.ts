@@ -5,4 +5,4 @@
  */
 
 /** The Personas overview and the worker profile of the slides. */
-export const PERSONAS_V2_ENABLED = false;
+export const PERSONAS_V2_ENABLED = true;

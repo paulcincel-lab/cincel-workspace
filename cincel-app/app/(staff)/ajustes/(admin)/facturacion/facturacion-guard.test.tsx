@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthenticatedUser } from "@/lib/auth/auth-service";
 import { testUser } from "@/tests/unit/fixtures/horario";
 
-vi.mock("@/lib/auth/permissions", () => ({
+vi.mock("@/lib/auth/permissions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth/permissions")>()),
   canViewBilling: (user: AuthenticatedUser | null) => user?.access === "Administrador",
   canManageAppearance: () => false,
   canManageGeneralSettings: () => false,
