@@ -549,3 +549,40 @@ export async function primaryPositionName(staffId: string): Promise<string | nul
 
 export const staffSearchCondition = (term: string) =>
   sql`${staff.name} ilike ${"%" + term.trim() + "%"}`;
+
+/**
+ * Sets the person's tipo de contrato (Talentos v2, Información laboral) and logs
+ * the change in their bitácora. Creates the profile row when the person has none.
+ */
+export async function setStaffContractType(input: {
+  staffId: string;
+  contractType: (typeof staffProfiles.$inferInsert)["contractType"];
+  actorId: string;
+}): Promise<{ staffId: string }> {
+  return db.transaction(async (tx) => {
+    const [person] = await tx.select({ id: staff.id }).from(staff).where(eq(staff.id, input.staffId)).limit(1);
+    if (!person) throw new Error("NOT_FOUND: persona");
+    const [current] = await tx
+      .select({ contractType: staffProfiles.contractType })
+      .from(staffProfiles)
+      .where(eq(staffProfiles.staffId, input.staffId))
+      .limit(1);
+    const contractType = input.contractType ?? null;
+    await tx
+      .insert(staffProfiles)
+      .values({ staffId: input.staffId, contractType })
+      .onConflictDoUpdate({ target: staffProfiles.staffId, set: { contractType, updatedAt: new Date() } });
+    await recordChanges(
+      {
+        entity: "staff",
+        entityId: input.staffId,
+        actorId: input.actorId,
+        before: { contractType: current?.contractType ?? null },
+        after: { contractType },
+        fields: ["contractType"],
+      },
+      tx
+    );
+    return { staffId: input.staffId };
+  });
+}

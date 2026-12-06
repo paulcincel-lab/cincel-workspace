@@ -9,13 +9,12 @@ import { requireCapabilityUser } from "@/lib/auth/session";
 import { FLOW_ERROR, flowError } from "@/lib/project-flow/errors";
 import * as benefitsRepository from "@/lib/repositories/benefits-repository";
 import * as performanceReviewsRepository from "@/lib/repositories/performance-reviews-repository";
+import { setStaffContractType } from "@/lib/repositories/staff-repository";
 import { addStaffSkill, removeStaffSkill, reorderStaffSkills } from "@/lib/repositories/staff-skills-repository";
 import { resolveReviewAccess } from "@/lib/talentos-v2/reviews";
-import { notImplementedResult } from "@/lib/stubs";
 import { parseInput } from "@/lib/validation/project-flow";
 import type { ActionResult } from "@/lib/types/schedule";
 import type { Benefit, PerformanceReview, PersonaSkill } from "@/lib/types/talentos-v2";
-import type { UpdatePersonaLaboralInputSchema } from "@/lib/validation/talentos-v2";
 import {
   AddPersonaSkillInputSchema,
   BenefitDraftSchema,
@@ -26,6 +25,7 @@ import {
   SetPersonaBenefitsInputSchema,
   UpdateBenefitInputSchema,
   UpdatePerformanceReviewInputSchema,
+  UpdatePersonaLaboralInputSchema,
 } from "@/lib/validation/talentos-v2";
 
 /**
@@ -41,7 +41,12 @@ import {
 export async function updatePersonaLaboralAction(
   input: z.input<typeof UpdatePersonaLaboralInputSchema>,
 ): Promise<ActionResult<{ staffId: string }>> {
-  return notImplementedResult(input);
+  return toActionResult(async () => {
+    const parsed = parseInput(UpdatePersonaLaboralInputSchema, input);
+    const user = await requireCapabilityUser();
+    if (!canManagePeople(user)) throw flowError(FLOW_ERROR.FORBIDDEN);
+    return setStaffContractType({ ...parsed, actorId: user.member.id });
+  });
 }
 
 /** The viewer of a habilidad write: the person or `canManagePeople`, else FORBIDDEN. */

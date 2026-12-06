@@ -16,18 +16,18 @@ function hrefs() {
 }
 
 describe("PersonasTabs", () => {
-  it("renders the four tabs as links with their counts and marks the active one", () => {
-    render(<PersonasTabs active="clientes" counts={counts} />);
+  it("renders the three tabs as links with their counts and marks the active one (Clientes has its own area)", () => {
+    render(<PersonasTabs active="contratistas" counts={counts} />);
     const links = screen.getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["Equipo12", "Clientes30", "Contratistas4", "Proveedores9"]);
-    expect(screen.getByRole("link", { name: /Clientes/ }).getAttribute("aria-current")).toBe("page");
+    expect(links.map((l) => l.textContent)).toEqual(["Equipo12", "Contratistas4", "Proveedores9"]);
+    expect(screen.getByRole("link", { name: /Contratistas/ }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: /Equipo/ }).getAttribute("aria-current")).toBeNull();
-    expect(hrefs()).toEqual(["/personas", "/personas/clientes", "/personas/contratistas", "/personas/proveedores"]);
+    expect(hrefs()).toEqual(["/personas", "/personas/contratistas", "/personas/proveedores"]);
   });
 
   it("renders the tabs without badges while the counts load", () => {
     render(<PersonasTabs active="equipo" counts={undefined} />);
-    expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual(["Equipo", "Clientes", "Contratistas", "Proveedores"]);
+    expect(screen.getAllByRole("link").map((l) => l.textContent)).toEqual(["Equipo", "Contratistas", "Proveedores"]);
   });
 
   it.each<PresentationStyle>(["visual", "esencial", "analitico"])(
@@ -40,7 +40,6 @@ describe("PersonasTabs", () => {
       );
       expect(hrefs()).toEqual([
         `/personas?estilo=${style}`,
-        `/personas/clientes?estilo=${style}`,
         `/personas/contratistas?estilo=${style}`,
         `/personas/proveedores?estilo=${style}`,
       ]);

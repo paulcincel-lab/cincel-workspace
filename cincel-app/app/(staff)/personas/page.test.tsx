@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   user: { member: { id: "s-viewer" }, email: "", access: "Colaborador" },
   loadPersonasEquipo: vi.fn(),
   loadPersonasCounts: vi.fn(),
+  loadPersonasOverview: vi.fn(),
   client: null as unknown,
 }));
 
@@ -27,9 +28,11 @@ vi.mock("@/lib/query/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/query/server")>()),
   getQueryClient: () => m.client,
 }));
+vi.mock("@/lib/loaders/talentos-v2", () => ({ loadPersonasOverview: m.loadPersonasOverview }));
 vi.mock("@/components/personas/EquipoView", () => ({ PersonasEquipoScreen: () => null }));
+vi.mock("@/components/talentos/PersonasOverviewView", () => ({ PersonasOverviewView: () => null }));
 
-import { PersonasEquipoScreen } from "@/components/personas/EquipoView";
+import { PersonasOverviewView } from "@/components/talentos/PersonasOverviewView";
 import { Hydrate } from "@/lib/query/hydrate";
 import { qk } from "@/lib/query/keys";
 import { createTestQueryClient } from "@/lib/query/test-utils";
@@ -52,6 +55,7 @@ beforeEach(() => {
   m.client = createTestQueryClient();
   m.loadPersonasEquipo.mockReset().mockResolvedValue(EQUIPO);
   m.loadPersonasCounts.mockReset().mockResolvedValue(COUNTS);
+  m.loadPersonasOverview.mockReset().mockResolvedValue({ kpis: [], people: [] });
 });
 
 describe("/personas", () => {
@@ -61,10 +65,11 @@ describe("/personas", () => {
     expect(m.loadPersonasEquipo).not.toHaveBeenCalled();
   });
 
-  it("prefetches personas.equipo and personas.counts for the viewer and renders the screen under Hydrate", async () => {
+  it("prefetches personas.equipo, personas.counts and the overview, and renders the Personas overview under Hydrate", async () => {
     const element = (await run()) as ReactElement<{ children: ReactElement }>;
     expect(element.type).toBe(Hydrate);
-    expect(element.props.children.type).toBe(PersonasEquipoScreen);
+    expect(element.props.children.type).toBe(PersonasOverviewView);
+    expect(m.loadPersonasOverview).toHaveBeenCalledWith(m.user, expect.any(Object));
     expect(m.loadPersonasEquipo).toHaveBeenCalledWith(m.user);
     expect(client().getQueryData(qk.personas.equipo())).toEqual(EQUIPO);
     expect(client().getQueryData(qk.personas.counts())).toEqual(COUNTS);

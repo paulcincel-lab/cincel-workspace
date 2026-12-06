@@ -5,4 +5,4 @@
  */
 
 /** Clientes as its own area (`/clientes`), the client page, Potenciales and Archivados. */
-export const CLIENTES_V2_ENABLED = false;
+export const CLIENTES_V2_ENABLED = true;

@@ -4,7 +4,7 @@
  * its entries. Client-safe.
  */
 export const IMPLEMENTED = {
-  updatePersonaLaboralAction: false,
+  updatePersonaLaboralAction: true,
   addPersonaSkillAction: true,
   removePersonaSkillAction: true,
   reorderPersonaSkillsAction: true,

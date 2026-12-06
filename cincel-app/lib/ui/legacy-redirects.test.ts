@@ -13,7 +13,6 @@ describe("legacyRedirectTarget (FE §2.2)", () => {
     ["/actividades/diseno", "/tareas?estilo=analitico&etapa=diseno"],
     ["/equipo", "/personas"],
     ["/directorio", "/personas/clientes"],
-    ["/clientes", "/personas/clientes"],
     ["/contratistas", "/personas/contratistas"],
     ["/proveedores/colaboradores", "/personas/proveedores"],
     ["/proveedores/contratistas", "/personas/proveedores"],
