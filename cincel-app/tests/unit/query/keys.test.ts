@@ -85,8 +85,22 @@ function shapes() {
     "personas.contacts": qk.personas.contacts("clientes", null),
     "personas.detail": qk.personas.detail("s1"),
     "personas.positions": qk.personas.positions(),
+    "personas.overview": qk.personas.overview({ q: "", area: null, estado: "todos" }),
+    "personas.perfil": qk.personas.perfil("s1"),
+    "personas.skills": qk.personas.skills("s1"),
+    "personas.experiencia": qk.personas.experiencia("s1"),
+    "personas.analisis": qk.personas.analisis("s1"),
+    "personas.bienestar": qk.personas.bienestar("s1"),
+    "personas.beneficios": qk.personas.beneficios(),
+    "personas.reviews": qk.personas.reviews("s1"),
     "contacts.detail": qk.contacts.detail("c1"),
     "contacts.history": qk.contacts.history("c1"),
+    "clientes.all": qk.clientes.all,
+    "clientes.list": qk.clientes.list({ q: "", estado: null, tipo: null, giro: null, orderBy: "name", orderDir: "asc" }),
+    "clientes.potenciales": qk.clientes.potenciales({ q: "", tipoProyecto: null, estado: null }),
+    "clientes.archivados": qk.clientes.archivados({ q: "", giro: null }),
+    "clientes.ficha": qk.clientes.ficha("c1"),
+    "clientes.notas": qk.clientes.notas("c1"),
     "biblioteca.links": qk.biblioteca.links(null),
     "vacations.absences": qk.vacations.absences("2026-11"),
     "vacations.pending": qk.vacations.pending(),
@@ -207,5 +221,7 @@ describe("qk", () => {
     expect(qk.me.gmail.thread("t1").slice(0, 2)).toEqual(qk.me.gmail.all);
     expect(qk.me.weekHours("2026-11-02").slice(0, 2)).toEqual(qk.me.weekHours());
     expect(qk.contacts.history("c1").slice(0, 2)).toEqual(qk.contacts.detail("c1"));
+    expect(qk.clientes.notas("c1").slice(0, 3)).toEqual(qk.clientes.ficha("c1"));
+    expect(qk.personas.skills("s1").slice(0, 3)).toEqual(qk.personas.perfil("s1"));
   });
 });

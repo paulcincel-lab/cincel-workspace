@@ -8,6 +8,7 @@ import {
   integer,
   primaryKey,
   text,
+  timestamp,
   unique,
   uniqueIndex,
   uuid,
@@ -38,6 +39,13 @@ export const contacts = core.table(
     location: text("location"),
     acquisitionChannel: text("acquisition_channel"),
     notes: text("notes"),
+    /** Clientes v2 (D5): razón social. */
+    legalName: text("legal_name"),
+    /** Clientes v2 (D5): giro. */
+    industry: text("industry"),
+    /** Clientes v2 (D4): archived clients leave lists, KPIs and pickers; null = not archived. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    archivedBy: uuid("archived_by").references(() => staff.id, { onDelete: "set null" }),
     ...stamps,
     ...soft,
   },
@@ -51,6 +59,28 @@ export const contacts = core.table(
     // Workspace search compares the folded name (lib/search/search.ts).
     index("idx_contacts_name_folded_trgm").using("gin", foldedTrgm(t.name)),
     index("idx_contacts_type").on(t.type),
+    // Clientes v2: the active and archived sections of a type.
+    index("idx_contacts_type_archived").on(t.type, t.archivedAt).where(sql`${t.deletedAt} is null`),
+  ]
+);
+
+/** Clientes v2 (D9): the follow-up log of a client; today's `contacts.notes` is migrated as the first note. */
+export const clientNotes = core.table(
+  "client_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id, { onDelete: "cascade" }),
+    /** Null for the note migrated from `contacts.notes`. */
+    authorId: uuid("author_id").references(() => staff.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    ...soft,
+  },
+  (t) => [
+    check("client_notes_body_len_check", sql`char_length(${t.body}) between 1 and 1000`),
+    index("idx_client_notes_contact").on(t.contactId, t.createdAt.desc()).where(sql`${t.deletedAt} is null`),
   ]
 );
 

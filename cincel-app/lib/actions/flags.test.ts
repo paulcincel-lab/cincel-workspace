@@ -111,6 +111,29 @@ const REDESIGN_ACTIONS: Record<string, readonly string[]> = {
     "promoteProspectAction",
   ],
   "project-photos": ["uploadObraPhotoAction"],
+  // Clientes v2 and Talentos v2 (#1267, #1278)
+  clientes: [
+    "createClienteAction",
+    "updateClienteAction",
+    "archiveClientAction",
+    "restoreClientAction",
+    "convertPotencialAction",
+    "addClienteNotaAction",
+    "updateClienteNotaAction",
+    "deleteClienteNotaAction",
+  ],
+  talentos: [
+    "updatePersonaLaboralAction",
+    "addPersonaSkillAction",
+    "removePersonaSkillAction",
+    "reorderPersonaSkillsAction",
+    "createBenefitAction",
+    "updateBenefitAction",
+    "setPersonaBenefitsAction",
+    "createPerformanceReviewAction",
+    "updatePerformanceReviewAction",
+    "deletePerformanceReviewAction",
+  ],
 };
 
 /** Existing actions files extended by the redesign: their flags list only the redesign actions. */
@@ -130,8 +153,8 @@ function exportedNames(mod: Module): string[] {
 }
 
 describe("redesign action flags", () => {
-  it("lists the 80 actions of the contract", () => {
-    expect(Object.values(REDESIGN_ACTIONS).flat()).toHaveLength(80);
+  it("lists the 98 actions of the contract", () => {
+    expect(Object.values(REDESIGN_ACTIONS).flat()).toHaveLength(98);
   });
 
   for (const [domain, names] of Object.entries(REDESIGN_ACTIONS)) {

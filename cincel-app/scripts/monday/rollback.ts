@@ -384,6 +384,13 @@ export const POINTER_CHECKS: readonly PointerCheck[] = [
     owner: null,
   },
   {
+    table: "client_notes",
+    column: "contact_id",
+    target: "contact",
+    idSql: "c.id",
+    owner: null,
+  },
+  {
     table: "portal_users",
     column: "contact_id",
     target: "contact",
