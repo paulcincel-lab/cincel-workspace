@@ -6,13 +6,11 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { addClienteNotaAction, archiveClientAction, createClienteAction } from "@/lib/actions/clientes-actions";
 import type { AuthenticatedUser, TeamMember } from "@/lib/auth/auth-service";
 import { canManagePeople } from "@/lib/auth/permissions";
 import { PERMISSIONS_MODULES_REGISTRY } from "@/lib/auth/permissionsRegistry";
 import { CLIENTES_V2_ENABLED } from "@/lib/clientes-v2/flags";
 import { SYSTEM_ACCESS_ROLES, type SystemAccessRole } from "@/lib/data/roles";
-import { loadArchivados, loadClienteFicha, loadClienteNotas, loadClientes, loadPotenciales } from "@/lib/loaders/clientes-v2";
 import { PERSONAS_V2_ENABLED } from "@/lib/personas-v2/flags";
 import { SOPORTE_GITHUB_ENABLED } from "@/lib/soporte/flags";
 import { CLIENTE_ESTADO_LABEL, CLIENTES_SECTIONS } from "@/lib/types/clientes-v2";

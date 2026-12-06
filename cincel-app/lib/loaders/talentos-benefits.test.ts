@@ -11,7 +11,10 @@ const repo = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/db/client", () => ({ db: {} }));
-vi.mock("@/lib/auth/permissions", () => ({ canManagePeople: vi.fn(() => state.manage) }));
+vi.mock("@/lib/auth/permissions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth/permissions")>()),
+  canManagePeople: vi.fn(() => state.manage),
+}));
 vi.mock("@/lib/repositories/benefits-repository", () => repo);
 
 import { loadBeneficiosCatalog, loadPersonaBienestar } from "@/lib/loaders/talentos-v2";
