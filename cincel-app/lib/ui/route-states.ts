@@ -85,6 +85,8 @@ export function loadingVariantFor(pathname: string | null | undefined): LoadingV
     return PROJECT_TAB_VARIANTS[third] ?? "list";
   }
 
+  if (first === "clientes") return second ? "kpis" : "table";
+
   if (first === "personas") {
     if (!second) return "cards";
     if (PERSONAS_TABLE_TABS.has(second)) return "table";

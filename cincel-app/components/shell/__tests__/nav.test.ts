@@ -234,6 +234,13 @@ describe("nav-client helpers", () => {
     expect(activeNavKey(pathname, FULL_NAV)).toBe(key);
   });
 
+  it("lights Clientes on every /clientes/* route", () => {
+    const nav = { items: [navItem("proyectos"), navItem("clientes"), navItem("personas")], footer: [] };
+    expect(activeNavKey("/clientes", nav)).toBe("clientes");
+    expect(activeNavKey("/clientes/abc?tab=notas", nav)).toBe("clientes");
+    expect(activeNavKey("/personas/equipo", nav)).toBe("personas");
+  });
+
   it("returns null outside the nav and without a pathname", () => {
     expect(activeNavKey("/dashboard", FULL_NAV)).toBeNull();
     expect(activeNavKey("/inicios", FULL_NAV)).toBeNull();

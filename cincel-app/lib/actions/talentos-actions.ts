@@ -2,20 +2,27 @@
 
 import type { z } from "zod";
 
+import { toActionResult } from "@/lib/actions/action-result";
+import { canManagePeople } from "@/lib/auth/permissions";
+import { requireCapabilityUser } from "@/lib/auth/session";
+import { addStaffSkill, removeStaffSkill, reorderStaffSkills } from "@/lib/repositories/staff-skills-repository";
 import { notImplementedResult } from "@/lib/stubs";
+import { parseInput } from "@/lib/validation/project-flow";
 import type { ActionResult } from "@/lib/types/schedule";
 import type { Benefit, PerformanceReview, PersonaSkill } from "@/lib/types/talentos-v2";
 import type {
-  AddPersonaSkillInputSchema,
   BenefitDraftSchema,
   PerformanceReviewDraftSchema,
   PerformanceReviewIdInputSchema,
-  RemovePersonaSkillInputSchema,
-  ReorderPersonaSkillsInputSchema,
   SetPersonaBenefitsInputSchema,
   UpdateBenefitInputSchema,
   UpdatePerformanceReviewInputSchema,
   UpdatePersonaLaboralInputSchema,
+} from "@/lib/validation/talentos-v2";
+import {
+  AddPersonaSkillInputSchema,
+  RemovePersonaSkillInputSchema,
+  ReorderPersonaSkillsInputSchema,
 } from "@/lib/validation/talentos-v2";
 
 /**
@@ -34,19 +41,40 @@ export async function updatePersonaLaboralAction(
   return notImplementedResult(input);
 }
 
-/** Adds a habilidad; the person and `canManagePeople` (#1283, D17). */
+/** The viewer of a habilidad write: the person or `canManagePeople`, else FORBIDDEN. */
+async function skillsWriter(staffId: string) {
+  const user = await requireCapabilityUser();
+  if (user.member.id !== staffId && !canManagePeople(user)) throw new Error("FORBIDDEN: habilidades");
+  return user.member.id;
+}
+
+/** Adds a habilidad; the person and `canManagePeople` (#1283, D17). Errors: FORBIDDEN, INVALID, DUPLICATE. */
 export async function addPersonaSkillAction(input: z.input<typeof AddPersonaSkillInputSchema>): Promise<ActionResult<PersonaSkill>> {
-  return notImplementedResult(input);
+  return toActionResult(async () => {
+    const parsed = parseInput(AddPersonaSkillInputSchema, input);
+    const actorId = await skillsWriter(parsed.staffId);
+    return addStaffSkill({ ...parsed, actorId });
+  });
 }
 
+/** Removes a habilidad of the person (#1283). Errors: FORBIDDEN, NOT_FOUND. */
 export async function removePersonaSkillAction(input: z.input<typeof RemovePersonaSkillInputSchema>): Promise<ActionResult<{ skillId: string }>> {
-  return notImplementedResult(input);
+  return toActionResult(async () => {
+    const parsed = parseInput(RemovePersonaSkillInputSchema, input);
+    const actorId = await skillsWriter(parsed.staffId);
+    return removeStaffSkill({ ...parsed, actorId });
+  });
 }
 
+/** Saves the order of the habilidades (#1283). */
 export async function reorderPersonaSkillsAction(
   input: z.input<typeof ReorderPersonaSkillsInputSchema>,
 ): Promise<ActionResult<{ staffId: string }>> {
-  return notImplementedResult(input);
+  return toActionResult(async () => {
+    const parsed = parseInput(ReorderPersonaSkillsInputSchema, input);
+    await skillsWriter(parsed.staffId);
+    return reorderStaffSkills(parsed);
+  });
 }
 
 /** A prestación of the catalog in Ajustes › Prestaciones (#1286, D15). */

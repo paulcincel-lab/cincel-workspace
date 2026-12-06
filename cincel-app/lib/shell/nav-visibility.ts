@@ -14,6 +14,7 @@ export const NAV_ITEM_KEYS: readonly NavItemKey[] = [
   "tareas",
   "calendario",
   "proyectos",
+  "clientes",
   "personas",
   "biblioteca",
   "asistente",

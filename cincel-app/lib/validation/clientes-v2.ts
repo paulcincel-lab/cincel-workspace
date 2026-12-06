@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 
-import { CLIENT_NOTE_MAX } from "@/lib/types/clientes-v2";
+import { CLIENTE_CONTACTOS_MAX, CLIENT_NOTE_MAX } from "@/lib/types/clientes-v2";
 import { ProjectKindSchema, ProspectStageSchema } from "@/lib/validation/proyectos-v2";
 
 const uuid = z.string().uuid();
@@ -44,17 +44,30 @@ export const ArchivadosFiltersSchema = z.object({
 
 export const ClienteIdInputSchema = z.object({ id: uuid });
 
+const optionalEmail = optionalText(200).refine((v) => v === null || z.email().safeParse(v).success, "INVALID");
+
+/** One contact person of the form; the name is required. */
+export const ClienteContactoDraftSchema = z.object({
+  id: uuid.optional(),
+  name: z.string().trim().min(1).max(160),
+  role: optionalText(120),
+  email: optionalEmail,
+  phone: optionalText(40),
+  isPrimary: z.boolean().default(false),
+});
+
 /** Nuevo cliente / Editar cliente (D5). */
 export const ClienteDraftSchema = z.object({
   name: z.string().trim().min(1).max(160),
   kind: ClienteKindSchema,
   legalName: optionalText(200),
   industry: optionalText(120),
-  email: optionalText(200),
+  email: optionalEmail,
   phone: optionalText(40),
   website: optionalText(300),
   location: optionalText(300),
   acquisitionChannel: optionalText(120),
+  contacts: z.array(ClienteContactoDraftSchema).max(CLIENTE_CONTACTOS_MAX).optional(),
 });
 
 export const UpdateClienteInputSchema = z.object({ id: uuid, patch: ClienteDraftSchema.partial() });
@@ -68,6 +81,9 @@ export const PotencialDraftSchema = z.object({
   email: optionalText(200),
   estado: ProspectStageSchema,
 });
+
+/** Editar un potencial: any subset of the Registro rápido fields. */
+export const UpdatePotencialInputSchema = z.object({ id: uuid, patch: PotencialDraftSchema.partial() });
 
 /** Convertir en cliente: promote the prospect and create or link the client. */
 export const ConvertPotencialInputSchema = z.object({ id: uuid, clientId: uuid.nullable().optional() });

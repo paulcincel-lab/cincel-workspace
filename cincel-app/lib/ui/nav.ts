@@ -18,6 +18,7 @@ export type NavItemKey =
   | "tareas"
   | "calendario"
   | "proyectos"
+  | "clientes"
   | "personas"
   | "biblioteca"
   | "asistente"

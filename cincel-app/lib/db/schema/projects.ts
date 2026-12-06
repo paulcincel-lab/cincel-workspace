@@ -111,6 +111,10 @@ export const projects = core.table(
     promotedAt: timestamp("promoted_at", { withTimezone: true }),
     /** Set when the project is marked as terminado. */
     closedAt: timestamp("closed_at", { withTimezone: true }),
+    /** Clientes v2 (D2): the contact a potencial was registered with, until "Convertir en cliente" creates the client. */
+    prospectContactName: text("prospect_contact_name"),
+    prospectContactPhone: text("prospect_contact_phone"),
+    prospectContactEmail: text("prospect_contact_email"),
     /** Versions the cover thumbnail URL (plan P6). */
     coverUpdatedAt: timestamp("cover_updated_at", { withTimezone: true }),
     /** Drive id of the "Fotos de obra" subfolder of the internal folder, created on demand (plan P7). */

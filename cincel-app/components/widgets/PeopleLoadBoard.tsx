@@ -55,6 +55,11 @@ export type PeopleLoadBoardProps = {
   today?: string;
   /** Renders the skeleton of the layout instead of the data. */
   loading?: boolean;
+  /**
+   * "below": only "Personas por etapa" and the 4-week load, for the Personas
+   * overview (D10), which keeps them under its own cards. Default: the full board.
+   */
+  sections?: "full" | "below";
 };
 
 // ── Pure helpers (exported for tests) ───────────────────────────────────────
@@ -234,9 +239,25 @@ const LINK_CLASS =
 
 // ── Widget ──────────────────────────────────────────────────────────────────
 
-export function PeopleLoadBoard({ people, etapas, canAssign, actions, today, loading = false }: PeopleLoadBoardProps) {
+export function PeopleLoadBoard({
+  people,
+  etapas,
+  canAssign,
+  actions,
+  today,
+  loading = false,
+  sections = "full",
+}: PeopleLoadBoardProps) {
   if (loading) return <PeopleLoadBoardSkeleton />;
   const day = today ?? localIsoDate(new Date(), TIME_TRACKING_TIME_ZONE);
+  if (sections === "below") {
+    return (
+      <div className="flex min-w-0 flex-col gap-6">
+        <EtapaCard people={people} etapas={etapas} />
+        <LoadHeatmap people={people} today={day} />
+      </div>
+    );
+  }
   const summary = saturationSummary(people, day);
   return (
     <div className="flex min-w-0 flex-col gap-6">

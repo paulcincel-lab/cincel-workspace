@@ -99,6 +99,7 @@ function shapes() {
     "clientes.list": qk.clientes.list({ q: "", estado: null, tipo: null, giro: null, orderBy: "name", orderDir: "asc" }),
     "clientes.potenciales": qk.clientes.potenciales({ q: "", tipoProyecto: null, estado: null }),
     "clientes.archivados": qk.clientes.archivados({ q: "", giro: null }),
+    "clientes.archivePreview": qk.clientes.archivePreview("c1"),
     "clientes.ficha": qk.clientes.ficha("c1"),
     "clientes.notas": qk.clientes.notas("c1"),
     "biblioteca.links": qk.biblioteca.links(null),

@@ -5,9 +5,9 @@
  */
 export const IMPLEMENTED = {
   updatePersonaLaboralAction: false,
-  addPersonaSkillAction: false,
-  removePersonaSkillAction: false,
-  reorderPersonaSkillsAction: false,
+  addPersonaSkillAction: true,
+  removePersonaSkillAction: true,
+  reorderPersonaSkillsAction: true,
   createBenefitAction: false,
   updateBenefitAction: false,
   setPersonaBenefitsAction: false,

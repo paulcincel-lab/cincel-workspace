@@ -2,6 +2,7 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 
 import {
   getArchivadosPage,
+  getClienteArchivePreview,
   getClienteFichaData,
   getClienteNotasData,
   getClientesPage,
@@ -11,6 +12,7 @@ import { STALE, qk } from "@/lib/query/keys";
 import type {
   ArchivadosFilters,
   ArchivadosPageData,
+  ClienteArchivePreview,
   ClienteFicha,
   ClienteNotasData,
   ClientesFilters,
@@ -51,6 +53,15 @@ export function clientesArchivadosOptions(f: ArchivadosFilters) {
     queryFn: () => getArchivadosPage(f),
     staleTime: STALE.screen,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Projects en curso of a client, read when the archive confirmation opens. */
+export function clienteArchivePreviewOptions(id: string) {
+  return queryOptions<ClienteArchivePreview>({
+    queryKey: qk.clientes.archivePreview(id),
+    queryFn: () => getClienteArchivePreview({ id }),
+    staleTime: 0,
   });
 }
 

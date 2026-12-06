@@ -10,6 +10,7 @@ import { SettingsSection } from "@/components/patterns/SettingsSection";
 import { Button } from "@/components/ui/shadcn/button";
 import { Switch } from "@/components/ui/shadcn/switch";
 import { setNavVisibilityAction } from "@/lib/actions/app-settings-actions";
+import { CLIENTES_V2_ENABLED } from "@/lib/clientes-v2/flags";
 import { mutationErrorText, runAction } from "@/lib/query/mutation";
 import { qk } from "@/lib/query/keys";
 import {
@@ -50,6 +51,8 @@ function buildRows(etapas: AjustesMenuClientProps["etapas"]): Row[] {
   ];
   for (const key of NAV_ITEM_KEYS) {
     if (key === NAV_LOCKED_KEY) continue;
+    // Clientes has its own menu item only once Clientes v2 is on.
+    if (key === "clientes" && !CLIENTES_V2_ENABLED) continue;
     rows.push({ key, label: NAV_LABELS[key], icon: NAV_ICONS[key], level: 0 });
     if (key === "tareas") rows.push({ key: NAV_TAREAS_SUBMENU_KEY, label: "Tareas por proyecto", level: 1 });
     if (key === "proyectos") rows.push({ key: NAV_PROYECTOS_SUBMENU_KEY, label: "Lista de proyectos", level: 1 });

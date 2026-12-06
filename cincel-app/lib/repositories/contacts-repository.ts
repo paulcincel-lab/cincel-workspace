@@ -96,11 +96,19 @@ const CONTACT_TRACKED_FIELDS = [
  * tabs ship only their own rows, Query Migration 6).
  */
 export async function listContacts(
-  options: { type?: ContactType; types?: readonly ContactType[]; providerSubtype?: ProviderSubtype; search?: string } = {}
+  options: {
+    type?: ContactType;
+    types?: readonly ContactType[];
+    providerSubtype?: ProviderSubtype;
+    search?: string;
+    /** Archived clients (Clientes v2, D4) leave lists and pickers unless asked for. */
+    includeArchived?: boolean;
+  } = {}
 ): Promise<ContactListItem[]> {
   const rows = await db.query.contacts.findMany({
     where: and(
       isNull(contacts.deletedAt),
+      options.includeArchived ? undefined : isNull(contacts.archivedAt),
       options.type ? eq(contacts.type, options.type) : undefined,
       options.types ? inArray(contacts.type, [...options.types]) : undefined,
       // Written as SQL with its own alias: inside the relational query every `contacts` / profile
@@ -135,7 +143,7 @@ export async function countByType(): Promise<{ cliente: number; socio: number; p
     })
     .from(contacts)
     .leftJoin(providerProfiles, eq(providerProfiles.contactId, contacts.id))
-    .where(isNull(contacts.deletedAt))
+    .where(and(isNull(contacts.deletedAt), isNull(contacts.archivedAt)))
     .groupBy(contacts.type);
   const out = { cliente: 0, socio: 0, proveedor: 0, contratista: 0 };
   for (const row of rows) {

@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { canViewTeamHours } from "@/lib/auth/permissions";
+import { CLIENTES_V2_ENABLED } from "@/lib/clientes-v2/flags";
 import { selectCurrentUser, useSessionStore } from "@/lib/stores/session-store";
 import { useStyle } from "@/components/shell/StyleProvider";
 import { Badge } from "@/components/ui/shadcn/badge";
@@ -42,7 +43,7 @@ export function PersonasTabs({ active, counts }: PersonasTabsProps) {
   const showUbicaciones = canViewTeamHours(useSessionStore(selectCurrentUser));
   return (
     <nav aria-label="Secciones de Personas" className="flex flex-wrap gap-1 border-b border-border pb-2">
-      {TABS.map((tab) => {
+      {TABS.filter((tab) => !(CLIENTES_V2_ENABLED && tab.key === "clientes")).map((tab) => {
         const current = tab.key === active;
         return (
           <Link

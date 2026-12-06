@@ -93,6 +93,8 @@ export function useMemberEditor({ authenticatedUser, onSaved }: UseMemberEditorA
       return [
         qk.personas.equipo(),
         qk.personas.counts(),
+        // Every `personas.overview(filters)` (Talentos v2).
+        qk.personas.overview({ q: "", area: null, estado: "todos" }).slice(0, 2),
         ...(id ? [qk.personas.detail(id)] : []),
         qk.catalog.staff(),
         // Every `catalog.assignableStaff(workflowId)` list.

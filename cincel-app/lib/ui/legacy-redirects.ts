@@ -11,6 +11,7 @@
  * own page, `/calendario`, keeping `fecha` and mapping `cal` to `vista`.
  */
 
+import { CLIENTES_V2_ENABLED } from "@/lib/clientes-v2/flags";
 import { ETAPA_PARAM, LEGACY_TRAMO_PARAM } from "@/lib/ui/etapa-param";
 
 /** What a Next.js page receives as `searchParams`, or a ready `URLSearchParams`. */
@@ -161,6 +162,8 @@ function targetFor(path: string): string | null {
  */
 export function legacyRedirectTarget(pathname: string, searchParams?: LegacySearchParams): string | null {
   const path = normalizePath(pathname);
+  // Clientes v2: `/clientes` is a real page now.
+  if (CLIENTES_V2_ENABLED && path === "/clientes") return null;
   if (path === "/tareas") return tareasVistaTarget(toEntries(searchParams));
   const target = targetFor(path);
   if (!target) return null;
