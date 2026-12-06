@@ -252,6 +252,14 @@ export const POINTER_CHECKS: readonly PointerCheck[] = [
     owner: null,
   },
   {
+    // Talentos v2: the client rating entered at closing; never imported, so it blocks.
+    table: "project_client_ratings",
+    column: "project_id",
+    target: "project",
+    idSql: "c.id",
+    owner: null,
+  },
+  {
     table: "project_members",
     column: "project_id",
     target: "project",

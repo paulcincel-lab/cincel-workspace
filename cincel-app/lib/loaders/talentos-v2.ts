@@ -5,7 +5,7 @@ import { and, eq, exists, inArray, isNull, or, sql } from "drizzle-orm";
 import type { AuthenticatedUser } from "@/lib/auth/auth-service";
 import { canManagePeople, resolveProjectsCapabilities, resolveTeamCapabilities } from "@/lib/auth/permissions";
 import { db } from "@/lib/db/client";
-import { projectMembers, projects, staffProfiles, staffSkills } from "@/lib/db/schema";
+import { projectMembers, projects, staff, staffAnalysis, staffProfiles, staffSkills } from "@/lib/db/schema";
 import { localIsoDate } from "@/lib/people/aggregates";
 import { getStaffPhotoUrl } from "@/lib/profile-photo/photo-url";
 import {
@@ -33,6 +33,10 @@ import { getVacationPolicy } from "@/lib/repositories/vacation-policy-repository
 import { loadPersonBalances } from "@/lib/vacations/person-balances";
 import { vacationsToday } from "@/lib/vacations/reads";
 import { countVacationDays } from "@/lib/vacations/working-days";
+import { analisisFromRow } from "@/lib/personas-v2/analisis-row";
+import { listBenefits, listStaffBenefits, staffExists } from "@/lib/repositories/benefits-repository";
+import * as performanceReviewsRepository from "@/lib/repositories/performance-reviews-repository";
+import { resolveReviewAccess } from "@/lib/talentos-v2/reviews";
 import type {
   BeneficiosCatalogData,
   PersonaAnalisis,
@@ -245,29 +249,42 @@ export async function loadPersonaExperiencia(user: AuthenticatedUser, input: { i
   );
 }
 
-/** `qk.personas.analisis(id)`: Análisis de Chavita; null for a viewer without access or without data (#1285). */
+/**
+ * `qk.personas.analisis(id)`: Análisis de Chavita (#1285, D14). Only for
+ * `canManagePeople`, the person's leader and the person; null for anyone else
+ * and while the nightly job has nothing for the person.
+ */
 export async function loadPersonaAnalisis(user: AuthenticatedUser, input: { id: string }): Promise<PersonaAnalisis | null> {
-  void user;
-  void input;
-  return null;
+  if (!(await canSeeAnalisis(user, input.id))) return null;
+  const [row] = await db.select().from(staffAnalysis).where(eq(staffAnalysis.staffId, input.id)).limit(1);
+  return row ? analisisFromRow(row) : null;
+}
+
+async function canSeeAnalisis(user: AuthenticatedUser, staffId: string): Promise<boolean> {
+  if (user.member.id === staffId || canManagePeople(user)) return true;
+  const [person] = await db.select({ leaderId: staff.leaderId }).from(staff).where(eq(staff.id, staffId)).limit(1);
+  return person?.leaderId === user.member.id;
 }
 
 /** `qk.personas.bienestar(id)`: the person's prestaciones and the catalog (#1286). */
 export async function loadPersonaBienestar(user: AuthenticatedUser, input: { id: string }): Promise<PersonaBienestarData> {
   void user;
-  void input;
-  return { assigned: [], catalog: [] };
+  if (!(await staffExists(input.id))) return { assigned: [], catalog: [] };
+  const [assigned, catalog] = await Promise.all([listStaffBenefits(input.id), listBenefits({ activeOnly: true })]);
+  return { assigned, catalog };
 }
 
 /** `qk.personas.beneficios()`: the catalog of Ajustes › Prestaciones (#1286). */
 export async function loadBeneficiosCatalog(user: AuthenticatedUser): Promise<BeneficiosCatalogData> {
-  void user;
-  return { benefits: [] };
+  if (!canManagePeople(user)) throw new Error("FORBIDDEN");
+  return { benefits: await listBenefits() };
 }
 
 /** `qk.personas.reviews(id)`: the person's evaluaciones, newest first; empty without access (#1287). */
 export async function loadPersonaReviews(user: AuthenticatedUser, input: { id: string }): Promise<PersonaReviewsData> {
-  void user;
-  void input;
-  return { reviews: [], canWrite: false };
+  const viewerId = user.member.id;
+  const isLeader = await performanceReviewsRepository.isLeaderOf(viewerId, input.id);
+  const access = resolveReviewAccess({ canManagePeople: canManagePeople(user), isLeader, isSelf: viewerId === input.id });
+  if (!access.canRead) return { reviews: [], canWrite: false };
+  return { reviews: await performanceReviewsRepository.listReviews(input.id), canWrite: access.canWrite };
 }

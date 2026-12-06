@@ -3,26 +3,29 @@
 import type { z } from "zod";
 
 import { toActionResult } from "@/lib/actions/action-result";
+import type { AuthenticatedUser } from "@/lib/auth/auth-service";
 import { canManagePeople } from "@/lib/auth/permissions";
 import { requireCapabilityUser } from "@/lib/auth/session";
+import { FLOW_ERROR, flowError } from "@/lib/project-flow/errors";
+import * as benefitsRepository from "@/lib/repositories/benefits-repository";
+import * as performanceReviewsRepository from "@/lib/repositories/performance-reviews-repository";
 import { addStaffSkill, removeStaffSkill, reorderStaffSkills } from "@/lib/repositories/staff-skills-repository";
+import { resolveReviewAccess } from "@/lib/talentos-v2/reviews";
 import { notImplementedResult } from "@/lib/stubs";
 import { parseInput } from "@/lib/validation/project-flow";
 import type { ActionResult } from "@/lib/types/schedule";
 import type { Benefit, PerformanceReview, PersonaSkill } from "@/lib/types/talentos-v2";
-import type {
+import type { UpdatePersonaLaboralInputSchema } from "@/lib/validation/talentos-v2";
+import {
+  AddPersonaSkillInputSchema,
   BenefitDraftSchema,
   PerformanceReviewDraftSchema,
   PerformanceReviewIdInputSchema,
+  RemovePersonaSkillInputSchema,
+  ReorderPersonaSkillsInputSchema,
   SetPersonaBenefitsInputSchema,
   UpdateBenefitInputSchema,
   UpdatePerformanceReviewInputSchema,
-  UpdatePersonaLaboralInputSchema,
-} from "@/lib/validation/talentos-v2";
-import {
-  AddPersonaSkillInputSchema,
-  RemovePersonaSkillInputSchema,
-  ReorderPersonaSkillsInputSchema,
 } from "@/lib/validation/talentos-v2";
 
 /**
@@ -77,37 +80,84 @@ export async function reorderPersonaSkillsAction(
   });
 }
 
+/** The prestaciones writes need `canManagePeople`: FORBIDDEN otherwise. */
+async function requirePeopleManager(): Promise<AuthenticatedUser> {
+  const user = await requireCapabilityUser();
+  if (!canManagePeople(user)) throw flowError("FORBIDDEN");
+  return user;
+}
+
 /** A prestación of the catalog in Ajustes › Prestaciones (#1286, D15). */
 export async function createBenefitAction(input: z.input<typeof BenefitDraftSchema>): Promise<ActionResult<Benefit>> {
-  return notImplementedResult(input);
+  return toActionResult(async () => {
+    await requirePeopleManager();
+    return benefitsRepository.createBenefit(parseInput(BenefitDraftSchema, input));
+  });
 }
 
 /** Edits, archives (`active: false`) or reorders a prestación (#1286). */
 export async function updateBenefitAction(input: z.input<typeof UpdateBenefitInputSchema>): Promise<ActionResult<Benefit>> {
-  return notImplementedResult(input);
+  return toActionResult(async () => {
+    await requirePeopleManager();
+    const parsed = parseInput(UpdateBenefitInputSchema, input);
+    return benefitsRepository.updateBenefit(parsed.id, parsed.patch);
+  });
 }
 
 /** Replaces the prestaciones of a person (#1286). */
 export async function setPersonaBenefitsAction(input: z.input<typeof SetPersonaBenefitsInputSchema>): Promise<ActionResult<{ staffId: string }>> {
-  return notImplementedResult(input);
+  return toActionResult(async () => {
+    const user = await requirePeopleManager();
+    const parsed = parseInput(SetPersonaBenefitsInputSchema, input);
+    await benefitsRepository.setStaffBenefits(parsed.staffId, parsed.benefitIds, user.member.id);
+    return { staffId: parsed.staffId };
+  });
 }
 
 /** Creates an evaluación; `canManagePeople` or the person's leader (#1287, D16). */
 export async function createPerformanceReviewAction(
   input: z.input<typeof PerformanceReviewDraftSchema>,
 ): Promise<ActionResult<PerformanceReview>> {
-  return notImplementedResult(input);
+  return toActionResult(async () => {
+    const draft = parseInput(PerformanceReviewDraftSchema, input);
+    const user = await requireReviewWriter(draft.staffId);
+    return performanceReviewsRepository.createReview(draft, user.member.id);
+  });
 }
 
+/** Edits period, date, score or retroalimentación; same access as create. */
 export async function updatePerformanceReviewAction(
   input: z.input<typeof UpdatePerformanceReviewInputSchema>,
 ): Promise<ActionResult<PerformanceReview>> {
-  return notImplementedResult(input);
+  return toActionResult(async () => {
+    const { id, patch } = parseInput(UpdatePerformanceReviewInputSchema, input);
+    const existing = await performanceReviewsRepository.getReview(id);
+    if (!existing) throw flowError(FLOW_ERROR.NOT_FOUND, "review");
+    const user = await requireReviewWriter(existing.staffId);
+    return performanceReviewsRepository.updateReview(id, patch, user.member.id);
+  });
 }
 
 /** Soft delete (#1287). */
 export async function deletePerformanceReviewAction(
   input: z.input<typeof PerformanceReviewIdInputSchema>,
 ): Promise<ActionResult<{ id: string }>> {
-  return notImplementedResult(input);
+  return toActionResult(async () => {
+    const { id } = parseInput(PerformanceReviewIdInputSchema, input);
+    const existing = await performanceReviewsRepository.getReview(id);
+    if (!existing) throw flowError(FLOW_ERROR.NOT_FOUND, "review");
+    const user = await requireReviewWriter(existing.staffId);
+    const { id: deletedId } = await performanceReviewsRepository.softDeleteReview(id, user.member.id);
+    return { id: deletedId };
+  });
+}
+
+/** `canManagePeople` or the leader of `staffId`; FORBIDDEN otherwise (D16). */
+async function requireReviewWriter(staffId: string): Promise<AuthenticatedUser> {
+  const user = await requireCapabilityUser();
+  const isLeader = await performanceReviewsRepository.isLeaderOf(user.member.id, staffId);
+  if (!resolveReviewAccess({ canManagePeople: canManagePeople(user), isLeader, isSelf: false }).canWrite) {
+    throw flowError(FLOW_ERROR.FORBIDDEN, "evaluaciones");
+  }
+  return user;
 }
