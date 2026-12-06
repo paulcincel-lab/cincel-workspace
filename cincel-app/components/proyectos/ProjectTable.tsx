@@ -31,6 +31,8 @@ export type ProjectTableProps<Row> = {
   rowActions?(row: Row): TableRowAction[];
   /** Paused rows read dimmed. */
   isRowMuted?(row: Row): boolean;
+  /** A click on the row (outside its links, buttons and menu), e.g. to open the record. The row's own link stays the keyboard path. */
+  onRowClick?(row: Row): void;
 };
 
 /**
@@ -46,6 +48,7 @@ export function ProjectTable<Row>({
   getRowLabel,
   rowActions,
   isRowMuted,
+  onRowClick,
 }: ProjectTableProps<Row>): ReactNode {
   return (
     <div data-slot="project-table" className="overflow-hidden rounded-lg border bg-card shadow-[var(--shadow-card)]">
@@ -67,7 +70,19 @@ export function ProjectTable<Row>({
         </TableHeader>
         <TableBody>
           {rows.map((row) => (
-            <TableRow key={getRowId(row)} data-row={getRowId(row)} className={cn("group/row", isRowMuted?.(row) && "opacity-60")}>
+            <TableRow
+              key={getRowId(row)}
+              data-row={getRowId(row)}
+              className={cn("group/row", isRowMuted?.(row) && "opacity-60", onRowClick && "cursor-pointer")}
+              onClick={
+                onRowClick
+                  ? (event) => {
+                      if ((event.target as Element).closest("a, button, [role='menuitem']")) return;
+                      onRowClick(row);
+                    }
+                  : undefined
+              }
+            >
               {columns.map((column) => (
                 <TableCell key={column.key} className={column.className}>
                   {column.cell(row)}

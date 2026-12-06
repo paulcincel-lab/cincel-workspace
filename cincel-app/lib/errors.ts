@@ -43,7 +43,7 @@ export type ActionErrorContext = {
   /** Redesign context (same as passing the name directly). */
   area?: ErrorContextName;
   /** `NAME_TAKEN`: which kind of name collided. */
-  entity?: "project" | "phase" | "position" | "space" | "template";
+  entity?: "project" | "phase" | "position" | "space" | "template" | "cliente";
   /** `INVALID`: "status" for the "Cuenta como completada" rule; anything else is generic. */
   invalid?: "status" | "other";
   /** `TOUCHED`: the etapa name. */
@@ -57,6 +57,7 @@ const NAME_TAKEN_COPY: Record<NonNullable<ActionErrorContext["entity"]>, (ctx: A
   phase: () => "Ya existe una fase con ese nombre.",
   position: () => "Ya existe un puesto con ese nombre.",
   space: () => "Ya existe un espacio con ese nombre.",
+  cliente: () => "Ya existe un cliente con ese nombre.",
   template: (ctx) => `Ya existe una tarea de plantilla con ese nombre en ${ctx.phaseName ?? "esta fase"}.`,
 };
 

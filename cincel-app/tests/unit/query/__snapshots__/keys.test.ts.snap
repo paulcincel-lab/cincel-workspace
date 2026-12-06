@@ -194,6 +194,11 @@ exports[`qk > builds every key shape 1`] = `
       "q": "",
     },
   ],
+  "clientes.archivePreview": [
+    "clientes",
+    "archive-preview",
+    "c1",
+  ],
   "clientes.ficha": [
     "clientes",
     "ficha",
@@ -1027,6 +1032,7 @@ exports[`qk > covers every key of the factory 1`] = `
   "clientes.list",
   "clientes.potenciales",
   "clientes.archivados",
+  "clientes.archivePreview",
   "clientes.ficha",
   "clientes.notas",
   "biblioteca.links",

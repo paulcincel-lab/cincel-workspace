@@ -27,6 +27,7 @@ const HREFS: Record<NavItemKey, string> = {
   tareas: "/tareas",
   calendario: "/calendario",
   proyectos: "/proyectos",
+  clientes: "/clientes",
   personas: "/personas",
   biblioteca: "/biblioteca",
   asistente: "/asistente",

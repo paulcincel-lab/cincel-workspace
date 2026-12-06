@@ -175,6 +175,9 @@ export type ArchivadoRow = {
   coverUrl: string | null;
 };
 
+/** What the archive confirmation says: projects en curso stay as they are. */
+export type ClienteArchivePreview = { inProgress: number };
+
 export type ArchivadosPageData = {
   rows: ArchivadoRow[];
   giros: string[];
@@ -269,6 +272,21 @@ export type ClienteNotasData = { notes: ClienteNota[] };
 
 // ── Writes ──────────────────────────────────────────────────────────────────
 
+/** A contact person of the Nuevo / Editar cliente form (`contact_people`). */
+export type ClienteContactoDraft = {
+  /** Set for a person that already exists; left out for a new one. */
+  id?: string;
+  name: string;
+  /** Puesto. */
+  role: string | null;
+  email: string | null;
+  phone: string | null;
+  isPrimary: boolean;
+};
+
+/** Most contact people one form saves. */
+export const CLIENTE_CONTACTOS_MAX = 20;
+
 /** Nuevo cliente and Editar cliente (D5). */
 export type ClienteDraft = {
   name: string;
@@ -280,4 +298,6 @@ export type ClienteDraft = {
   website: string | null;
   location: string | null;
   acquisitionChannel: string | null;
+  /** The full contact list; when present it replaces the client's contacts. */
+  contacts?: ClienteContactoDraft[];
 };

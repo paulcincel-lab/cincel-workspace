@@ -56,6 +56,7 @@ The owner confirms or changes these; issues marked `question` wait for D2, D3, D
 ## Data model (one migration per area, additive and nullable)
 
 - **Clientes (#1267):** `contacts.legal_name`, `contacts.industry`, `contacts.archived_at`, `contacts.archived_by`; `client_notes`; `prospect_stage` values only after D2.
+- **Potenciales (#1271):** `projects.prospect_contact_name`, `prospect_contact_phone`, `prospect_contact_email` (migration `0049`): the contact a potencial is registered with, until "Convertir en cliente" creates or links the client.
 - **Talentos (#1278):** `staff_profiles.contract_type`; `staff_skills`; `benefits` and `staff_benefits`; `performance_reviews`; `project_client_ratings` only after D14.
 
 ## Phase 0 contracts (#1267, #1278)
@@ -118,3 +119,12 @@ Labels `clientes-v2` and `talentos-v2`.
 - Spanish sentence case; dates with the app formatter, the workspace time zone and the year; es-MX numbers.
 - axe clean in light and dark; 390 px with no horizontal page scroll.
 - `check-data-patterns`, Vitest, typecheck and lint green; no route over its budget in `docs/perf/route-budgets.md`.
+
+## Ficha de cliente data (#1274)
+
+`loadClienteFicha` (`lib/loaders/clientes-v2.ts`) reads the client, its contactos, its projects (without prospects or cancelled ones) and the latest 3 notes with their total in four statements, plus one for the authors' photos; the Drive listing is cached 5 minutes. The rules live in `lib/clientes-v2/ficha.ts` and `lib/clientes-v2/documentos.ts`.
+
+- **D3 estado:** "Activo" when a project is en curso or there is none; otherwise the state of the latest project (by start date) en pausa or terminado.
+- **D6 cover:** the cover route of the latest project that has a cover; else initials.
+- **D7 nivel de relación (0 to 100):** up to 50 points from proyectos realizados (5 or more is the maximum), up to 20 from proyectos en curso (2 or more), up to 30 from how recent the last project is (all of it while one is en curso, none after 24 months since its closing, end or start date). A client without projects is 0.
+- **D8 documentos:** read-only files (no folders or shortcuts) of each project's "02 Cliente" folder through the service account, newest first, at most 100; `null` when Drive is not configured or every folder failed.

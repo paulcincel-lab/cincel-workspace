@@ -14,7 +14,10 @@ const m = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({ notFound: m.notFound }));
 vi.mock("@/lib/auth/session", () => ({ requireCapabilityUser: vi.fn(async () => m.user) }));
-vi.mock("@/lib/auth/permissions", () => ({ resolveTeamCapabilities: () => ({ canViewTeam: m.canViewTeam }) }));
+vi.mock("@/lib/auth/permissions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth/permissions")>()),
+  resolveTeamCapabilities: () => ({ canViewTeam: m.canViewTeam }),
+}));
 vi.mock("@/lib/loaders/personas", () => ({
   loadPersonasEquipo: m.loadPersonasEquipo,
   loadPersonasCounts: m.loadPersonasCounts,

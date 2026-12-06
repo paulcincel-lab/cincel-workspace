@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { requireCapabilityUser } from "@/lib/auth/session";
 import {
   loadArchivados,
+  loadClienteArchivePreview,
   loadClienteFicha,
   loadClienteNotas,
   loadClientes,
@@ -12,6 +13,7 @@ import {
 } from "@/lib/loaders/clientes-v2";
 import type {
   ArchivadosPageData,
+  ClienteArchivePreview,
   ClienteFicha,
   ClienteNotasData,
   ClientesPageData,
@@ -48,6 +50,12 @@ export async function getPotencialesPage(input: z.input<typeof PotencialesFilter
 export async function getArchivadosPage(input: z.input<typeof ArchivadosFiltersSchema>): Promise<ArchivadosPageData> {
   const parsed = parseInput(ArchivadosFiltersSchema, input);
   return loadArchivados(await requireCapabilityUser(), parsed);
+}
+
+/** `qk.clientes.archivePreview(id)`. */
+export async function getClienteArchivePreview(input: z.input<typeof ClienteIdInputSchema>): Promise<ClienteArchivePreview> {
+  const parsed = parseInput(ClienteIdInputSchema, input);
+  return loadClienteArchivePreview(await requireCapabilityUser(), parsed);
 }
 
 /** `qk.clientes.ficha(id)`. */

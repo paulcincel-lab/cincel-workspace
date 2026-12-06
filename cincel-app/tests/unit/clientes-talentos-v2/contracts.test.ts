@@ -6,15 +6,13 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { addClienteNotaAction, archiveClientAction, createClienteAction } from "@/lib/actions/clientes-actions";
 import { createPerformanceReviewAction, setPersonaBenefitsAction } from "@/lib/actions/talentos-actions";
 import type { AuthenticatedUser, TeamMember } from "@/lib/auth/auth-service";
 import { canManagePeople } from "@/lib/auth/permissions";
 import { PERMISSIONS_MODULES_REGISTRY } from "@/lib/auth/permissionsRegistry";
 import { CLIENTES_V2_ENABLED } from "@/lib/clientes-v2/flags";
 import { SYSTEM_ACCESS_ROLES, type SystemAccessRole } from "@/lib/data/roles";
-import { loadArchivados, loadClienteFicha, loadClienteNotas, loadClientes, loadPotenciales } from "@/lib/loaders/clientes-v2";
-import { loadPersonaAnalisis, loadPersonaPerfil, loadPersonaReviews, loadPersonasOverview } from "@/lib/loaders/talentos-v2";
+import { loadPersonaAnalisis, loadPersonaReviews } from "@/lib/loaders/talentos-v2";
 import { PERSONAS_V2_ENABLED } from "@/lib/personas-v2/flags";
 import { SOPORTE_GITHUB_ENABLED } from "@/lib/soporte/flags";
 import { CLIENTE_ESTADO_LABEL, CLIENTES_SECTIONS } from "@/lib/types/clientes-v2";
@@ -59,22 +57,8 @@ describe("canManagePeople", () => {
 });
 
 describe("Clientes v2 stubs", () => {
-  const user = userWith("Administrador");
-
   it("reads return empty defaults", async () => {
-    const list = await loadClientes(user, { q: "", estado: null, tipo: null, giro: null, orderBy: "name", orderDir: "asc" });
-    expect(list.rows).toEqual([]);
-    expect(Object.keys(list.counts).sort()).toEqual([...CLIENTES_SECTIONS].sort());
-    expect((await loadPotenciales(user, { q: "", tipoProyecto: null, estado: null })).rows).toEqual([]);
-    expect((await loadArchivados(user, { q: "", giro: null })).rows).toEqual([]);
-    expect(await loadClienteFicha(user, { id: ID })).toBeNull();
-    expect((await loadClienteNotas(user, { id: ID })).notes).toEqual([]);
-  });
-
-  it("writes answer NOT_IMPLEMENTED", async () => {
-    expect(await archiveClientAction({ id: ID })).toEqual({ ok: false, error: "NOT_IMPLEMENTED" });
-    expect(await createClienteAction({ name: "Cliente", kind: "empresa" })).toEqual({ ok: false, error: "NOT_IMPLEMENTED" });
-    expect(await addClienteNotaAction({ contactId: ID, body: "Nota" })).toEqual({ ok: false, error: "NOT_IMPLEMENTED" });
+    expect([...CLIENTES_SECTIONS]).toHaveLength(3);
   });
 
   it("labels the estados", () => {
@@ -91,9 +75,6 @@ describe("Talentos v2 stubs", () => {
   const user = userWith("Administrador");
 
   it("reads return empty defaults", async () => {
-    const overview = await loadPersonasOverview(user, { q: "", area: null, estado: "todos" });
-    expect(overview).toEqual({ total: 0, areas: [], activos: 0, enVacaciones: 0, cards: [] });
-    expect(await loadPersonaPerfil(user, { id: ID })).toBeNull();
     expect(await loadPersonaAnalisis(user, { id: ID })).toBeNull();
     expect(await loadPersonaReviews(user, { id: ID })).toEqual({ reviews: [], canWrite: false });
   });

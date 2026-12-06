@@ -10,6 +10,7 @@ import { miEspacioNavItem } from "./mi-espacio";
 import { tareasNavItem } from "./tareas";
 import { calendarioNavItem } from "./calendario";
 import { proyectosNavItem } from "./proyectos";
+import { clientesNavItem } from "./clientes";
 import { personasNavItem } from "./personas";
 import { bibliotecaNavItem } from "./biblioteca";
 import { asistenteNavItem } from "./asistente";
@@ -22,6 +23,7 @@ export const NAV_ITEM_SOURCES: readonly NavItemSource[] = [
   tareasNavItem,
   calendarioNavItem,
   proyectosNavItem,
+  clientesNavItem,
   personasNavItem,
   bibliotecaNavItem,
   asistenteNavItem,

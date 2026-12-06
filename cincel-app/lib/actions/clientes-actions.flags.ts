@@ -4,12 +4,12 @@
  * its entries. Client-safe.
  */
 export const IMPLEMENTED = {
-  createClienteAction: false,
-  updateClienteAction: false,
-  archiveClientAction: false,
-  restoreClientAction: false,
-  convertPotencialAction: false,
-  addClienteNotaAction: false,
-  updateClienteNotaAction: false,
-  deleteClienteNotaAction: false,
+  createClienteAction: true,
+  updateClienteAction: true,
+  archiveClientAction: true,
+  restoreClientAction: true,
+  convertPotencialAction: true,
+  addClienteNotaAction: true,
+  updateClienteNotaAction: true,
+  deleteClienteNotaAction: true,
 } as const;

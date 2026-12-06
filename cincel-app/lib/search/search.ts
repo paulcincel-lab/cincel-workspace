@@ -14,6 +14,7 @@ import {
   resolveProjectsCapabilities,
 } from "@/lib/auth/permissions";
 import { createRateLimiter } from "@/lib/auth/rate-limit";
+import { CLIENTES_V2_ENABLED } from "@/lib/clientes-v2/flags";
 import { db } from "@/lib/db/client";
 import { contacts, driveFiles, foldedText, notes, projectLinks, projects, staff, tasks, workflows } from "@/lib/db/schema";
 import type { SearchResult, SearchResultType } from "@/lib/types/redesign";
@@ -240,6 +241,12 @@ async function searchStaff(q: SearchTerms, limit: number): Promise<RankedResult[
   }));
 }
 
+/** Where a contact opens. With Clientes v2 a client has its own page and the other types keep their Personas tab. */
+function contactUrl(id: string, type: string): string {
+  if (!CLIENTES_V2_ENABLED) return `/personas/clientes?contacto=${id}`;
+  return type === "cliente" ? `/clientes/${id}` : `/personas/proveedores?contacto=${id}`;
+}
+
 /** Live contacts by name; client contacts only for administrators (client data is admin-only). */
 async function searchContacts(q: SearchTerms, limit: number, viewer: Viewer): Promise<RankedResult[]> {
   const rank = rankOf([contacts.name], q);
@@ -266,7 +273,7 @@ async function searchContacts(q: SearchTerms, limit: number, viewer: Viewer): Pr
     id: r.id,
     title: r.name,
     subtitle: CONTACT_TYPE_LABEL[r.type] ?? r.type,
-    url: `/personas/clientes?contacto=${r.id}`,
+    url: contactUrl(r.id, r.type),
     score: Number(r.score),
     recency: time(r.updatedAt),
   }));

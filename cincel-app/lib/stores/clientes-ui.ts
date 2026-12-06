@@ -16,6 +16,10 @@ export type ClientesUiState = {
   createAnother: boolean;
   /** The client being edited, "nuevo" for a new one, null when the form is closed. */
   clienteForm: string | "nuevo" | null;
+  /** Contactos sheet of the client page (#1275): the contact being edited, "nuevo" for a new one, null when closed. */
+  contactoSheet: string | "nuevo" | null;
+  /** The contact waiting for its delete confirmation. */
+  contactoToDelete: string | null;
   openQuickAdd(): void;
   closeQuickAdd(): void;
   patchQuickAddDraft(patch: Partial<PotencialDraft>): void;
@@ -23,6 +27,9 @@ export type ClientesUiState = {
   setCreateAnother(value: boolean): void;
   openClienteForm(target: string | "nuevo"): void;
   closeClienteForm(): void;
+  openContactoSheet(target: string | "nuevo"): void;
+  closeContactoSheet(): void;
+  askDeleteContacto(id: string | null): void;
 };
 
 export const EMPTY_POTENCIAL_DRAFT: PotencialDraft = {
@@ -39,6 +46,8 @@ const INITIAL = {
   quickAddDraft: EMPTY_POTENCIAL_DRAFT,
   createAnother: false,
   clienteForm: null,
+  contactoSheet: null,
+  contactoToDelete: null,
 };
 
 export const useClientesUi = create<ClientesUiState>((set) => ({
@@ -50,6 +59,9 @@ export const useClientesUi = create<ClientesUiState>((set) => ({
   setCreateAnother: (value) => set({ createAnother: value }),
   openClienteForm: (target) => set({ clienteForm: target }),
   closeClienteForm: () => set({ clienteForm: null }),
+  openContactoSheet: (target) => set({ contactoSheet: target }),
+  closeContactoSheet: () => set({ contactoSheet: null }),
+  askDeleteContacto: (id) => set({ contactoToDelete: id }),
 }));
 
 /** Back to the initial state (identity change, tests). */

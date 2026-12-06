@@ -216,6 +216,8 @@ export const qk = {
     /** Potenciales: KPIs and rows (needs `canManageProspects`). */
     potenciales: (f: PotencialesFilters) => ["clientes", "potenciales", f] as const,
     archivados: (f: ArchivadosFilters) => ["clientes", "archivados", f] as const,
+    /** The archive confirmation: projects en curso of a client. */
+    archivePreview: (id: string) => ["clientes", "archive-preview", id] as const,
     /** The client page. */
     ficha: (id: string) => ["clientes", "ficha", id] as const,
     /** Every note of a client. */
