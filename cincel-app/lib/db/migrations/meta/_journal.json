@@ -351,6 +351,13 @@
       "when": 1796580219647,
       "tag": "0049_youthful_doctor_doom",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796588872099,
+      "tag": "0050_pale_clea",
+      "breakpoints": true
     }
   ]
 }
