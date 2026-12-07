@@ -15,6 +15,7 @@ import { NESTED_ROW_PARENT } from "@/components/widgets/record-table-format";
 
 import { PRIORITY_LABEL, daysLate, localIsoDate, taskDueDate } from "./tablero-table";
 import { TASK_SUPPORT_COLUMN } from "./task-cell-edits";
+import { COMMENTS_COLUMN, COMMENTS_COLUMN_LABEL, commentCellText } from "./TaskCommentCell";
 import { SUPPORT_COLUMN_LABEL } from "./task-table-copy";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -44,6 +45,7 @@ export const LISTA_COLUMNS: RecordColumn[] = [
   { key: "vence", label: "Vence", format: "date", mono: true },
   { key: "prioridad", label: "Prioridad", hideOn: ["esencial"] },
   { key: "subtareas", label: "Subtareas", align: "right", mono: true, hideOn: ["esencial"] },
+  { key: COMMENTS_COLUMN, label: COMMENTS_COLUMN_LABEL },
   { key: "diasRetraso", label: "Días de retraso", format: "days", align: "right", mono: true, hideOn: VISUAL_AND_ESENCIAL },
   { key: "abiertas", label: "Abiertas del proyecto", format: "count", align: "right", mono: true, hideOn: VISUAL_AND_ESENCIAL },
   { key: "vencidas", label: "Vencidas del proyecto", format: "count", align: "right", mono: true, hideOn: VISUAL_AND_ESENCIAL },
@@ -157,6 +159,7 @@ export function listaRow(task: TaskListItem, today: string, summary: ProjectSumm
     vence: taskDueDate(task),
     prioridad: PRIORITY_LABEL[task.priority],
     subtareas: task.subtaskCount > 0 ? `${task.subtaskDoneCount}/${task.subtaskCount}` : null,
+    [COMMENTS_COLUMN]: commentCellText(task.lastComment),
     diasRetraso: daysLate(task, today),
     abiertas: summary.abiertas,
     vencidas: summary.vencidas,

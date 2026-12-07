@@ -79,7 +79,7 @@ const BOARD: TaskBoard = {
 describe("tableroTable", () => {
   const table = tableroTable(BOARD, TODAY);
 
-  it("has the 10 Analítico columns in order", () => {
+  it("has the 11 Analítico columns in order", () => {
     expect(table.columns.map((c) => c.label)).toEqual([
       "Tarea",
       "Proyecto",
@@ -91,12 +91,13 @@ describe("tableroTable", () => {
       "Vence",
       "Días de retraso",
       "Subtareas",
+      "Comentarios",
     ]);
   });
 
-  it("keeps only tarea, proyecto, responsable and vence in Esencial", () => {
+  it("keeps only tarea, proyecto, responsable, vence and comentarios in Esencial", () => {
     const esencial = table.columns.filter((c) => !c.hideOn?.includes("esencial")).map((c) => c.key);
-    expect(esencial).toEqual(["tarea", "proyecto", "responsable", "vence"]);
+    expect(esencial).toEqual(["tarea", "proyecto", "responsable", "vence", "comentarios"]);
     expect(table.columns.every((c) => !c.hideOn?.includes("analitico"))).toBe(true);
   });
 
@@ -117,6 +118,7 @@ describe("tableroTable", () => {
       vence: "2026-11-01",
       diasRetraso: 6,
       subtareas: "1/4",
+      comentarios: null,
     });
     // Custom status name wins; delivery date is the fallback due date.
     expect(table.rows[1]).toMatchObject({ estatus: "En revisión", prioridad: "Baja", vence: "2026-11-05", diasRetraso: 2 });
@@ -147,5 +149,21 @@ describe("daysLate", () => {
 
   it("reads the date part of a timestamp", () => {
     expect(taskDueDate(makeTask({ commitmentDate: "2026-11-01T18:00:00.000Z" }))).toBe("2026-11-01");
+  });
+});
+
+describe("tableroTable · Comentarios (#1294)", () => {
+  it("carries the newest comment as 'Autor: texto', with a fallback author", () => {
+    const board: TaskBoard = {
+      pendiente: [
+        makeTask({ id: "c1", commentCount: 3, lastComment: { text: "Ojo con el modelo", at: "2026-12-07T10:00:00.000Z", authorName: "Ana Ruiz" } }),
+        makeTask({ id: "c2", commentCount: 1, lastComment: { text: "Listo", at: "2026-12-07T10:00:00.000Z", authorName: null } }),
+      ],
+      en_proceso: [],
+      completado: [],
+      bloqueado: [],
+    };
+    const rows = tableroTable(board, "2026-12-07").rows;
+    expect(rows.map((r) => r.comentarios)).toEqual(["Ana Ruiz: Ojo con el modelo", "Sin autor: Listo"]);
   });
 });

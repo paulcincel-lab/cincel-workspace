@@ -51,6 +51,8 @@ export type ListSpec =
       columnPages?: TaskBoardWidgetProps["columnPages"];
       /** Every configured custom status, so its column shows even when empty. */
       customStatuses?: TaskBoardWidgetProps["customStatuses"];
+      /** Custom cells of the Esencial and Analítico tables. */
+      renderCell?: TaskBoardWidgetProps["renderCell"];
     };
 
 export type ListPageProps = {
@@ -100,6 +102,7 @@ function ListWidget({ spec, empty }: { spec: ListSpec; empty?: EmptyStateProps }
           onMove={spec.onMove ?? readOnlyMove}
           columnPages={spec.columnPages}
           customStatuses={spec.customStatuses}
+          renderCell={spec.renderCell}
           emptyState={empty}
         />
       );

@@ -60,6 +60,7 @@ import type {
   TaskDetail,
   TaskFilters,
   TaskKind,
+  TaskLastComment,
   TaskLink,
   TaskLinkInput,
   TaskListItem,
@@ -502,9 +503,18 @@ function taskAggregates() {
     .where(isNull(staff.deletedAt))
     .groupBy(taskSupport.taskId)
     .as("support_agg");
+  // The count and the newest comment (#1294): author, date and the first characters of the text.
+  const commentAuthor = alias(staff, "comment_author");
   const comments = db
-    .select({ taskId: historyEvents.entityId, total: sql<number>`count(*)::int`.as("comment_total") })
+    .select({
+      taskId: historyEvents.entityId,
+      total: sql<number>`count(*)::int`.as("comment_total"),
+      last: sql<TaskLastComment | string | null>`(array_agg(json_build_object('text', left(${historyEvents.comment}, ${LAST_COMMENT_CHARS}), 'at', ${historyEvents.eventAt}, 'authorName', ${commentAuthor.name}) order by ${historyEvents.eventAt} desc, ${historyEvents.id} desc))[1]`.as(
+        "comment_last"
+      ),
+    })
     .from(historyEvents)
+    .leftJoin(commentAuthor, eq(commentAuthor.id, historyEvents.actorId))
     .where(and(eq(historyEvents.entity, "task"), eq(historyEvents.kind, "comentario")))
     .groupBy(historyEvents.entityId)
     .as("comment_agg");
@@ -514,6 +524,21 @@ function taskAggregates() {
     .groupBy(taskAttachments.taskId)
     .as("attachment_agg");
   return { checklist, subtasks, dependencies, support, comments, attachments };
+}
+
+/** Characters of the newest comment the list rows carry (the cell truncates further). */
+const LAST_COMMENT_CHARS = 280;
+
+/** The `comment_last` JSON of a list row as a `TaskLastComment` (the driver may hand back the JSON text). */
+function lastCommentOf(value: TaskLastComment | string | null): TaskLastComment | null {
+  if (!value) return null;
+  const raw = (typeof value === "string" ? JSON.parse(value) : value) as { text?: unknown; at?: unknown; authorName?: unknown };
+  if (typeof raw.text !== "string") return null;
+  return {
+    text: raw.text,
+    at: raw.at instanceof Date ? raw.at.toISOString() : String(raw.at ?? ""),
+    authorName: typeof raw.authorName === "string" ? raw.authorName : null,
+  };
 }
 
 const countOf = (column: SQLWrapper) => sql<number>`coalesce(${column}, 0)::int`;
@@ -580,6 +605,7 @@ async function selectTaskList(filters: TaskFilters, viewer: ViewerScope, slim: b
       waitingOn: countOf(agg.dependencies.open),
       support: agg.support.people,
       commentCount: countOf(agg.comments.total),
+      lastComment: agg.comments.last,
       attachmentCount: countOf(agg.attachments.total),
       pageTotal: page.withTotal ? sql<number>`(count(*) over ())::int` : sql<number>`0`,
       columnKey: ranked ? sql<string | null>`${ranked.columnKey}` : sql<string | null>`null`,
@@ -676,6 +702,7 @@ async function selectTaskList(filters: TaskFilters, viewer: ViewerScope, slim: b
     return {
       item,
       commentCount: r.commentCount,
+      lastComment: lastCommentOf(r.lastComment),
       attachmentCount: r.attachmentCount,
       sortKey,
       pageTotal: Number(r.pageTotal),
@@ -711,16 +738,19 @@ export async function listTaskRows(filters: TaskFilters, viewer: ViewerScope): P
 function toTaskListRow({
   item,
   commentCount,
+  lastComment,
   attachmentCount,
 }: {
   item: TaskListItem;
   commentCount: number;
+  lastComment: TaskLastComment | null;
   attachmentCount: number;
 }): TaskListRow {
   return {
     ...withoutNotes(item),
     subtaskDone: item.subtaskDoneCount,
     commentCount,
+    lastComment,
     attachmentCount,
     checklistTotal: item.checklist.total,
     checklistDone: item.checklist.completed,

@@ -27,6 +27,7 @@ import { LISTA_COLUMNS, listaTable, listaTasks, withSubtaskRows } from "./lista-
 import { AddSubtaskInline, useCanCreateSubtask } from "./AddSubtaskInline";
 import { AddSubtaskButton, SubtaskToggle, subtaskOfLabel, useSubtaskRows } from "./use-subtask-rows";
 import { TASK_SUPPORT_COLUMN } from "./task-cell-edits";
+import { COMMENTS_COLUMN, TaskCommentCell } from "./TaskCommentCell";
 import { SUPPORT_COLUMN_LABEL } from "./task-table-copy";
 import { TareasStartSlot, startSlotEtapa } from "./TareasStartSlot";
 import { TAREAS_CELL_KEYS, useTaskCellEdits } from "./use-task-cell-edits";
@@ -216,6 +217,8 @@ export function TareasLista({ query, header, filters, tabs, empty = LISTA_EMPTY 
       if (columnKey === "etapa" && task.workflow) return <EtapaBadge etapa={task.workflow} />;
       if (columnKey === "responsable") return <ResponsableAvatar person={task.manager} />;
       if (columnKey === TASK_SUPPORT_COLUMN) return <PeopleStack people={task.support} label={SUPPORT_COLUMN_LABEL} />;
+      if (columnKey === COMMENTS_COLUMN && task.lastComment)
+        return <TaskCommentCell taskId={task.id} last={task.lastComment} count={task.commentCount ?? 1} />;
       return undefined;
     },
     [tasksById, taskHref, rowsById, rowDetail, subtasks],

@@ -27,6 +27,7 @@ import type { TaskDetail, TaskListRow } from "@/lib/types/core";
 import type { ActionResult } from "@/lib/types/schedule";
 
 import { tableroTable } from "./tablero-table";
+import { COMMENTS_COLUMN, TaskCommentCell } from "./TaskCommentCell";
 import { useTareasFilters, useTareasPageReady } from "./use-tareas-page";
 
 /** Header description of the Tablero view (FE §3.4). */
@@ -171,6 +172,17 @@ export function TareasTablero({ query, header, filters, tabs, empty = TABLERO_EM
   const { data = NO_BOARD } = useQuery({ ...tareasBoardOptions(f), enabled: ready });
   const board = useMemo(() => boardOfColumns(data.columns), [data]);
   const table = useMemo(() => tableroTable(board), [board]);
+  // Comentarios (#1294): the newest comment and the count; a click opens the task on its comment box.
+  const tasksById = useMemo(() => new Map(Object.values(board).flat().map((t) => [t.id, t])), [board]);
+  const renderCell = useCallback(
+    (columnKey: string, row: Record<string, unknown>): ReactNode | undefined => {
+      if (columnKey !== COMMENTS_COLUMN) return undefined;
+      const task = tasksById.get(String(row.id));
+      if (!task?.lastComment) return undefined;
+      return <TaskCommentCell taskId={task.id} last={task.lastComment} count={task.commentCount ?? 1} />;
+    },
+    [tasksById],
+  );
   const columnPages = useMemo(() => ({ filters: f, columns: data.columns }), [f, data]);
 
   const qc = useQueryClient();
@@ -186,8 +198,8 @@ export function TareasTablero({ query, header, filters, tabs, empty = TABLERO_EM
 
   // Built as a value (not an inline literal) so the spec stays assignable to `ListSpec`.
   const spec = useMemo(
-    () => ({ kind: "board" as const, board, table, onMove, customStatuses: data.statuses, columnPages }),
-    [board, table, onMove, data.statuses, columnPages],
+    () => ({ kind: "board" as const, board, table, onMove, customStatuses: data.statuses, columnPages, renderCell }),
+    [board, table, onMove, data.statuses, columnPages, renderCell],
   );
   const listSpec: ListSpec = spec;
 
