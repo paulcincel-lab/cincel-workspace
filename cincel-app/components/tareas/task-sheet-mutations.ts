@@ -8,6 +8,7 @@ import { qk } from "@/lib/query/keys";
 import { useActionMutation } from "@/lib/query/mutation";
 import {
   taskAssignInvalidations,
+  taskCommentInvalidations,
   taskStatusInvalidations,
   taskUpdateInvalidations,
 } from "@/lib/query/options/tareas";
@@ -130,6 +131,7 @@ export function useAddTaskCommentMutation(task: TaskSheetTarget, options: TaskSh
         current ? { ...current, history: [event, ...current.history.filter((e) => e.id !== event.id)] } : current,
       );
     },
+    invalidate: () => taskCommentInvalidations(),
     onFormError: options.onError,
   });
 }

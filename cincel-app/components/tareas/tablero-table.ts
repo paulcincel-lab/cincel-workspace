@@ -1,7 +1,8 @@
 /**
  * The record table of the Tareas · Tablero view (redesign FE §3.4): one row
  * per board task, the 10 Analítico columns (Tarea, Proyecto, Etapa, Fase,
- * Responsable, Estatus, Prioridad, Vence, Días de retraso, Subtareas) and a
+ * Responsable, Estatus, Prioridad, Vence, Días de retraso, Subtareas,
+ * Comentarios) and a
  * totals row. Esencial drops every column but tarea / proyecto / responsable /
  * vence (`hideOn`). Built from the same `TaskBoard` the Visual columns use, so
  * the three styles show the same tasks. Pure and client-safe.
@@ -10,6 +11,8 @@ import { BASE_STATUSES, isTaskClosed, taskStatusLabel } from "@/lib/tasks/status
 import type { TaskListItem, TaskPriority } from "@/lib/types/core";
 import type { TaskBoard } from "@/lib/types/redesign";
 import type { RecordColumn, RecordTableData } from "@/lib/types/widgets";
+
+import { COMMENTS_COLUMN, COMMENTS_COLUMN_LABEL, commentCellText } from "./TaskCommentCell";
 
 export const PRIORITY_LABEL: Record<TaskPriority, string> = { alta: "Alta", media: "Media", baja: "Baja" };
 
@@ -26,6 +29,7 @@ const COLUMNS: RecordColumn[] = [
   { key: "vence", label: "Vence", format: "date" },
   { key: "diasRetraso", label: "Días de retraso", format: "days", hideOn: ["esencial"] },
   { key: "subtareas", label: "Subtareas", align: "right", mono: true, hideOn: ["esencial"] },
+  { key: COMMENTS_COLUMN, label: COMMENTS_COLUMN_LABEL },
 ];
 
 /** Local calendar date as `YYYY-MM-DD`. */
@@ -70,6 +74,7 @@ export function tableroRow(task: TaskListItem, today: string): Record<string, un
     vence: taskDueDate(task),
     diasRetraso: daysLate(task, today),
     subtareas: task.subtaskCount > 0 ? `${task.subtaskDoneCount}/${task.subtaskCount}` : null,
+    [COMMENTS_COLUMN]: commentCellText(task.lastComment),
   };
 }
 

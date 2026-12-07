@@ -251,7 +251,7 @@ describe("TareasTablero · three styles from tareas.board(f)", () => {
     expect(screen.queryByRole("heading", { name: /Bloqueado/ })).toBeNull();
   });
 
-  it("Analítico: estatus summary and one 10-column table with every task", () => {
+  it("Analítico: estatus summary and one 11-column table with every task", () => {
     renderTablero("analitico");
 
     const summary = screen.getByRole("list", { name: "Tareas por estatus" });
@@ -260,7 +260,7 @@ describe("TareasTablero · three styles from tareas.board(f)", () => {
 
     const table = screen.getByTestId("record-table");
     expect(table.querySelectorAll("tr").length).toBe(TOTAL);
-    expect(table.getAttribute("data-columns")?.split(",")).toHaveLength(10);
+    expect(table.getAttribute("data-columns")?.split(",")).toHaveLength(11);
   });
 
   it("Visual: with no task matching the filters every column still shows with 0 (#919)", () => {

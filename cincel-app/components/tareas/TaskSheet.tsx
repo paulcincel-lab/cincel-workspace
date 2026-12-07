@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import { FormSheet } from "@/components/patterns/FormSheet";
 import TaskDependencies from "@/components/tareas/TaskDependencies";
@@ -47,6 +47,7 @@ import { isDueDateLate, parseStatusValue, statusSelectItems, statusSelectValue }
 import type { StaffRef, TaskPatch, TaskPriority, TaskRef } from "@/lib/types/core";
 
 import { TaskHoursField } from "./TaskHoursField";
+import { TASK_COMMENT_PARAM } from "./TaskCommentCell";
 import { HOURS_FIELD_LABEL, SUPPORT_COLUMN_LABEL } from "./task-table-copy";
 
 export type TaskSheetProps = { taskId: string; onClose(): void };
@@ -65,6 +66,8 @@ export function taskSheetSearch(search: string | URLSearchParams, taskId: string
   const next = new URLSearchParams(typeof search === "string" ? search : search.toString());
   if (taskId) next.set(TASK_SHEET_PARAM, taskId);
   else next.delete(TASK_SHEET_PARAM);
+  // "Open on the comment box" (#1294) belongs to the click that set it, never to the next task.
+  next.delete(TASK_COMMENT_PARAM);
   const qs = next.toString();
   return qs ? `?${qs}` : "";
 }
@@ -144,10 +147,12 @@ export function insertMention(text: string, start: number, caret: number, name: 
 type CommentComposerProps = {
   staff: StaffRef[];
   onSubmit(text: string): Promise<void>;
+  /** Focuses the box and scrolls it into view on mount (opened from a Comentarios cell, #1294). */
+  autoFocus?: boolean;
 };
 
 /** Comment box with "@" mentions; submits with "Comentar" or Ctrl/⌘ + Enter. */
-function CommentComposer({ staff, onSubmit }: CommentComposerProps) {
+function CommentComposer({ staff, onSubmit, autoFocus = false }: CommentComposerProps) {
   const ids = useId();
   const textareaId = `${ids}-comentario`;
   const listId = `${ids}-menciones`;
@@ -158,6 +163,12 @@ function CommentComposer({ staff, onSubmit }: CommentComposerProps) {
   const [highlight, setHighlight] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    ref.current?.scrollIntoView({ block: "center" });
+    ref.current?.focus({ preventScroll: true });
+  }, [autoFocus]);
 
   const suggestions = useMemo(() => (mention ? mentionSuggestions(staff, mention.query) : []), [mention, staff]);
   const open = suggestions.length > 0;
@@ -811,6 +822,7 @@ export function TaskSheet({ taskId, onClose }: TaskSheetProps) {
           <CommentComposer
             key={task.id}
             staff={staff}
+            autoFocus={searchParams.get(TASK_COMMENT_PARAM) !== null}
             onSubmit={async (text) => {
               await comment.mutateAsync(text);
             }}

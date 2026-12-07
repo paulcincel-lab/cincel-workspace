@@ -286,6 +286,14 @@ export function taskStatusInvalidations(projectId: string): QueryKey[] {
   ];
 }
 
+/** `addTaskCommentAction`: the Lista and Tablero rows, whose Comentarios column shows the newest comment (#1294). */
+export function taskCommentInvalidations(): QueryKey[] {
+  return [
+    [...qk.tareas.all, "list"],
+    [...qk.tareas.all, "board"],
+  ];
+}
+
 /** `assignTaskAction`: every Tareas view, Inicio (workload), the shell badges and Mi espacio's tasks. */
 export function taskAssignInvalidations(): QueryKey[] {
   return [...TAREAS_VIEW_KEYS, qk.inicio(), qk.shell.badges(), qk.me.tasks()];

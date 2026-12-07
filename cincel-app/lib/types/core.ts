@@ -498,6 +498,9 @@ export type TaskStatusInput = {
   sortOrder?: number;
 };
 
+/** The newest comment of a task, as the list rows carry it (#1294); `text` is cut to its first 280 characters. */
+export type TaskLastComment = { text: string; at: string; authorName: string | null };
+
 export type TaskListItem = Task & {
   customStatus: { id: string; name: string; closes: boolean; countsAsCompleted: boolean } | null;
   /** `clientName` is null when the project has no client, or the viewer isn't admin. */
@@ -517,6 +520,10 @@ export type TaskListItem = Task & {
   subtaskDoneCount: number;
   /** Dependencies that aren't completado, deleted or archived. */
   waitingOn: number;
+  /** Comentario events in the task's history; only the slim list rows carry it. */
+  commentCount?: number;
+  /** The newest comentario; only the slim list rows carry it, null when there is none. */
+  lastComment?: TaskLastComment | null;
 };
 
 /**

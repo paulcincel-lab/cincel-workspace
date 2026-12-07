@@ -107,6 +107,8 @@ export type TaskBoardWidgetProps = {
    * it. Custom statuses found on the tasks are always added.
    */
   customStatuses?: Pick<TaskStatusOption, "id" | "name">[];
+  /** Custom cells of the Esencial and Analítico tables (`RecordTable`'s `renderCell`). */
+  renderCell?: (columnKey: string, row: Record<string, unknown>) => ReactNode | undefined;
   /** Shown by Esencial and Analítico when the board has no tasks; Visual keeps its columns. */
   emptyState?: EmptyStateProps;
   /** Renders the style's loading skeleton instead of the board. */
@@ -239,6 +241,7 @@ export function TaskBoardWidget({
   hideCompleted = false,
   canMove,
   selection,
+  renderCell,
 }: TaskBoardWidgetProps) {
   const tasks = useMemo(() => flattenBoard(board), [board]);
   const columns = useMemo(() => {
@@ -275,8 +278,8 @@ export function TaskBoardWidget({
           selection={selection}
         />
       )}
-      esencial={() => empty ?? <BoardEsencial tasks={tasks} columns={columns} table={table} />}
-      analitico={() => empty ?? <BoardAnalitico board={board} table={table} />}
+      esencial={() => empty ?? <BoardEsencial tasks={tasks} columns={columns} table={table} renderCell={renderCell} />}
+      analitico={() => empty ?? <BoardAnalitico board={board} table={table} renderCell={renderCell} />}
     />
   );
 }
@@ -837,10 +840,12 @@ function BoardEsencial({
   tasks,
   columns,
   table,
+  renderCell,
 }: {
   tasks: TaskListItem[];
   columns: BoardColumn[];
   table: RecordTableData;
+  renderCell?: TaskBoardWidgetProps["renderCell"];
 }) {
   const grouped = groupTasksByColumn(tasks, columns);
   const columnOfTask = new Map<string, string>();
@@ -864,7 +869,7 @@ function BoardEsencial({
                   Ver completadas en la lista
                 </Link>
               ) : (
-                <RecordTable data={{ ...table, groupBy: undefined, totals: undefined, heat: undefined, rows }} />
+                <RecordTable data={{ ...table, groupBy: undefined, totals: undefined, heat: undefined, rows }} renderCell={renderCell} />
               )}
             </section>
           );
@@ -875,12 +880,20 @@ function BoardEsencial({
 
 // ── Analítico ──────────────────────────────────────────────────────────────
 
-function BoardAnalitico({ board, table }: { board: TaskBoard; table: RecordTableData }) {
+function BoardAnalitico({
+  board,
+  table,
+  renderCell,
+}: {
+  board: TaskBoard;
+  table: RecordTableData;
+  renderCell?: TaskBoardWidgetProps["renderCell"];
+}) {
   const segments = useMemo(() => boardSegments(board), [board]);
   return (
     <div data-testid="task-board-analitico" className="flex flex-col gap-4">
       <DistributionWidget title="Tareas por estatus" segments={segments} totalLabel="Total" secondaryLabel="Vencidas" />
-      <RecordTable data={{ ...table, totals: table.totals ?? "auto" }} density="compacta" />
+      <RecordTable data={{ ...table, totals: table.totals ?? "auto" }} density="compacta" renderCell={renderCell} />
     </div>
   );
 }
