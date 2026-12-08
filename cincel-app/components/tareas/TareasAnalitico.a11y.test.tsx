@@ -164,6 +164,7 @@ describe("TareasAnalitico accessibility", () => {
       "Vence",
       "Prioridad",
       "Subtareas",
+      "Comentarios",
       "Días de retraso",
     ]);
     for (const h of headers) expect(h.getAttribute("scope")).toBe("col");
@@ -171,7 +172,7 @@ describe("TareasAnalitico accessibility", () => {
     expect(container.querySelector('[aria-live="polite"]')).not.toBeNull();
   });
 
-  it("every column but Apoyo is a sort button with aria-sort (#1044)", () => {
+  it("every column but Apoyo and Comentarios is a sort button with aria-sort (#1044)", () => {
     const onQuery = vi.fn();
     renderAnalitico(DEFAULT_TAREAS_QUERY, onQuery);
     const lomas = screen.getByRole("region", { name: "Casa Lomas" });
@@ -180,6 +181,7 @@ describe("TareasAnalitico accessibility", () => {
       .filter((h) => h.dataset.slot !== "row-actions-head" && h.dataset.slot !== "row-select-head");
     const byLabel = new Map(headers.map((h) => [h.textContent, h]));
     expect(byLabel.get("Apoyo")?.hasAttribute("aria-sort")).toBe(false);
+    expect(byLabel.get("Comentarios")?.hasAttribute("aria-sort")).toBe(false);
     // The default sort is "retraso" ascending.
     expect(byLabel.get("Días de retraso")?.getAttribute("aria-sort")).toBe("ascending");
     for (const label of ["Tarea", "Etapa", "Fase", "Responsable", "Estatus", "Vence", "Prioridad", "Subtareas"]) {

@@ -27,6 +27,7 @@ import type { RecordColumn } from "@/lib/types/widgets";
 
 import { OVERDUE_SHARE_HEAT } from "./lista-table";
 import { TASK_SUPPORT_COLUMN } from "./task-cell-edits";
+import { COMMENTS_COLUMN, COMMENTS_COLUMN_LABEL, commentCellText } from "./TaskCommentCell";
 import { formatHours } from "./task-hours";
 import { HOURS_COLUMN_LABEL, SUPPORT_COLUMN_LABEL } from "./task-table-copy";
 import { PRIORITY_LABEL, daysLate, taskDueDate } from "./tablero-table";
@@ -46,6 +47,7 @@ export const ANALITICO_COLUMNS: RecordColumn[] = [
   { key: "vence", label: "Vence", mono: true },
   { key: "prioridad", label: "Prioridad" },
   { key: "subtareas", label: "Subtareas", align: "right", mono: true },
+  { key: COMMENTS_COLUMN, label: COMMENTS_COLUMN_LABEL },
   { key: "diasRetraso", label: "Días de retraso", align: "right", mono: true },
 ];
 
@@ -234,6 +236,8 @@ export type AnaliticoRow = {
   closed: boolean;
   prioridad: string;
   subtareas: string;
+  /** Newest comment as "Autor: texto", or "—" without comments (#1294). */
+  comentarios: string;
   diasRetraso: number;
   /** "2 h", or "—" without hours (the optional Horas column, #1084). */
   horas: string;
@@ -256,6 +260,7 @@ export function analiticoRow(row: TaskListRow, today: string): AnaliticoRow {
     closed: isTaskClosed(row),
     prioridad: PRIORITY_LABEL[row.priority],
     subtareas: row.subtaskCount > 0 ? `${row.subtaskDone}/${row.subtaskCount}` : "—",
+    comentarios: commentCellText(row.lastComment) ?? "—",
     diasRetraso: late,
     horas: formatHours(row.estimatedHours),
   };

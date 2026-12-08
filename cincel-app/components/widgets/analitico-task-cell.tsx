@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { AddSubtaskButton } from "@/components/tareas/use-subtask-rows";
 import { daysLateLabel, type AnaliticoRow } from "@/components/tareas/tareas-analitico";
 import { TASK_SUPPORT_COLUMN } from "@/components/tareas/task-cell-edits";
+import { COMMENTS_COLUMN, TaskCommentCell } from "@/components/tareas/TaskCommentCell";
 import { SUPPORT_COLUMN_LABEL } from "@/components/tareas/task-table-copy";
 import { CLEAR_LABEL } from "@/components/widgets/editable-cell";
 import { PeopleStack, ResponsableAvatar } from "@/components/widgets/PeopleStack";
@@ -61,6 +62,12 @@ export function renderAnaliticoTaskCell(columnKey: string, row: AnaliticoRow, on
       );
     case "vence":
       return <span className={row.overdue ? "text-destructive" : undefined}>{row.vence}</span>;
+    case COMMENTS_COLUMN:
+      return row.task.lastComment ? (
+        <TaskCommentCell taskId={row.task.id} last={row.task.lastComment} count={row.task.commentCount} />
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      );
     case "diasRetraso":
       if (row.diasRetraso <= 0) return "—";
       return (
