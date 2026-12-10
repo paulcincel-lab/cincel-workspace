@@ -39,6 +39,7 @@ export const ANALITICO_TABLE_LABEL = "Tareas por proyecto y etapa";
 
 export const ANALITICO_COLUMNS: RecordColumn[] = [
   { key: "tarea", label: "Tarea", fill: true },
+  { key: COMMENTS_COLUMN, label: COMMENTS_COLUMN_LABEL },
   { key: "etapa", label: "Etapa" },
   { key: "fase", label: "Fase" },
   { key: "responsable", label: "Responsable" },
@@ -47,7 +48,6 @@ export const ANALITICO_COLUMNS: RecordColumn[] = [
   { key: "vence", label: "Vence", mono: true },
   { key: "prioridad", label: "Prioridad" },
   { key: "subtareas", label: "Subtareas", align: "right", mono: true },
-  { key: COMMENTS_COLUMN, label: COMMENTS_COLUMN_LABEL },
   { key: "diasRetraso", label: "Días de retraso", align: "right", mono: true },
 ];
 

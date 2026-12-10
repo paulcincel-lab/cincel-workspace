@@ -156,6 +156,7 @@ describe("TareasAnalitico accessibility", () => {
       .filter((h) => h.dataset.slot !== "row-actions-head" && h.dataset.slot !== "row-select-head");
     expect(headers.map((h) => h.textContent)).toEqual([
       "Tarea",
+      "Comentarios",
       "Etapa",
       "Fase",
       "Responsable",
@@ -164,7 +165,6 @@ describe("TareasAnalitico accessibility", () => {
       "Vence",
       "Prioridad",
       "Subtareas",
-      "Comentarios",
       "Días de retraso",
     ]);
     for (const h of headers) expect(h.getAttribute("scope")).toBe("col");
