@@ -202,3 +202,22 @@ describe("DriveBrowser queries", () => {
     );
   });
 });
+
+describe("DriveBrowser onFolderChange (folder picking, #1297)", () => {
+  it("reports the open folder, and null back at Inicio", async () => {
+    mockFetch({
+      status: { status: 200, body: { configured: true, mode: "staff_token", hasDriveGrant: true, googleLinked: true } },
+      list: {
+        status: 200,
+        body: { entries: [{ ...ENTRY, id: "folder-1", name: "Obras", mimeType: "application/vnd.google-apps.folder", isFolder: true }] },
+      },
+    });
+    const onFolderChange = vi.fn();
+    render(<DriveBrowser active onFolderChange={onFolderChange} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Obras/ }));
+    await waitFor(() => expect(onFolderChange).toHaveBeenLastCalledWith({ id: "folder-1", name: "Obras" }));
+    fireEvent.click(screen.getByRole("button", { name: "Inicio" }));
+    await waitFor(() => expect(onFolderChange).toHaveBeenLastCalledWith(null));
+  });
+});

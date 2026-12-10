@@ -4,6 +4,7 @@ import { type MouseEvent, type ReactNode, useMemo, useState } from "react";
 import { ExternalLink, X } from "lucide-react";
 
 import { ListPage } from "@/components/patterns/ListPage";
+import { AssignDriveFolderDialog } from "@/components/proyectos/AssignDriveFolderDialog";
 import {
   driveFolderUrl,
   FolderBreadcrumbs,
@@ -35,7 +36,7 @@ export const EMPTY_FOLDER = "Esta carpeta está vacía.";
 export type ProjectFilesProps = {
   projectId: string;
   result: StaffFilesResult;
-  /** `canEditProjectGeneral`: may run Reintentar carpeta. */
+  /** `canEditProjectGeneral`: may run Reintentar carpeta and assign a Drive folder. */
   canRetry: boolean;
 };
 
@@ -55,7 +56,7 @@ export function ProjectFiles({ projectId, result, canRetry }: ProjectFilesProps)
       </ListShell>
     );
   }
-  return <FolderView projectId={projectId} result={result} />;
+  return <FolderView projectId={projectId} result={result} canAssign={canRetry} />;
 }
 
 function ListShell({ children }: { children: ReactNode }) {
@@ -69,7 +70,16 @@ function ListShell({ children }: { children: ReactNode }) {
   );
 }
 
-function FolderView({ projectId, result }: { projectId: string; result: OkFilesResult }) {
+function FolderView({
+  projectId,
+  result,
+  canAssign,
+}: {
+  projectId: string;
+  result: OkFilesResult;
+  /** `canEditProjectGeneral`: shows Cambiar carpeta. */
+  canAssign: boolean;
+}) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { root, current, atRoot } = folderContext(result);
 
@@ -106,6 +116,7 @@ function FolderView({ projectId, result }: { projectId: string; result: OkFilesR
         <ExternalLink aria-hidden />
         Abrir en Drive
       </a>
+      {canAssign ? <AssignDriveFolderDialog projectId={projectId} hasFolder /> : null}
     </>
   );
 

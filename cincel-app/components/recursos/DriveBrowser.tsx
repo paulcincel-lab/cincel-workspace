@@ -80,6 +80,8 @@ type Props = {
   onNavigate?: () => void;
   /** Search text to start with (e.g. a name typed in a quick-add line). */
   defaultSearch?: string;
+  /** Fires with the open folder whenever it changes; null at Inicio (the starting folder has no name here). */
+  onFolderChange?: (folder: Crumb | null) => void;
 };
 
 function formatModified(iso: string | null): string {
@@ -109,8 +111,15 @@ export default function DriveBrowser({
   onFileDoubleClick,
   onNavigate,
   defaultSearch = "",
+  onFolderChange,
 }: Props) {
   const [path, setPath] = useState<Crumb[]>([]);
+  const openFolderCrumb = path.length > 0 ? path[path.length - 1] : null;
+  useEffect(() => {
+    onFolderChange?.(openFolderCrumb);
+    // Only when the open folder changes, not when the parent passes a new callback.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openFolderCrumb?.id]);
   const [search, setSearch] = useState(defaultSearch);
   const query = useDebounced(search.trim(), DRIVE_SEARCH_DEBOUNCE_MS);
 

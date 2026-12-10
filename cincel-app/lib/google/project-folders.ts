@@ -3,7 +3,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import * as schema from "../db/schema";
 import { projects } from "../db/schema";
-import { escapeQueryValue, FOLDER_MIME_TYPE, type DriveAdmin } from "./drive-admin";
+import { escapeQueryValue, FOLDER_MIME_TYPE, isDriveNotFound, type DriveAdmin, type DriveFile } from "./drive-admin";
 
 /**
  * A project's folder tree in the company Shared Drive:
@@ -261,4 +261,89 @@ export async function renameProjectFolder(
     await db.update(projects).set({ driveFolderError: message }).where(eq(projects.id, projectId));
     return { status: "failed", error: message };
   }
+}
+
+export type AssignProjectFolderResult =
+  | {
+      status: "ready";
+      folders: ProjectFolderIds;
+      folderName: string;
+      previousFolderId: string | null;
+      /** Null when there was none, or Drive can't name it any more. */
+      previousFolderName: string | null;
+      created: number;
+    }
+  | { status: "unreachable" }
+  | { status: "not_a_folder" }
+  | { status: "failed"; error: string };
+
+/**
+ * Asignar carpeta de Drive (#1297, SOL-0002): makes an existing Drive folder
+ * the project's folder, on any project, also replacing a folder that was
+ * created automatically. The folder can be anywhere the app's Google account
+ * can open; it's checked before anything is saved:
+ *
+ * - Drive can't find it (no access, wrong id) → `unreachable`, nothing saved.
+ * - It's a file or it's in the trash → `not_a_folder`, nothing saved.
+ *
+ * A new folder resets the stored subfolder ids, the monday import folder and
+ * the cover photo (they lived in the old tree), then ensureProjectFolders finds
+ * "01 Interno", "02 Cliente" and "03 Del cliente" by name inside it, or creates
+ * the missing ones. The old folder is left in Drive as it is. Assigning the
+ * folder the project already has only fills in missing subfolders.
+ *
+ * Throws ProjectNotFoundError when the project doesn't exist.
+ */
+export async function assignProjectFolder(
+  db: ProjectFoldersDb,
+  drive: DriveAdmin,
+  projectId: string,
+  folderId: string,
+): Promise<AssignProjectFolderResult> {
+  const [project] = await db
+    .select({ id: projects.id, driveFolderId: projects.driveFolderId })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  if (!project) throw new ProjectNotFoundError(projectId);
+
+  let folder: DriveFile;
+  try {
+    folder = await drive.get(folderId, "id,name,mimeType,trashed");
+  } catch (error) {
+    if (isDriveNotFound(error)) return { status: "unreachable" };
+    return { status: "failed", error: errorMessage(error) };
+  }
+  if (folder.mimeType !== FOLDER_MIME_TYPE || folder.trashed) return { status: "not_a_folder" };
+
+  const previousFolderId = project.driveFolderId;
+  let previousFolderName: string | null = null;
+  if (previousFolderId === folder.id) previousFolderName = folder.name;
+  else if (previousFolderId) previousFolderName = (await drive.get(previousFolderId, "id,name").catch(() => null))?.name ?? null;
+  if (previousFolderId !== folder.id) {
+    await db
+      .update(projects)
+      .set({
+        driveFolderId: folder.id,
+        driveInternalFolderId: null,
+        driveClientFolderId: null,
+        driveInboundFolderId: null,
+        driveImportFolderId: null,
+        coverDriveFileId: null,
+        driveFolderStatus: "pending",
+        driveFolderError: null,
+      })
+      .where(eq(projects.id, projectId));
+  }
+  // The project folder is set, so the Shared Drive id is never used here.
+  const result = await ensureProjectFolders(db, drive, projectId, "");
+  if (result.status === "failed") return result;
+  return {
+    status: "ready",
+    folders: result.folders,
+    folderName: folder.name,
+    previousFolderId,
+    previousFolderName,
+    created: result.created,
+  };
 }

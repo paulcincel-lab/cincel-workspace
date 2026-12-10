@@ -7,6 +7,7 @@ import { projects } from "@/lib/db/schema";
 import { createDriveAdmin, DRIVE_SCOPE, type DriveAdmin } from "./drive-admin";
 import { isGoogleFake } from "./fake";
 import {
+  assignProjectFolder,
   ensureProjectFolders,
   renameProjectFolder,
   type EnsureProjectFoldersResult,
@@ -163,4 +164,50 @@ export async function ensureMissingProjectFolders(
     else counts.skipped += 1;
   }
   return counts;
+}
+
+export type AssignProjectFolderAppResult =
+  | { status: "ready"; folderName: string; previousFolderId: string | null; previousFolderName: string | null }
+  | { status: "unreachable"; serviceAccountEmail: string | null }
+  | { status: "not_a_folder" }
+  | { status: "failed"; error: string }
+  | { status: "not_found" };
+
+/**
+ * Asignar carpeta de Drive (#1297): checks the folder with the app's service
+ * account and makes it the project's folder (see assignProjectFolder). A
+ * soft-deleted project is `not_found`. Drive off (GOOGLE_FAKE=1) or a missing
+ * service account is `failed`, with nothing saved. `unreachable` carries the
+ * service account's email, the address the folder has to be shared with.
+ */
+export async function assignProjectFolderFromApp(
+  projectId: string,
+  folderId: string,
+  deps: ProjectDriveDeps = projectDriveDepsFromEnv(),
+  env: Env = process.env,
+): Promise<AssignProjectFolderAppResult> {
+  const [row] = await deps.db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(and(eq(projects.id, projectId), isNull(projects.deletedAt)))
+    .limit(1);
+  if (!row) return { status: "not_found" };
+  if (deps.skip) return { status: "failed", error: DRIVE_DISABLED_ERROR };
+  const drive = deps.openDrive();
+  if (!drive) return { status: "failed", error: DRIVE_NOT_CONFIGURED_ERROR };
+  try {
+    const result = await assignProjectFolder(deps.db, drive, projectId, folderId);
+    if (result.status === "ready") {
+      const { folderName, previousFolderId, previousFolderName } = result;
+      return { status: "ready", folderName, previousFolderId, previousFolderName };
+    }
+    if (result.status === "unreachable") {
+      return { status: "unreachable", serviceAccountEmail: env.GOOGLE_SA_CLIENT_EMAIL?.trim() || null };
+    }
+    if (result.status === "failed") console.error(`[drive] project ${projectId} assign folder failed: ${result.error}`);
+    return result;
+  } catch (error) {
+    console.error(`[drive] project ${projectId} assign folder failed: ${errorMessage(error)}`);
+    return { status: "failed", error: errorMessage(error) };
+  }
 }

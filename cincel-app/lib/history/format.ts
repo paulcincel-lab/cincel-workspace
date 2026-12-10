@@ -42,6 +42,7 @@ const FIELD_LABELS: Record<string, string> = {
   autoStart: "inicio automático",
   client: "cliente",
   members: "miembros",
+  driveFolder: "carpeta de Drive",
 };
 
 const STATUS_LABELS: Record<string, string> = {

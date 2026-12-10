@@ -99,6 +99,7 @@ describe("ProjectFilesBrowser", () => {
     renderBrowser({ status: "pending" });
     expect(screen.getByText("Creando la carpeta del proyecto…")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Asignar carpeta de Drive" })).toBeTruthy();
   });
 
   it("ends the creating state when a folder error is stored, in plain language", () => {
@@ -112,6 +113,7 @@ describe("ProjectFilesBrowser", () => {
 
   it("hides Reintentar without canEditProjectGeneral", () => {
     renderBrowser({ status: "pending" }, false);
+    expect(screen.queryByRole("button", { name: "Asignar carpeta de Drive" })).toBeNull();
     expect(screen.getByText("Creando la carpeta del proyecto…")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull();
   });
