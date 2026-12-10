@@ -4,6 +4,7 @@ import { Fragment, type MouseEvent, type ReactNode, useMemo, useState } from "re
 import type { ColumnDef } from "@tanstack/react-table";
 import { ExternalLink, FileText, Folder, FolderOpen, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
 
+import { AssignDriveFolderDialog } from "@/components/proyectos/AssignDriveFolderDialog";
 import { DataTable } from "@/components/ui/DataTable";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/shadcn/alert";
 import {
@@ -97,7 +98,7 @@ export function driveFolderUrl(folderId: string): string {
 type Props = {
   projectId: string;
   result: StaffFilesResult;
-  /** `canEditProjectGeneral`: may run Reintentar carpeta. */
+  /** `canEditProjectGeneral`: may run Reintentar carpeta and assign a Drive folder. */
   canRetry: boolean;
 };
 
@@ -142,10 +143,17 @@ export function ProjectFilesBrowser({ projectId, result, canRetry }: Props) {
       );
     case "no_drive_access":
       return (
-        <Alert>
-          <ShieldAlert />
-          <AlertTitle>No tienes acceso a esta carpeta en Drive.</AlertTitle>
-        </Alert>
+        <div className="flex flex-col gap-3">
+          <Alert>
+            <ShieldAlert />
+            <AlertTitle>No tienes acceso a esta carpeta en Drive.</AlertTitle>
+          </Alert>
+          {canRetry ? (
+            <div>
+              <AssignDriveFolderDialog projectId={projectId} hasFolder />
+            </div>
+          ) : null}
+        </div>
       );
     case "ok":
       return <FolderListing projectId={projectId} result={result} />;
@@ -182,11 +190,12 @@ function FolderState({
     <div className="flex flex-col gap-3">
       {children}
       {canRetry ? (
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={retry} disabled={pending}>
             <RefreshCw />
             {pending ? "Reintentando…" : "Reintentar"}
           </Button>
+          <AssignDriveFolderDialog projectId={projectId} hasFolder={false} />
         </div>
       ) : null}
       {error ? (

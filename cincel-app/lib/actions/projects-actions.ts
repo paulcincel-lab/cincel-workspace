@@ -13,7 +13,13 @@ import {
   resolveProjectsCapabilities,
   resolveProspectsCapabilities,
 } from "@/lib/auth/permissions";
-import { retryProjectFolders, syncProjectFolderName, syncProjectFolders } from "@/lib/google/project-folders-app";
+import {
+  assignProjectFolderFromApp,
+  retryProjectFolders,
+  syncProjectFolderName,
+  syncProjectFolders,
+} from "@/lib/google/project-folders-app";
+import { parseDriveFolderId } from "@/lib/google/drive-folder-url";
 import { FLOW_ERROR, flowError } from "@/lib/project-flow/errors";
 import * as projectSpacesRepository from "@/lib/repositories/project-spaces-repository";
 import * as projectsRepository from "@/lib/repositories/projects-repository";
@@ -171,6 +177,58 @@ export async function retryProjectFolderAction(projectId: string): Promise<Retry
   // No revalidation: the caller invalidates the Archivos, Resumen and shell keys (5d, #962).
   if (result.status === "ready") return { ok: true, status: "ready" };
   return { ok: true, status: "failed", error: result.error };
+}
+
+export type AssignProjectFolderActionResult =
+  | { ok: true; folderName: string }
+  | {
+      ok: false;
+      error: "forbidden" | "not_found" | "invalid_url" | "unreachable" | "not_a_folder" | "failed";
+      /** With `unreachable`: the address the folder has to be shared with. */
+      serviceAccountEmail?: string | null;
+    };
+
+/**
+ * Asignar carpeta de Drive (#1297, SOL-0002): makes an existing Drive folder,
+ * given as a link or an id, the project's folder, and creates its missing
+ * subfolders. Any project, also one whose folder was created automatically.
+ * Gated by canEditProjectGeneral; one `driveFolder` history event (folder
+ * names) when the folder changes. Nothing is saved unless the app's Google
+ * account can open the folder.
+ */
+export async function assignProjectFolderAction(
+  projectId: string,
+  folder: string,
+): Promise<AssignProjectFolderActionResult> {
+  const user = await requireCapabilityUser();
+  if (!resolveProjectsCapabilities(user).canEditProjectGeneral) return { ok: false, error: "forbidden" };
+  if (typeof projectId !== "string" || !UUID_RE.test(projectId)) return { ok: false, error: "not_found" };
+  const folderId = typeof folder === "string" ? parseDriveFolderId(folder) : null;
+  if (!folderId) return { ok: false, error: "invalid_url" };
+
+  const result = await assignProjectFolderFromApp(projectId, folderId);
+  switch (result.status) {
+    case "ready":
+      if (result.previousFolderId !== folderId) {
+        await recordChange({
+          entity: "project",
+          entityId: projectId,
+          actorId: user.member.id,
+          field: "driveFolder",
+          before: result.previousFolderId ? (result.previousFolderName ?? "Otra carpeta") : null,
+          after: result.folderName,
+        });
+      }
+      // No revalidation: the caller invalidates the Archivos, Resumen and shell keys.
+      return { ok: true, folderName: result.folderName };
+    case "unreachable":
+      return { ok: false, error: "unreachable", serviceAccountEmail: result.serviceAccountEmail };
+    case "not_a_folder":
+    case "not_found":
+      return { ok: false, error: result.status };
+    case "failed":
+      return { ok: false, error: "failed" };
+  }
 }
 
 export async function archiveProjectAction(
