@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
-import { FormSheet } from "@/components/patterns/FormSheet";
+import { FormDialog } from "@/components/patterns/FormDialog";
+import { FormSheet, type FormSheetProps } from "@/components/patterns/FormSheet";
 import TaskDependencies from "@/components/tareas/TaskDependencies";
 import {
   TASK_ATTACHMENT_ACCEPT,
@@ -34,6 +35,7 @@ import { Button } from "@/components/ui/shadcn/button";
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/shadcn/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/shadcn/tabs";
 import { Textarea } from "@/components/ui/shadcn/textarea";
 import { StatusChip } from "@/components/widgets/StatusChip";
 import { EtapaBadge } from "@/components/widgets/EtapaBadge";
@@ -41,10 +43,13 @@ import { canChangeActivityStatus, resolveActivitiesCapabilities } from "@/lib/au
 import { cachedDateTimeFormat } from "@/lib/dates/zoned-formatters";
 import { actionErrorText } from "@/lib/errors";
 import { mutationErrorText } from "@/lib/query/mutation";
+import { taskOpenModeOptions } from "@/lib/query/options/me";
 import { taskSheetOptions } from "@/lib/query/options/tareas";
 import { selectCurrentUser, useSessionStore } from "@/lib/stores/session-store";
 import { isDueDateLate, parseStatusValue, statusSelectItems, statusSelectValue } from "@/lib/tasks/status-options";
+import { DEFAULT_TASK_OPEN_MODE } from "@/lib/tareas/task-open-mode";
 import type { StaffRef, TaskPatch, TaskPriority, TaskRef } from "@/lib/types/core";
+import type { TaskOpenMode } from "@/lib/types/redesign";
 
 import { TaskHoursField } from "./TaskHoursField";
 import { TASK_COMMENT_PARAM } from "./TaskCommentCell";
@@ -99,13 +104,20 @@ export function TaskSheetRoute() {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const taskId = searchParams.get(TASK_SHEET_PARAM);
+  // "Abrir tareas" (#1301): until it loads (or if it fails) tasks open in the panel, as before.
+  const openMode = useQuery({ ...taskOpenModeOptions(), enabled: taskId !== null });
+  const layout: TaskOpenMode = openMode.data?.mode ?? DEFAULT_TASK_OPEN_MODE;
 
   const close = useCallback(() => {
     shallowNavigate("replace", `${pathname}${taskSheetSearch(searchParams, null)}`);
   }, [pathname, searchParams]);
 
   if (!taskId) return null;
-  return <TaskSheet taskId={taskId} onClose={close} />;
+  return layout === "ventana" ? (
+    <TaskDialog taskId={taskId} onClose={close} />
+  ) : (
+    <TaskSheet taskId={taskId} onClose={close} />
+  );
 }
 
 // ── "@" mentions ────────────────────────────────────────────────────────────
@@ -342,7 +354,32 @@ function todayIso(): string {
  * can't see loads as missing (the server returns null), so nothing of it
  * reaches the page.
  */
-export function TaskSheet({ taskId, onClose }: TaskSheetProps) {
+export function TaskSheet(props: TaskSheetProps) {
+  return <TaskDetail {...props} layout="panel" />;
+}
+
+/**
+ * Task dialog ("Ventana emergente", #1302): the same task as `TaskSheet`,
+ * centered over the view (about 1080 px, full screen on a phone). The detail
+ * goes on the left; Comentarios (composer first, then the thread) and
+ * Actividad are tabs on the right.
+ */
+export function TaskDialog(props: TaskSheetProps) {
+  return <TaskDetail {...props} layout="ventana" />;
+}
+
+/** The shell of each layout: the right sheet or the wide dialog. */
+function DetailShell({ layout, ...props }: FormSheetProps & { layout: TaskOpenMode }) {
+  if (layout === "ventana") return <FormDialog {...props} size="xl" />;
+  return <FormSheet {...props} />;
+}
+
+/**
+ * The task detail behind both layouts: one load, one set of mutations, the
+ * same sections. `panel` stacks them in the sheet exactly as before;
+ * `ventana` arranges them in two columns.
+ */
+function TaskDetail({ taskId, onClose, layout }: TaskSheetProps & { layout: TaskOpenMode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -415,7 +452,8 @@ export function TaskSheet({ taskId, onClose }: TaskSheetProps) {
 
   if (query.isError || (query.isSuccess && task === null)) {
     return (
-      <FormSheet
+      <DetailShell
+        layout={layout}
         title="Tarea no disponible"
         open
         onOpenChange={handleOpenChange}
@@ -425,13 +463,14 @@ export function TaskSheet({ taskId, onClose }: TaskSheetProps) {
         <p role="status" className="text-sm text-muted-foreground">
           {query.isError ? actionErrorText(query.error) : NOT_FOUND_COPY}
         </p>
-      </FormSheet>
+      </DetailShell>
     );
   }
 
   if (!task || !draft || draft.taskId !== task.id) {
     return (
-      <FormSheet
+      <DetailShell
+        layout={layout}
         title="Detalle de tarea"
         open
         onOpenChange={handleOpenChange}
@@ -442,7 +481,7 @@ export function TaskSheet({ taskId, onClose }: TaskSheetProps) {
         <p role="status" className="text-sm text-muted-foreground">
           Cargando tarea…
         </p>
-      </FormSheet>
+      </DetailShell>
     );
   }
 
@@ -517,298 +556,396 @@ export function TaskSheet({ taskId, onClose }: TaskSheetProps) {
     activity: `tarea-${task.id}-actividad`,
   };
 
-  return (
-    <FormSheet
-      title="Detalle de tarea"
-      description={task.project.name}
-      open
-      onOpenChange={handleOpenChange}
-      onSubmit={saveDraft}
-      submitLabel="Guardar cambios"
-      pending={busy}
-      error={error}
-    >
-      <div data-slot="task-sheet" className="space-y-6">
-        {/* Header row: the status select; the sheet's own close button sits in its header. */}
-        <div className="flex flex-wrap items-center gap-3">
+  const statusRow = (
+    <div className="flex flex-wrap items-center gap-3">
+      <Select
+        items={Object.fromEntries(statusItems.map((s) => [s.value, s.label]))}
+        value={statusSelectValue(task)}
+        disabled={!canChangeStatus || busy}
+        onValueChange={(v) => {
+          if (v) changeStatus(v as string);
+        }}
+      >
+        <SelectTrigger aria-label="Estatus" className="w-48">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {statusItems.map((s) => (
+            <SelectItem key={s.value} value={s.value}>
+              {s.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <WaitingBadge waitingOn={task.waitingOn} />
+    </div>
+  );
+
+  const parentLine = (
+    <>
+      {task.parentTaskId ? (
+        task.parentTitle !== null ? (
+          <p className="text-sm text-muted-foreground">
+            Subtarea de{" "}
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto p-0"
+              onClick={() => openTask({ id: task.parentTaskId as string })}
+            >
+              {task.parentTitle}
+            </Button>
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">Tarea padre eliminada</p>
+        )
+      ) : null}
+    </>
+  );
+
+  const titleField = (
+    <div>
+      <Label htmlFor={ids.title} className="sr-only">
+        Título
+      </Label>
+      <Input
+        id={ids.title}
+        value={draft.title}
+        disabled={!canEdit}
+        onChange={(event) => setDraft({ ...draft, title: event.target.value })}
+        className="h-auto text-lg font-semibold"
+      />
+    </div>
+  );
+
+  const properties = (
+    <dl className="grid grid-cols-[8.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 text-sm">
+      <dt className="text-muted-foreground">Estatus</dt>
+      <dd>
+        <StatusChip status={{ status: task.status, customStatus: task.customStatus }} />
+      </dd>
+
+      <dt className="text-muted-foreground">Responsable</dt>
+      <dd>
+        {canReassign ? (
           <Select
-            items={Object.fromEntries(statusItems.map((s) => [s.value, s.label]))}
-            value={statusSelectValue(task)}
-            disabled={!canChangeStatus || busy}
+            items={{
+              [NO_MANAGER]: "Sin responsable",
+              ...Object.fromEntries(staff.map((s) => [s.id, s.name])),
+              ...(managerMissing && task.manager ? { [task.manager.id]: task.manager.name } : {}),
+            }}
+            value={task.managerId ?? NO_MANAGER}
+            disabled={busy}
             onValueChange={(v) => {
-              if (v) changeStatus(v as string);
+              const next = v && v !== NO_MANAGER ? (v as string) : null;
+              if (next === task.managerId) return;
+              setError(null);
+              assign.mutate(next);
             }}
           >
-            <SelectTrigger aria-label="Estatus" className="w-48">
+            <SelectTrigger aria-label="Responsable" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {statusItems.map((s) => (
-                <SelectItem key={s.value} value={s.value}>
-                  {s.label}
+              <SelectItem value={NO_MANAGER}>Sin responsable</SelectItem>
+              {managerMissing && task.manager ? (
+                <SelectItem value={task.manager.id}>{task.manager.name}</SelectItem>
+              ) : null}
+              {staff.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <WaitingBadge waitingOn={task.waitingOn} />
-        </div>
+        ) : (
+          <ResponsableAvatar person={task.manager} showUnassignedText className="text-foreground" />
+        )}
+      </dd>
 
-        {task.parentTaskId ? (
-          task.parentTitle !== null ? (
-            <p className="text-sm text-muted-foreground">
-              Subtarea de{" "}
-              <Button
-                variant="link"
-                size="sm"
-                className="h-auto p-0"
-                onClick={() => openTask({ id: task.parentTaskId as string })}
-              >
-                {task.parentTitle}
-              </Button>
-            </p>
-          ) : (
-            <p className="text-sm text-muted-foreground">Tarea padre eliminada</p>
-          )
+      <dt className="text-muted-foreground">{SUPPORT_COLUMN_LABEL}</dt>
+      <dd data-slot="task-support" className="text-foreground">
+        <PeopleStack people={task.support} label={SUPPORT_COLUMN_LABEL} />
+      </dd>
+
+      <dt className="text-muted-foreground">Proyecto</dt>
+      <dd>
+        <Link href={`/proyectos/${task.project.id}`} className="text-foreground underline underline-offset-4">
+          {task.project.name}
+        </Link>
+      </dd>
+
+      <dt className="text-muted-foreground">Etapa</dt>
+      <dd>
+        {task.workflow ? (
+          <EtapaBadge etapa={task.workflow} variant="chip" />
+        ) : showEtapaSelect ? (
+          <TaskEtapaSelect
+            etapas={etapas}
+            disabled={!canEdit || busy}
+            triggerClassName="w-full"
+            onChange={(id) => void patch({ workflowId: id })}
+          />
+        ) : (
+          <span className="text-muted-foreground">{isAdminTask ? "Administración" : "Sin etapa"}</span>
+        )}
+      </dd>
+
+      {showPhase ? (
+        <>
+          <dt className="text-muted-foreground">Fase</dt>
+          <dd>
+            <TaskPhaseSelect
+              task={task}
+              phases={phases}
+              disabled={!canEdit || busy}
+              triggerClassName="w-full"
+              onChange={(id) => void patch({ phaseId: id })}
+            />
+          </dd>
+        </>
+      ) : null}
+
+      {showSpace ? (
+        <>
+          <dt className="text-muted-foreground">Espacio</dt>
+          <dd>
+            <TaskSpaceSelect
+              task={task}
+              spaces={spaceOptions}
+              disabled={!canEdit || busy}
+              triggerClassName="w-full"
+              onChange={(id) => void patch({ spaceId: id })}
+            />
+          </dd>
+        </>
+      ) : null}
+
+      <dt>
+        <label htmlFor={ids.commitment} className="text-muted-foreground">
+          Fecha compromiso
+        </label>
+      </dt>
+      <dd className="space-y-1">
+        <Input
+          id={ids.commitment}
+          type="date"
+          value={draft.commitmentDate}
+          disabled={!canEdit || busy}
+          aria-describedby={lateCommitment ? ids.late : undefined}
+          onChange={(event) => setDraft({ ...draft, commitmentDate: event.target.value })}
+        />
+        {lateCommitment && task.commitmentDate ? (
+          <p id={ids.late} className="text-xs text-destructive">
+            Vencida desde el {formatShortDate(task.commitmentDate)}
+          </p>
         ) : null}
+      </dd>
+
+      <dt>
+        <label htmlFor={ids.review} className="text-muted-foreground">
+          Revisión
+        </label>
+      </dt>
+      <dd>
+        <Input
+          id={ids.review}
+          type="date"
+          value={draft.reviewDate}
+          disabled={!canEdit || busy}
+          onChange={(event) => setDraft({ ...draft, reviewDate: event.target.value })}
+        />
+      </dd>
+
+      <dt>
+        <label htmlFor={ids.hours} className="text-muted-foreground">
+          {HOURS_FIELD_LABEL}
+        </label>
+      </dt>
+      <dd>
+        <TaskHoursField
+          id={ids.hours}
+          task={task}
+          disabled={!canEdit || busy}
+          onSave={(value) => {
+            setError(null);
+            hours.mutate(value);
+          }}
+        />
+      </dd>
+
+      <dt className="text-muted-foreground">Prioridad</dt>
+      <dd>
+        <Select
+          items={Object.fromEntries(PRIORITIES.map((p) => [p, PRIORITY_LABEL[p]]))}
+          value={task.priority}
+          disabled={!canEdit || busy}
+          onValueChange={(v) => {
+            if (v && v !== task.priority) void patch({ priority: v as TaskPriority });
+          }}
+        >
+          <SelectTrigger aria-label="Prioridad" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PRIORITIES.map((p) => (
+              <SelectItem key={p} value={p}>
+                {PRIORITY_LABEL[p]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </dd>
+    </dl>
+  );
+
+  const description = (
+    <section className="space-y-2">
+      <Label htmlFor={ids.notes} className="text-base font-semibold">
+        Descripción
+      </Label>
+      <Textarea
+        id={ids.notes}
+        rows={4}
+        value={draft.notes}
+        disabled={!canEdit}
+        placeholder="Agrega una descripción"
+        onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
+      />
+    </section>
+  );
+
+  const subtasks = (
+    <>
+      {!isSubtask ? (
+        <TaskSubtasks key={task.id} parentId={task.id} projectId={task.projectId} onOpenSubtask={openTask} />
+      ) : null}
+    </>
+  );
+
+  const dependencies = (
+    <TaskDependencies
+      key={`deps-${task.id}`}
+      taskId={task.id}
+      projectId={task.projectId}
+      onOpenTask={openTask}
+    />
+  );
+
+  const attachments = (
+    <section aria-labelledby={ids.files} className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <h3 id={ids.files} className="text-base font-semibold text-foreground">
+          Adjuntos
+        </h3>
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:border-primary hover:text-foreground">
+          Adjuntar
+          <input
+            type="file"
+            accept={TASK_ATTACHMENT_ACCEPT}
+            className="sr-only"
+            aria-label="Adjuntar imagen o .txt (máx. 10MB)"
+            onChange={handleAttachmentChange}
+          />
+        </label>
+      </div>
+      <TaskAttachmentGrid task={task} />
+      {attachmentError ? <p className="text-xs text-destructive">{attachmentError}</p> : null}
+    </section>
+  );
+
+  const commentComposer = (
+    <CommentComposer
+      key={task.id}
+      staff={staff}
+      autoFocus={searchParams.get(TASK_COMMENT_PARAM) !== null}
+      onSubmit={async (text) => {
+        await comment.mutateAsync(text);
+      }}
+    />
+  );
+
+  const shellProps = {
+    title: "Detalle de tarea",
+    description: task.project.name,
+    open: true,
+    onOpenChange: handleOpenChange,
+    onSubmit: saveDraft,
+    submitLabel: "Guardar cambios",
+    pending: busy,
+    error,
+  };
+
+  if (layout === "ventana") {
+    const comments = sortedHistory.filter((event) => event.kind === "comentario");
+    const changes = sortedHistory.filter((event) => event.kind !== "comentario");
+    return (
+      <DetailShell layout={layout} {...shellProps}>
+        <div data-slot="task-dialog" className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+          <div data-slot="task-dialog-detail" className="min-w-0 space-y-6">
+            {statusRow}
+            {parentLine}
+            {titleField}
+            {properties}
+            {description}
+            {subtasks}
+            {dependencies}
+            {attachments}
+            <ImportDataPanel importData={importData} />
+          </div>
+          <section
+            data-slot="task-dialog-conversation"
+            aria-label="Conversación"
+            className="min-w-0 space-y-3 lg:border-l lg:pl-6"
+          >
+            <Tabs defaultValue="comentarios">
+              <TabsList>
+                <TabsTrigger value="comentarios">Comentarios {comments.length}</TabsTrigger>
+                <TabsTrigger value="actividad">Actividad</TabsTrigger>
+              </TabsList>
+              <TabsContent value="comentarios" className="space-y-4 pt-3">
+                {commentComposer}
+                <HistoryEventList
+                  events={comments}
+                  names={historyNames}
+                  empty={<p className="text-sm text-muted-foreground">Aún no hay comentarios. Escribe el primero.</p>}
+                />
+              </TabsContent>
+              <TabsContent value="actividad" className="pt-3">
+                <HistoryEventList
+                  events={changes}
+                  names={historyNames}
+                  empty={<p className="text-sm text-muted-foreground">Todavía no hay actividad en esta tarea.</p>}
+                />
+              </TabsContent>
+            </Tabs>
+          </section>
+        </div>
+      </DetailShell>
+    );
+  }
+
+  return (
+    <DetailShell layout={layout} {...shellProps}>
+      <div data-slot="task-sheet" className="space-y-6">
+        {/* Header row: the status select; the sheet's own close button sits in its header. */}
+        {statusRow}
+
+        {parentLine}
 
         {/* Inline-editable title. */}
-        <div>
-          <Label htmlFor={ids.title} className="sr-only">
-            Título
-          </Label>
-          <Input
-            id={ids.title}
-            value={draft.title}
-            disabled={!canEdit}
-            onChange={(event) => setDraft({ ...draft, title: event.target.value })}
-            className="h-auto text-lg font-semibold"
-          />
-        </div>
+        {titleField}
 
         {/* Properties grid. */}
-        <dl className="grid grid-cols-[8.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-3 text-sm">
-          <dt className="text-muted-foreground">Estatus</dt>
-          <dd>
-            <StatusChip status={{ status: task.status, customStatus: task.customStatus }} />
-          </dd>
+        {properties}
 
-          <dt className="text-muted-foreground">Responsable</dt>
-          <dd>
-            {canReassign ? (
-              <Select
-                items={{
-                  [NO_MANAGER]: "Sin responsable",
-                  ...Object.fromEntries(staff.map((s) => [s.id, s.name])),
-                  ...(managerMissing && task.manager ? { [task.manager.id]: task.manager.name } : {}),
-                }}
-                value={task.managerId ?? NO_MANAGER}
-                disabled={busy}
-                onValueChange={(v) => {
-                  const next = v && v !== NO_MANAGER ? (v as string) : null;
-                  if (next === task.managerId) return;
-                  setError(null);
-                  assign.mutate(next);
-                }}
-              >
-                <SelectTrigger aria-label="Responsable" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NO_MANAGER}>Sin responsable</SelectItem>
-                  {managerMissing && task.manager ? (
-                    <SelectItem value={task.manager.id}>{task.manager.name}</SelectItem>
-                  ) : null}
-                  {staff.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>
-                      {s.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <ResponsableAvatar person={task.manager} showUnassignedText className="text-foreground" />
-            )}
-          </dd>
+        {description}
 
-          <dt className="text-muted-foreground">{SUPPORT_COLUMN_LABEL}</dt>
-          <dd data-slot="task-support" className="text-foreground">
-            <PeopleStack people={task.support} label={SUPPORT_COLUMN_LABEL} />
-          </dd>
+        {subtasks}
 
-          <dt className="text-muted-foreground">Proyecto</dt>
-          <dd>
-            <Link href={`/proyectos/${task.project.id}`} className="text-foreground underline underline-offset-4">
-              {task.project.name}
-            </Link>
-          </dd>
+        {dependencies}
 
-          <dt className="text-muted-foreground">Etapa</dt>
-          <dd>
-            {task.workflow ? (
-              <EtapaBadge etapa={task.workflow} variant="chip" />
-            ) : showEtapaSelect ? (
-              <TaskEtapaSelect
-                etapas={etapas}
-                disabled={!canEdit || busy}
-                triggerClassName="w-full"
-                onChange={(id) => void patch({ workflowId: id })}
-              />
-            ) : (
-              <span className="text-muted-foreground">{isAdminTask ? "Administración" : "Sin etapa"}</span>
-            )}
-          </dd>
-
-          {showPhase ? (
-            <>
-              <dt className="text-muted-foreground">Fase</dt>
-              <dd>
-                <TaskPhaseSelect
-                  task={task}
-                  phases={phases}
-                  disabled={!canEdit || busy}
-                  triggerClassName="w-full"
-                  onChange={(id) => void patch({ phaseId: id })}
-                />
-              </dd>
-            </>
-          ) : null}
-
-          {showSpace ? (
-            <>
-              <dt className="text-muted-foreground">Espacio</dt>
-              <dd>
-                <TaskSpaceSelect
-                  task={task}
-                  spaces={spaceOptions}
-                  disabled={!canEdit || busy}
-                  triggerClassName="w-full"
-                  onChange={(id) => void patch({ spaceId: id })}
-                />
-              </dd>
-            </>
-          ) : null}
-
-          <dt>
-            <label htmlFor={ids.commitment} className="text-muted-foreground">
-              Fecha compromiso
-            </label>
-          </dt>
-          <dd className="space-y-1">
-            <Input
-              id={ids.commitment}
-              type="date"
-              value={draft.commitmentDate}
-              disabled={!canEdit || busy}
-              aria-describedby={lateCommitment ? ids.late : undefined}
-              onChange={(event) => setDraft({ ...draft, commitmentDate: event.target.value })}
-            />
-            {lateCommitment && task.commitmentDate ? (
-              <p id={ids.late} className="text-xs text-destructive">
-                Vencida desde el {formatShortDate(task.commitmentDate)}
-              </p>
-            ) : null}
-          </dd>
-
-          <dt>
-            <label htmlFor={ids.review} className="text-muted-foreground">
-              Revisión
-            </label>
-          </dt>
-          <dd>
-            <Input
-              id={ids.review}
-              type="date"
-              value={draft.reviewDate}
-              disabled={!canEdit || busy}
-              onChange={(event) => setDraft({ ...draft, reviewDate: event.target.value })}
-            />
-          </dd>
-
-          <dt>
-            <label htmlFor={ids.hours} className="text-muted-foreground">
-              {HOURS_FIELD_LABEL}
-            </label>
-          </dt>
-          <dd>
-            <TaskHoursField
-              id={ids.hours}
-              task={task}
-              disabled={!canEdit || busy}
-              onSave={(value) => {
-                setError(null);
-                hours.mutate(value);
-              }}
-            />
-          </dd>
-
-          <dt className="text-muted-foreground">Prioridad</dt>
-          <dd>
-            <Select
-              items={Object.fromEntries(PRIORITIES.map((p) => [p, PRIORITY_LABEL[p]]))}
-              value={task.priority}
-              disabled={!canEdit || busy}
-              onValueChange={(v) => {
-                if (v && v !== task.priority) void patch({ priority: v as TaskPriority });
-              }}
-            >
-              <SelectTrigger aria-label="Prioridad" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PRIORITIES.map((p) => (
-                  <SelectItem key={p} value={p}>
-                    {PRIORITY_LABEL[p]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </dd>
-        </dl>
-
-        <section className="space-y-2">
-          <Label htmlFor={ids.notes} className="text-base font-semibold">
-            Descripción
-          </Label>
-          <Textarea
-            id={ids.notes}
-            rows={4}
-            value={draft.notes}
-            disabled={!canEdit}
-            placeholder="Agrega una descripción"
-            onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
-          />
-        </section>
-
-        {!isSubtask ? (
-          <TaskSubtasks key={task.id} parentId={task.id} projectId={task.projectId} onOpenSubtask={openTask} />
-        ) : null}
-
-        <TaskDependencies
-          key={`deps-${task.id}`}
-          taskId={task.id}
-          projectId={task.projectId}
-          onOpenTask={openTask}
-        />
-
-        <section aria-labelledby={ids.files} className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <h3 id={ids.files} className="text-base font-semibold text-foreground">
-              Adjuntos
-            </h3>
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:border-primary hover:text-foreground">
-              Adjuntar
-              <input
-                type="file"
-                accept={TASK_ATTACHMENT_ACCEPT}
-                className="sr-only"
-                aria-label="Adjuntar imagen o .txt (máx. 10MB)"
-                onChange={handleAttachmentChange}
-              />
-            </label>
-          </div>
-          <TaskAttachmentGrid task={task} />
-          {attachmentError ? <p className="text-xs text-destructive">{attachmentError}</p> : null}
-        </section>
+        {attachments}
 
         <section aria-labelledby={ids.activity} className="space-y-3">
           <h3 id={ids.activity} className="text-base font-semibold text-foreground">
@@ -819,18 +956,11 @@ export function TaskSheet({ taskId, onClose }: TaskSheetProps) {
             names={historyNames}
             empty={<p className="text-sm text-muted-foreground">Todavía no hay actividad en esta tarea.</p>}
           />
-          <CommentComposer
-            key={task.id}
-            staff={staff}
-            autoFocus={searchParams.get(TASK_COMMENT_PARAM) !== null}
-            onSubmit={async (text) => {
-              await comment.mutateAsync(text);
-            }}
-          />
+          {commentComposer}
         </section>
 
         <ImportDataPanel importData={importData} />
       </div>
-    </FormSheet>
+    </DetailShell>
   );
 }

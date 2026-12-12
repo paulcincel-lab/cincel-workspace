@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, jsonb, numeric, text, time, uuid } from "drizzle-orm/pg-core";
-import { bytea, colorMode, core, density, presentationStyle, stamps, themeId } from "./_schema";
+import { bytea, colorMode, core, density, presentationStyle, stamps, taskOpenMode, themeId } from "./_schema";
 import { staff } from "./people";
 
 /** UI preferences per staff (redesign BE §3.3). A missing row means all defaults. */
@@ -27,6 +27,8 @@ export const userPreferences = core.table(
     quietTo: time("quiet_to"),
     /** "Ocultar completadas" in the task tables (#1039). */
     hideCompletedTasks: boolean("hide_completed_tasks").notNull().default(false),
+    /** "Abrir tareas" (#1301); null = the org default (`taskOpenModeDefault`). */
+    taskOpenMode: taskOpenMode("task_open_mode"),
     /** Column widths in px per table id and column key (#1125): `{ [tableId]: { [columnKey]: px } }`. */
     tableColumnWidths: jsonb("table_column_widths").$type<Record<string, Record<string, number>>>().notNull().default({}),
     ...stamps,

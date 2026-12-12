@@ -95,6 +95,8 @@ export const qk = {
     /** One Mi espacio task list (#1051): an Analítico group, a board column or an Esencial card, 30 a page. */
     tasksList: (f: MeTasksListFilters) => ["me", "tasks", "list", f] as const,
     preferences: () => ["me", "preferences"] as const,
+    /** "Abrir tareas" (#1301): the viewer's mode, own choice and the org default. */
+    taskOpenMode: () => ["me", "task-open-mode"] as const,
     profile: () => ["me", "profile"] as const,
     notifications: (f: { unreadOnly?: boolean; kinds?: string[] }) => ["me", "notifications", f] as const,
     /** Unread and total per kind (Mi espacio Analítico); not under the `me.notifications` prefix. */

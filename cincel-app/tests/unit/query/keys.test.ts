@@ -25,6 +25,7 @@ function shapes() {
     "me.tasksSummary": qk.me.tasksSummary({ etapa: "diseno", q: null }),
     "me.tasksList": qk.me.tasksList({ proyecto: "p1", etapa: "diseno", orderBy: "retraso" }),
     "me.preferences": qk.me.preferences(),
+    "me.taskOpenMode": qk.me.taskOpenMode(),
     "me.profile": qk.me.profile(),
     "me.notifications": qk.me.notifications({ unreadOnly: true, kinds: ["task"] }),
     "me.notificationsSummary": qk.me.notificationsSummary(),

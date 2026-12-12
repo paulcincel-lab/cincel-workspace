@@ -33,6 +33,7 @@ export const ThemeIdSchema = z.enum(["azul", "calido", "grafito"]);
 export const ColorModeSchema = z.enum(["light", "dark", "system"]);
 export const PresentationStyleSchema = z.enum(["visual", "esencial", "analitico"]);
 export const DensitySchema = z.enum(["comoda", "compacta"]);
+export const TaskOpenModeSchema = z.enum(["panel", "ventana"]);
 export const TextSizeSchema = z.union([
   z.literal(13),
   z.literal(13.5),
@@ -156,6 +157,7 @@ const OrgAppearanceObjectSchema = z
     shape: ShapeSchema,
     styleDefault: PresentationStyleSchema,
     allowUserOverride: z.boolean(),
+    taskOpenModeDefault: TaskOpenModeSchema.optional(),
   })
   .strict();
 

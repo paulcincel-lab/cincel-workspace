@@ -36,11 +36,16 @@ import { formErrorCopy, type FormSheetProps } from "./FormSheet";
  * - Ignores the presentation style: the same shell in Visual, Esencial and
  *   Analítico.
  */
-export type FormDialogProps = FormSheetProps & { dismissible?: boolean };
+export type FormDialogProps = Omit<FormSheetProps, "size"> & {
+  dismissible?: boolean;
+  /** `xl`: about 1080 px wide, full screen on a phone (the task dialog, #1302). */
+  size?: FormSheetProps["size"] | "xl";
+};
 
-const SIZE_CLASS: Record<NonNullable<FormSheetProps["size"]>, string> = {
+const SIZE_CLASS: Record<NonNullable<FormDialogProps["size"]>, string> = {
   md: "sm:max-w-[480px]",
   lg: "sm:max-w-[720px]",
+  xl: "h-dvh max-h-dvh w-full max-w-full rounded-none sm:h-auto sm:max-h-[calc(100dvh-4rem)] sm:max-w-[1080px] sm:rounded-xl",
 };
 
 export function FormDialog({

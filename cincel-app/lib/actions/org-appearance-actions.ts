@@ -53,9 +53,16 @@ async function saveOrgAppearance(input: OrgAppearance, acceptLowContrast: boolea
       `LOW_CONTRAST: ${failing.map((result) => `${result.pair} ${result.mode} ${formatRatio(result.ratio)}`).join(", ")}`,
     );
   }
-  const stored = await orgAppearanceRepository.writeOrgAppearance(() => appearance);
+  // "Abrir tareas" is set on Ajustes › Apariencia (#1301); a theme save that doesn't carry it keeps it.
+  const stored = await orgAppearanceRepository.writeOrgAppearance((current) =>
+    withTaskOpenModeDefault(appearance, appearance.taskOpenModeDefault ?? current?.taskOpenModeDefault),
+  );
   revalidatePath("/", "layout");
   return withoutVersion(stored);
+}
+
+function withTaskOpenModeDefault(appearance: OrgAppearance, mode: OrgAppearance["taskOpenModeDefault"]): OrgAppearance {
+  return mode ? { ...appearance, taskOpenModeDefault: mode } : appearance;
 }
 
 /**
@@ -77,6 +84,7 @@ async function resetOrgAppearance(base: ThemeId): Promise<OrgAppearance> {
       ...structuredClone(THEME_PRESETS[theme]),
       styleDefault: kept.styleDefault,
       allowUserOverride: kept.allowUserOverride,
+      ...(kept.taskOpenModeDefault ? { taskOpenModeDefault: kept.taskOpenModeDefault } : {}),
     };
   });
   revalidatePath("/", "layout");

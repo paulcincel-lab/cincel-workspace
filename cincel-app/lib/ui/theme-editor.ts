@@ -121,6 +121,7 @@ export function applyPreset(draft: OrgAppearance, preset: OrgAppearance): OrgApp
     ...preset,
     styleDefault: draft.styleDefault,
     allowUserOverride: draft.allowUserOverride,
+    ...(draft.taskOpenModeDefault ? { taskOpenModeDefault: draft.taskOpenModeDefault } : {}),
   };
 }
 
