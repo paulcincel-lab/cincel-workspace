@@ -44,7 +44,8 @@ function offenders(): string[] {
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
 describe("query patterns (#1051)", () => {
-  it("no whole-store subscriptions, client-filtered full lists or sorts over paged rows", () => {
+  // It reads and checks every source file: ~3 s locally, close to 20 s on the shared CI runner.
+  it("no whole-store subscriptions, client-filtered full lists or sorts over paged rows", { timeout: 60_000 }, () => {
     expect(offenders()).toEqual([]);
   });
 
