@@ -84,6 +84,8 @@ export const themeId = core.enum("theme_id", ["azul", "calido", "grafito"]);
 export const colorMode = core.enum("color_mode", ["light", "dark", "system"]);
 export const presentationStyle = core.enum("presentation_style", ["visual", "esencial", "analitico"]);
 export const density = core.enum("density", ["comoda", "compacta"]);
+/** How a task opens from `?tarea=` (#1301): the side sheet or the centered dialog. */
+export const taskOpenMode = core.enum("task_open_mode", ["panel", "ventana"]);
 export const notificationKind = core.enum("notification_kind", [
   "asignacion",
   "mencion",

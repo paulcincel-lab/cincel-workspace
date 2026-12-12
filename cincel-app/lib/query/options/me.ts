@@ -1,8 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { fetchMyProfileAction } from "@/lib/actions/page-data/me-actions";
+import { fetchMyTaskOpenModeAction } from "@/lib/actions/task-open-mode-actions";
 import { fetchMyTodayAction } from "@/lib/actions/time-tracking-actions";
 import { qk, STALE } from "@/lib/query/keys";
+import type { TaskOpenModeState } from "@/lib/tareas/task-open-mode";
 import type { TodayStatus } from "@/lib/types/redesign";
 import type { MyProfile } from "@/lib/types/shell";
 
@@ -39,5 +41,17 @@ export function meProfileOptions(initial?: MyProfile) {
     queryFn: () => fetchMyProfileAction(),
     staleTime: STALE.meProfile,
     initialData: initial,
+  });
+}
+
+/**
+ * "Abrir tareas" (#1301): how `?tarea=` opens a task for the viewer. 5 min
+ * stale; Ajustes › Apariencia writes it with `setQueryData` after a save.
+ */
+export function taskOpenModeOptions() {
+  return queryOptions<TaskOpenModeState>({
+    queryKey: qk.me.taskOpenMode(),
+    queryFn: () => fetchMyTaskOpenModeAction(),
+    staleTime: STALE.meProfile,
   });
 }

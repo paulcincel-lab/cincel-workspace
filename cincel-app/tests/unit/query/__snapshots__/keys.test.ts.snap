@@ -428,6 +428,10 @@ exports[`qk > builds every key shape 1`] = `
     "reminders",
     "today-tomorrow",
   ],
+  "me.taskOpenMode": [
+    "me",
+    "task-open-mode",
+  ],
   "me.tasks": [
     "me",
     "tasks",
@@ -961,6 +965,7 @@ exports[`qk > covers every key of the factory 1`] = `
   "me.tasksSummary",
   "me.tasksList",
   "me.preferences",
+  "me.taskOpenMode",
   "me.profile",
   "me.notifications",
   "me.notificationsSummary",

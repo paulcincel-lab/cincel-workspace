@@ -23,6 +23,8 @@ export type ThemeId = "azul" | "calido" | "grafito";
 export type ColorMode = "light" | "dark" | "system";
 export type PresentationStyle = "visual" | "esencial" | "analitico";
 export type Density = "comoda" | "compacta";
+/** How a task opens from `?tarea=` (#1301): the side sheet (today) or the centered dialog. */
+export type TaskOpenMode = "panel" | "ventana";
 export type TextSize = 13 | 13.5 | 14 | 14.5 | 15 | 15.5 | 16;
 
 /** Remembered column widths in px: `{ [tableId]: { [columnKey]: px } }` (#1125). */
@@ -76,6 +78,8 @@ export type OrgAppearance = {
   shape: { radius: number; cardPadding: number; gap: number; shadow: ShadowLevel };
   styleDefault: PresentationStyle;
   allowUserOverride: boolean;
+  /** "Abrir tareas" for whoever has no own choice (#1301). Missing means `panel`. */
+  taskOpenModeDefault?: TaskOpenMode;
 };
 
 /**
