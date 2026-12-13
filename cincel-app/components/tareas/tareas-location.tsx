@@ -1,10 +1,12 @@
 "use client";
 
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, memo, useContext, useMemo, type ComponentType, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { parseTareasQuery, type TareasQuery } from "@/lib/tareas/query";
 import { useHideCompletedPreference } from "@/lib/stores/appearance-store";
+import { useStyle } from "@/components/shell/StyleProvider";
+import type { PresentationStyle } from "@/lib/types/redesign";
 
 /**
  * Params that open something over the list (the task sheet and its comment
@@ -26,6 +28,12 @@ export type TareasLocation = {
   listSearch: string;
   /** The `/tareas` query parsed from `listSearch`. */
   query: TareasQuery;
+  /**
+   * The current presentation style. `useStyle` reads `useSearchParams` (for
+   * `?estilo=`), so a view calling it re-renders on every URL change; the
+   * views read it here instead (#1306).
+   */
+  style: PresentationStyle;
 };
 
 const TareasLocationContext = createContext<TareasLocation | null>(null);
@@ -41,13 +49,15 @@ export function TareasLocationProvider({ children }: { children: ReactNode }) {
   const listSearch = listSearchOf(useSearchParams()?.toString() ?? "");
   // A URL without `?completadas=` follows the viewer's "Ocultar completadas" preference.
   const [hideCompleted] = useHideCompletedPreference();
+  const { style } = useStyle();
   const value = useMemo<TareasLocation>(
     () => ({
       pathname,
       listSearch,
       query: parseTareasQuery(new URLSearchParams(listSearch), { completadas: !hideCompleted }),
+      style,
     }),
-    [pathname, listSearch, hideCompleted],
+    [pathname, listSearch, hideCompleted, style],
   );
   return <TareasLocationContext.Provider value={value}>{children}</TareasLocationContext.Provider>;
 }
@@ -62,4 +72,24 @@ export function useTareasLocation(): TareasLocation {
   const location = useContext(TareasLocationContext);
   if (!location) throw new Error("useTareasLocation needs a <TareasLocationProvider>");
   return location;
+}
+
+/**
+ * `Inner`, memoized, under the nearest `TareasLocationProvider`, or under its
+ * own when mounted alone (tests, a page without the Tareas shell). Inside the
+ * shell, opening a task re-renders neither the wrapper's child nor `Inner`.
+ */
+export function withTareasLocation<P extends object>(Inner: ComponentType<P>, name: string): ComponentType<P> {
+  const Memo = memo(Inner);
+  function WithTareasLocation(props: P) {
+    return useTareasLocationOrNull() ? (
+      <Memo {...props} />
+    ) : (
+      <TareasLocationProvider>
+        <Memo {...props} />
+      </TareasLocationProvider>
+    );
+  }
+  WithTareasLocation.displayName = name;
+  return WithTareasLocation;
 }

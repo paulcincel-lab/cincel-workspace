@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, type ReactNode } from "react";
+import { withTareasLocation } from "./tareas-location";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -64,7 +65,7 @@ const LISTA_SORTABLE = LISTA_COLUMNS.map((c) => c.key).filter((key) => key in TA
  * view never branches on the style. With a single etapa, Project Flow's
  * start slot (its own query, `qk.tareas.startSlot`) sits above the table.
  */
-export function TareasLista({ query, header, filters, tabs, empty = LISTA_EMPTY }: TareasListaProps) {
+function TareasListaView({ query, header, filters, tabs, empty = LISTA_EMPTY }: TareasListaProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const f = useTareasFilters(query);
@@ -297,3 +298,5 @@ export function TareasLista({ query, header, filters, tabs, empty = LISTA_EMPTY 
     </CellCommitProvider>
   );
 }
+
+export const TareasLista = withTareasLocation(TareasListaView, "TareasLista");

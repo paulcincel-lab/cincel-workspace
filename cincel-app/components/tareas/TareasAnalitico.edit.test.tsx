@@ -136,6 +136,8 @@ function renderAnalitico() {
       : data,
   );
   client.setQueryData(qk.catalog.taskStatuses(), []);
+  // Every etapa's fases are cached, so the editors' lists need no request (`taskCellCatalogsCached`).
+  for (const etapa of ANALITICO_ETAPAS) client.setQueryData(taskPhasesKey(etapa.id), []);
   client.setQueryData(taskPhasesKey(DISENO.id), [PLANOS_FASE]);
   client.setQueryData(taskPhasesKey(PRESALE.id), [CONTRATO_FASE]);
   const view = renderWithQueryClient(
@@ -237,7 +239,8 @@ describe("TareasAnalitico editable cells", () => {
     expect(groupRows("Casa Lomas", "Diseño")).toEqual(["t4"]);
     expect(cell("t3", "fase").textContent).toBe("Sin fase");
     // The fase was cleared: its editor opens with the new etapa's fases.
-    const fase = await screen.findByRole("dialog", { name: "Editor Fase" });
+    // `openTaskCell` retries for up to 10 × 150 ms while the row moves: wait past that, not the 1 s default.
+    const fase = await screen.findByRole("dialog", { name: "Editor Fase" }, { timeout: 3000 });
     expect(within(fase).getAllByRole("button").map((b) => b.textContent)).toEqual(["Contrato"]);
   });
 
@@ -281,11 +284,13 @@ describe("TareasAnalitico editable cells", () => {
 
     await choose("estatus", "Bloqueado");
     expect(actions.setTaskStatusAction).toHaveBeenCalledWith("t4", "bloqueado");
-    expect(cell("t4", "estatus").textContent).toBe("Bloqueado");
+    // The optimistic patch lands once in-flight list queries are cancelled: wait for it.
+    await waitFor(() => expect(cell("t4", "estatus").textContent).toBe("Bloqueado"));
 
     await choose("responsable", "Luis Pérez");
     expect(actions.assignTaskAction).toHaveBeenCalledWith("t4", "s2");
-    expect(cell("t4", "responsable").textContent).toContain("Luis Pérez");
+    // The optimistic patch lands once in-flight list queries are cancelled: wait for it.
+    await waitFor(() => expect(cell("t4", "responsable").textContent).toContain("Luis Pérez"));
 
     await choose("prioridad", "Alta");
     expect(actions.updateTaskAction).toHaveBeenLastCalledWith("t4", { priority: "alta" });
@@ -296,7 +301,8 @@ describe("TareasAnalitico editable cells", () => {
 
     await choose("tarea", "Guardar texto");
     expect(actions.updateTaskAction).toHaveBeenLastCalledWith("t4", { title: "Planos finales" });
-    expect(cell("t4", "tarea").textContent).toContain("Planos finales");
+    // The optimistic patch lands once in-flight list queries are cancelled: wait for it.
+    await waitFor(() => expect(cell("t4", "tarea").textContent).toContain("Planos finales"));
   });
 
   it("keeps the open icon and ⌘/Ctrl-click to open the task", () => {

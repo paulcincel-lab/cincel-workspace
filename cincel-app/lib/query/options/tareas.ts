@@ -200,6 +200,23 @@ export function seedTaskCellCatalogs(client: QueryClient, data: TaskCellCatalogs
   for (const [projectId, spaces] of Object.entries(data.spaces)) client.setQueryData(qk.catalog.projectSpaces(projectId), spaces);
 }
 
+/** True when every list `taskCellCatalogsOptions` would load is cached and fresh (no request needed). */
+export function taskCellCatalogsCached(
+  client: QueryClient,
+  workflowIds: readonly string[],
+  projectIds: readonly string[],
+): boolean {
+  const fresh = (key: QueryKey) => {
+    const state = client.getQueryState(key);
+    return !!state && state.status === "success" && !state.isInvalidated && Date.now() - state.dataUpdatedAt < STALE.catalog;
+  };
+  return (
+    fresh(qk.catalog.taskStatuses()) &&
+    workflowIds.every((id) => fresh(taskPhasesKey(id))) &&
+    projectIds.every((id) => fresh(qk.catalog.projectSpaces(id)))
+  );
+}
+
 /**
  * The editable cells' lists in one request (#1306): the estatus catalog, the
  * fases of `workflowIds` and the espacios of `projectIds`, seeded into their

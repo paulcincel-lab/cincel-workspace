@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, type ReactNode } from "react";
+import { withTareasLocation } from "./tareas-location";
 import { useQuery, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 
 import type { EmptyStateProps } from "@/components/shell/EmptyState";
@@ -166,7 +167,7 @@ const NO_BOARD: TareasBoardData = { columns: {}, statuses: [] };
  * opens the shell's new-task dialog, whose `tareas` invalidation brings the
  * new card into its column.
  */
-export function TareasTablero({ query, header, filters, tabs, empty = TABLERO_EMPTY }: TareasTableroProps) {
+function TareasTableroView({ query, header, filters, tabs, empty = TABLERO_EMPTY }: TareasTableroProps) {
   const f = useTareasFilters(query);
   const ready = useTareasPageReady(query);
   const { data = NO_BOARD } = useQuery({ ...tareasBoardOptions(f), enabled: ready });
@@ -213,3 +214,5 @@ export function TareasTablero({ query, header, filters, tabs, empty = TABLERO_EM
     />
   );
 }
+
+export const TareasTablero = withTareasLocation(TareasTableroView, "TareasTablero");

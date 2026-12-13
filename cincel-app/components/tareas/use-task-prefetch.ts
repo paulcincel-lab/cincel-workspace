@@ -111,15 +111,18 @@ function whenIdle(run: () => void, delay: number): IdleHandle {
   };
 }
 
-/** The task links on screen, top to bottom. */
-function visibleTaskHrefs(): (string | null)[] {
+/** The task links on screen, top to bottom, at most `max`; stops at the first one below the fold. */
+function visibleTaskHrefs(max: number): (string | null)[] {
   const height = window.innerHeight || document.documentElement.clientHeight;
-  return [...document.querySelectorAll<HTMLAnchorElement>(TASK_LINK_SELECTOR)]
-    .filter((a) => {
-      const rect = a.getBoundingClientRect();
-      return rect.bottom > 0 && rect.top < height && rect.width > 0;
-    })
-    .map((a) => a.getAttribute("href"));
+  const hrefs: (string | null)[] = [];
+  for (const a of document.querySelectorAll<HTMLAnchorElement>(TASK_LINK_SELECTOR)) {
+    const rect = a.getBoundingClientRect();
+    if (rect.top >= height) break;
+    if (rect.bottom > 0 && rect.width > 0) hrefs.push(a.getAttribute("href"));
+    // Comentarios bubbles share the row: twice the cap still covers `max` distinct tasks.
+    if (hrefs.length >= max * 2) break;
+  }
+  return hrefs;
 }
 
 function sheetOpen(): boolean {
@@ -144,7 +147,7 @@ export function TareasTaskPrefetch(): null {
       idle?.cancel();
       idle = whenIdle(() => {
         if (sheetOpen()) return;
-        prefetcher.queueIdle(pickPrefetchIds(visibleTaskHrefs(), TASK_PREFETCH_IDLE_MAX, (id) => isTaskSheetFresh(client, id)));
+        prefetcher.queueIdle(pickPrefetchIds(visibleTaskHrefs(TASK_PREFETCH_IDLE_MAX), TASK_PREFETCH_IDLE_MAX, (id) => isTaskSheetFresh(client, id)));
       }, IDLE_START_MS);
     };
     scheduleIdle();
