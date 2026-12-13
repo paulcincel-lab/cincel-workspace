@@ -2,7 +2,7 @@
 
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { lazy, Suspense, useEffect, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo, type ReactNode } from "react";
 
 import { Alert, AlertAction, AlertDescription } from "@/components/ui/shadcn/alert";
 import { Button } from "@/components/ui/shadcn/button";
@@ -17,6 +17,7 @@ import { flattenPages, meNotesOptions } from "@/lib/query/options/mi-espacio";
 import { GmailReader } from "./GmailReader";
 import { JornadaSegments } from "./JornadaSegments";
 import { NoteEditor } from "./NoteEditor";
+import { MiEspacioLocationProvider } from "./mi-espacio-location";
 import { NEW_NOTE, NOTE_PARAM, THREAD_PARAM, replaceMiEspacioParam } from "./search-params";
 
 export type MiEspacioClientProps = {
@@ -62,35 +63,42 @@ export const MI_ESPACIO_PRIVATE_CHIP = "Solo tú lo ves";
  * those queries, so nothing here keeps a copy of server data. This component never branches on the style.
  */
 export function MiEspacioClient(props: MiEspacioClientProps) {
+  // The params that open something (`?nota=`, `?correo=`) are read by the hosts
+  // below, not here: opening a note or a thread re-renders only them, never the
+  // style layouts (#1313). The layouts read the rest of the URL through the
+  // location provider.
+  return (
+    <MiEspacioLocationProvider>
+      <MiEspacioContent {...props} />
+    </MiEspacioLocationProvider>
+  );
+}
+
+/** The `?nota=` state: the param (or the first-render `noteParam` when the URL is unavailable) and the note it names. */
+function useNoteParam(initial: string | null) {
   const searchParams = useSearchParams();
-
   const notesQuery = useInfiniteQuery({ ...meNotesOptions(), enabled: IMPLEMENTED.fetchNotesAction });
-
   const notes = useMemo(() => sortNotes(flattenPages(notesQuery.data?.pages)), [notesQuery.data]); // data-patterns: server-order
 
-  const showNotes = IMPLEMENTED.fetchNotesAction;
-
-  const threadId = GMAIL_IMPLEMENTED.fetchGmailThreadAction ? (searchParams?.get(THREAD_PARAM) ?? null) : null;
-
   // `?nota=<id>` | `?nota=nueva` → NoteEditor; an id that is not one of my live notes → NOT_FOUND copy.
-  const noteParam = showNotes ? (searchParams ? searchParams.get(NOTE_PARAM) : props.noteParam) : null;
+  const noteParam = searchParams ? searchParams.get(NOTE_PARAM) : initial;
   const isNewNote = noteParam === NEW_NOTE && IMPLEMENTED.createNoteAction;
   const editingNote = noteParam && noteParam !== NEW_NOTE ? (notes.find((n) => n.id === noteParam) ?? null) : null;
   // A deep link to an older note: load the next pages until it shows up or the list ends.
   const seekingNote =
     noteParam !== null && noteParam !== NEW_NOTE && editingNote === null && (notesQuery.hasNextPage ?? false);
-  const { fetchNextPage: fetchMoreNotes, isFetchingNextPage: fetchingMoreNotes } = notesQuery;
-  useEffect(() => {
-    if (seekingNote && !fetchingMoreNotes) void fetchMoreNotes();
-  }, [seekingNote, fetchingMoreNotes, fetchMoreNotes]);
   const noteNotFound =
     noteParam !== null && noteParam !== NEW_NOTE && editingNote === null && !seekingNote && !notesQuery.isPending;
-  const editorOpen = isNewNote || (editingNote !== null && IMPLEMENTED.updateNoteAction);
+  return { notesQuery, isNewNote, editingNote, seekingNote, noteNotFound };
+}
 
-  const closeNote = () => replaceMiEspacioParam(NOTE_PARAM, null);
+const closeNote = () => replaceMiEspacioParam(NOTE_PARAM, null);
 
-  // Shared by every style: the ?nota= not-found notice, the ?correo= reader and the note editor.
-  const notice = noteNotFound ? (
+/** The `?nota=` not-found notice, shown inside the style layout. */
+function NoteNotice({ noteParam }: { noteParam: string | null }) {
+  const { noteNotFound } = useNoteParam(noteParam);
+  if (!noteNotFound) return null;
+  return (
     <Alert variant="destructive">
       <AlertDescription>{actionErrorText("NOT_FOUND")}</AlertDescription>
       <AlertAction>
@@ -99,11 +107,18 @@ export function MiEspacioClient(props: MiEspacioClientProps) {
         </Button>
       </AlertAction>
     </Alert>
-  ) : null;
-  const reader = threadId ? (
-    <GmailReader threadId={threadId} onClose={() => replaceMiEspacioParam(THREAD_PARAM, null)} />
-  ) : null;
-  const editor = showNotes ? (
+  );
+}
+
+/** The note editor and the deep-link seek. */
+function NoteEditorHost({ noteParam }: { noteParam: string | null }) {
+  const { notesQuery, isNewNote, editingNote, seekingNote } = useNoteParam(noteParam);
+  const { fetchNextPage: fetchMoreNotes, isFetchingNextPage: fetchingMoreNotes } = notesQuery;
+  useEffect(() => {
+    if (seekingNote && !fetchingMoreNotes) void fetchMoreNotes();
+  }, [seekingNote, fetchingMoreNotes, fetchMoreNotes]);
+  const editorOpen = isNewNote || (editingNote !== null && IMPLEMENTED.updateNoteAction);
+  return (
     <NoteEditor
       note={isNewNote ? null : editingNote}
       open={editorOpen}
@@ -115,7 +130,22 @@ export function MiEspacioClient(props: MiEspacioClientProps) {
       }}
       onArchived={closeNote}
     />
-  ) : null;
+  );
+}
+
+/** The `?correo=` Gmail reader. */
+function ReaderHost() {
+  const threadId = useSearchParams()?.get(THREAD_PARAM) ?? null;
+  if (!GMAIL_IMPLEMENTED.fetchGmailThreadAction || !threadId) return null;
+  return <GmailReader threadId={threadId} onClose={() => replaceMiEspacioParam(THREAD_PARAM, null)} />;
+}
+
+function MiEspacioContent(props: MiEspacioClientProps) {
+  const showNotes = IMPLEMENTED.fetchNotesAction;
+  // Shared by every style: the ?nota= not-found notice, the ?correo= reader and the note editor.
+  const noteParam = props.noteParam;
+  const notice: ReactNode = showNotes ? <NoteNotice noteParam={noteParam} /> : null;
+  const reader: ReactNode = <ReaderHost />;
 
   return (
     <>
@@ -129,7 +159,7 @@ export function MiEspacioClient(props: MiEspacioClientProps) {
       <div className="mt-6">
         <JornadaSegments />
       </div>
-      {editor}
+      {showNotes ? <NoteEditorHost noteParam={noteParam} /> : null}
     </>
   );
 }

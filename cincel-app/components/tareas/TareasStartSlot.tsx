@@ -1,7 +1,8 @@
 "use client";
 
+import { initialSearchParams } from "@/lib/ui/initial-search-params";
 import { useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
 import { Alert, AlertDescription } from "@/components/ui/shadcn/alert";
@@ -46,8 +47,11 @@ export type TareasStartSlotProps = {
  */
 export function TareasStartSlot({ workflow }: TareasStartSlotProps) {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const deepLinkProject = searchParams.get("iniciar") === "1" ? searchParams.get("project") || null : null;
+  // Read once: the deep link only matters on arrival, so the slot does not follow the URL.
+  const [deepLinkProject] = useState(() => {
+    const params = initialSearchParams();
+    return params.get("iniciar") === "1" ? params.get("project") || null : null;
+  });
 
   const user = useSessionStore(selectCurrentUser);
   const isAdmin = user?.access === "Administrador";
@@ -65,8 +69,8 @@ export function TareasStartSlot({ workflow }: TareasStartSlotProps) {
   const startProjectId = pickedProjectId ?? deepLinkTarget;
 
   function clearDeepLink() {
-    if (!searchParams.has("iniciar") && !searchParams.has("project")) return;
-    const params = new URLSearchParams(searchParams.toString());
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has("iniciar") && !params.has("project")) return;
     params.delete("iniciar");
     params.delete("project");
     const search = params.toString();

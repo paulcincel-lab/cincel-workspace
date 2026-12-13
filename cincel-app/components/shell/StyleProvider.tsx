@@ -22,7 +22,7 @@ import { DEFAULT_ORG_APPEARANCE } from "@/lib/ui/themes";
  * `useAppearance` store (zustand.md §2.6, decision D2). There is no style
  * context: `style` and `fixedByOrg` come from the store the root layout
  * seeds, and a staff page's `?estilo=` override is read from the URL
- * (`useSearchParams`, never mirrored into the store; ignored when the
+ * (`EstiloOverrideProvider`, never mirrored into the store; ignored when the
  * organization fixed the style). So a style saved on one page is what the
  * next page shows, without a reload. `setStyle` switches the style
  * client-side; persisting it (`setPreference` for staff, the
@@ -68,6 +68,20 @@ const selectStyle = (s: AppearanceState): StyleContextValue => ({
 
 const NoEstilosContext = createContext(false);
 
+/** The parsed `?estilo=` override (a style name), or null: none, or an unknown value. */
+const EstiloOverrideContext = createContext<PresentationStyle | null>(null);
+
+/**
+ * The one reader of `?estilo=` (`useSearchParams`) for `useStyle`, mounted in
+ * the shell. It re-renders on every URL change, but its children are the
+ * caller's elements and its value is a string, so `useStyle` consumers
+ * re-render only when `?estilo=` itself changes (#1313).
+ */
+export function EstiloOverrideProvider({ children }: { children: ReactNode }) {
+  const override = parsePresentationStyle(useSearchParams()?.get(ESTILO_PARAM) ?? null);
+  return <EstiloOverrideContext.Provider value={override}>{children}</EstiloOverrideContext.Provider>;
+}
+
 /**
  * Marks a subtree as a page without Estilos (`/proyectos` has one experience).
  * Inside it `useStyle` behaves as when the organization fixed the style:
@@ -87,7 +101,7 @@ export function NoEstilosProvider({ children }: { children: ReactNode }) {
 export function useStyle(): StyleContextValue {
   const store = useAppearanceStoreApiOrNull() ?? getFallbackStore();
   const base = useStore(store, useShallow(selectStyle));
-  const override = parsePresentationStyle(useSearchParams()?.get(ESTILO_PARAM) ?? null);
+  const override = useContext(EstiloOverrideContext);
   const noEstilos = useContext(NoEstilosContext);
   return useMemo(() => {
     // A page without Estilos is treated like an organization-fixed style: no switch, no `?estilo=`.

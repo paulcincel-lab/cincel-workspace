@@ -61,6 +61,7 @@ vi.mock("@/components/inicio/InicioClient", async () => {
   };
 });
 
+import { EstiloOverrideProvider } from "@/components/shell/StyleProvider";
 import { AppearanceStoreProvider } from "@/lib/stores/appearance-store";
 
 import InicioPage from "./page";
@@ -117,7 +118,9 @@ async function renderPage(params: Record<string, string> = {}) {
   const element = await InicioPage();
   render(
     <QueryClientProvider client={createTestQueryClient()}>
-      <AppearanceStoreProvider initial={appearance()}>{element}</AppearanceStoreProvider>
+      <AppearanceStoreProvider initial={appearance()}>
+        <EstiloOverrideProvider>{element}</EstiloOverrideProvider>
+      </AppearanceStoreProvider>
     </QueryClientProvider>,
   );
 }

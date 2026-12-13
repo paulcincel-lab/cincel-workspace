@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { FolderKanban } from "lucide-react";
 
@@ -91,7 +91,6 @@ function SupportTeamCell({ project }: { project: ProjectListItem }): ReactNode {
 function EnProcesoContent({ data, onNewProject }: { data: ProyectosPageData; onNewProject: () => void }): ReactNode {
   const { projects, portfolio, etapas, canCreateProject, viewerStaffId } = data;
   const canEditProjectGeneral = data.canEditProjectGeneral ?? false;
-  const router = useRouter();
   const pathname = usePathname() ?? "/proyectos";
   const searchParams = useSearchParams();
   const searchKey = searchParams?.toString() ?? "";
@@ -145,7 +144,8 @@ function EnProcesoContent({ data, onNewProject }: { data: ProyectosPageData; onN
 
   function writeUrl(next: PortfolioFilters) {
     const search = portfolioFiltersSearch(next, new URLSearchParams(window.location.search));
-    router.replace(`${pathname}${search ? `?${search}` : ""}`, { scroll: false });
+    // Filtering is client-side: no server render (Next mirrors `replaceState` into `useSearchParams`).
+    window.history.replaceState(window.history.state, "", `${pathname}${search ? `?${search}` : ""}`);
   }
 
   function update(next: PortfolioFilters) {

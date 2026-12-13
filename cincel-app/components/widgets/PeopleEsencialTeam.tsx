@@ -1,5 +1,6 @@
 "use client";
 
+import { initialSearchParams } from "@/lib/ui/initial-search-params";
 import {
   useEffect,
   useId,
@@ -11,7 +12,6 @@ import {
 } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "next/navigation";
 import { ChevronDown, Info, Search } from "lucide-react";
 
 import { EmptyState } from "@/components/shell/EmptyState";
@@ -201,13 +201,12 @@ function useToday(override: string | undefined): string {
 
 export function PeopleEsencialTeam({ people, canCreateTask, canAssign, loading = false, today: todayProp }: PeopleEsencialTeamProps) {
   const today = useToday(todayProp);
-  const searchParams = useSearchParams();
   const searchId = useId();
 
-  const [estado, setEstadoState] = useState<TeamEstado | null>(() => parseEstadoParam(searchParams.get(ESTADO_PARAM)));
-  const [expandedId, setExpandedId] = useState<string | null>(() => parsePersonaParam(searchParams.get(PERSONA_PARAM)));
-  const [searchDraft, setSearchDraft] = useState(() => searchParams.get(SEARCH_PARAM) ?? "");
-  const [query, setQuery] = useState(() => searchParams.get(SEARCH_PARAM) ?? "");
+  const [estado, setEstadoState] = useState<TeamEstado | null>(() => parseEstadoParam(initialSearchParams().get(ESTADO_PARAM)));
+  const [expandedId, setExpandedId] = useState<string | null>(() => parsePersonaParam(initialSearchParams().get(PERSONA_PARAM)));
+  const [searchDraft, setSearchDraft] = useState(() => initialSearchParams().get(SEARCH_PARAM) ?? "");
+  const [query, setQuery] = useState(() => initialSearchParams().get(SEARCH_PARAM) ?? "");
   const [focusQuickAddFor, setFocusQuickAddFor] = useState<string | null>(null);
 
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

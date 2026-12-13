@@ -3,7 +3,7 @@
  * The one projects list: the En proceso table, its filters and its ⋯ menu
  * ("Eliminar proyecto" only with `canDeleteProject`).
  */
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 
 const nav = vi.hoisted(() => ({ params: new URLSearchParams(), replace: vi.fn() }));
@@ -72,13 +72,17 @@ beforeAll(() => {
   } as unknown as typeof ResizeObserver;
 });
 
+let replaceState: MockInstance<History["replaceState"]>;
+
 beforeEach(() => {
   nav.params = new URLSearchParams();
   nav.replace.mockReset();
+  replaceState = vi.spyOn(window.history, "replaceState");
 });
 
 afterEach(() => {
   cleanup();
+  replaceState.mockRestore();
   useSessionStore.setState({ access: { status: "guest", user: null } });
 });
 
@@ -111,7 +115,8 @@ describe("ProjectsListView · En proceso", () => {
   it("an etapa chip filters the rows and writes the URL", () => {
     renderList();
     fireEvent.click(screen.getByRole("button", { name: /Diseño/ }));
-    expect(nav.replace).toHaveBeenCalledWith("/proyectos?etapa=diseno", { scroll: false });
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/proyectos?etapa=diseno");
+    expect(nav.replace).not.toHaveBeenCalled();
     const table = screen.getByRole("table", { name: "Proyectos en proceso" });
     expect(within(table).queryByText("Depto Andares")).toBeNull();
     expect(within(table).getByText("Casa Lomas")).toBeTruthy();
@@ -123,7 +128,8 @@ describe("ProjectsListView · En proceso", () => {
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getByText("Ningún proyecto coincide con los filtros.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Quitar filtros" }));
-    expect(nav.replace).toHaveBeenCalledWith("/proyectos", { scroll: false });
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/proyectos");
+    expect(nav.replace).not.toHaveBeenCalled();
   });
 
   it("with no projects it offers the first one to who can create", () => {

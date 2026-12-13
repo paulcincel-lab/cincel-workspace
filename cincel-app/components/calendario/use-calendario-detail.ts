@@ -188,7 +188,7 @@ export function useCalendarioDetail(): CalendarioDetail | null {
   const close = useCallback(() => {
     if (!evento) return;
     const id = evento;
-    replaceCalendarioUrl({ ...query, evento: null });
+    replaceCalendarioUrl({ ...query, evento: null }, { clearEvento: true });
     const target = opener.current && document.contains(opener.current) ? opener.current : document.querySelector<HTMLElement>(`[data-calendario-item="${CSS.escape(id)}"]`);
     requestAnimationFrame(() => target?.focus());
   }, [evento, query]);

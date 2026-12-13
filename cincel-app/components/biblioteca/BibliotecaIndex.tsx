@@ -1,8 +1,8 @@
 "use client";
 
+import { initialSearchParams } from "@/lib/ui/initial-search-params";
 import { useQuery } from "@tanstack/react-query";
 import { Upload } from "lucide-react";
-import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { currentMonth, todayIso } from "@/components/biblioteca/vacation-format";
@@ -60,8 +60,7 @@ export function BibliotecaIndex() {
   const { data: vacations } = useQuery(myVacationsOptions(currentMonth(now)));
   const recents = useRecentDocs((state) => state.docs);
 
-  const searchParams = useSearchParams();
-  const [query, setQuery] = useState(() => searchParams?.get("q") ?? "");
+  const [query, setQuery] = useState(() => initialSearchParams().get("q") ?? "");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
 

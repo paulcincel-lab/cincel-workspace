@@ -1,9 +1,9 @@
 "use client";
 
+import { useMiEspacioLocation, withMiEspacioLocation } from "@/components/mi-espacio/mi-espacio-location";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -101,7 +101,7 @@ const MUTED_PILL = cn(PILL, "bg-muted text-foreground");
 const DESTRUCTIVE_PILL = cn(PILL, "bg-destructive/14 text-destructive-ink dark:bg-destructive/22");
 const SECONDARY_PILL = cn(PILL, "bg-secondary text-secondary-foreground");
 
-export function MiEspacioEsencial({ notice, reader }: MiEspacioEsencialProps): ReactNode {
+function MiEspacioEsencialView({ notice, reader }: MiEspacioEsencialProps): ReactNode {
   const user = useSessionStore(selectAuthenticatedUser);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [inboxOpen, setInboxOpen] = useState(false);
@@ -244,8 +244,7 @@ function MyTasksCard({ announce }: { announce(text: string): void }) {
   const canDelete = capabilities.canDeleteActivity;
   const openNewTask = useNewTaskUi((s) => s.openNewTask);
   const projectsQuery = useQuery({ ...catalogOptions.projectOptions(), enabled: canCreate });
-  const pathname = usePathname() ?? "/mi-espacio";
-  const search = useSearchParams()?.toString() ?? "";
+  const { pathname, search } = useMiEspacioLocation();
   const listRef = useRef<HTMLDivElement>(null);
   const [created, setCreated] = useState<Created[]>([]);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
@@ -936,3 +935,6 @@ function RemindersCard({ now }: { now: Date }) {
 
   return <EsencialCard title="Recordatorios">{body}</EsencialCard>;
 }
+
+/** The view under the Mi espacio location: `?tarea=`, `?nota=` and `?correo=` do not re-render it (#1313). */
+export const MiEspacioEsencial = withMiEspacioLocation(MiEspacioEsencialView, "MiEspacioEsencial");

@@ -119,7 +119,7 @@ describe("BibliotecaIndex", () => {
   });
 
   it("reads the search from ?q= on load", () => {
-    nav.search = new URLSearchParams("q=bitácora");
+    window.history.replaceState(null, "", "/biblioteca?q=bitácora");
     renderIndex(bibliotecaFixture());
     expect((screen.getByRole("searchbox", { name: "Buscar documentos" }) as HTMLInputElement).value).toBe("bitácora");
     expect(screen.queryByRole("region", { name: "Tu biblioteca de un vistazo" })).toBeNull();

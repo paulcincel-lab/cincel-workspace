@@ -27,7 +27,7 @@ vi.mock("@/lib/actions/preferences-actions", () => ({
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 import { EstiloSwitch } from "@/components/shell/EstiloSwitch";
-import { useStyle } from "@/components/shell/StyleProvider";
+import { EstiloOverrideProvider, useStyle } from "@/components/shell/StyleProvider";
 import { AppearanceStoreProvider } from "@/lib/stores/appearance-store";
 import type { PresentationStyle, ResolvedAppearance, UserPreferences } from "@/lib/types/redesign";
 import { resolveAppearance } from "@/lib/ui/preferences";
@@ -61,6 +61,7 @@ function App({ fixedByOrg = false, initial }: { fixedByOrg?: boolean; initial: R
   const [page, setPage] = useState<"inicio" | "personas" | "biblioteca">("inicio");
   return (
     <AppearanceStoreProvider initial={initial} fixedByOrg={fixedByOrg}>
+      <EstiloOverrideProvider>
       <nav>
         <button type="button" onClick={() => setPage("personas")}>
           Personas
@@ -70,6 +71,7 @@ function App({ fixedByOrg = false, initial }: { fixedByOrg?: boolean; initial: R
         </button>
       </nav>
       {page === "inicio" ? <Inicio /> : <PageStyle id={page} />}
+      </EstiloOverrideProvider>
     </AppearanceStoreProvider>
   );
 }

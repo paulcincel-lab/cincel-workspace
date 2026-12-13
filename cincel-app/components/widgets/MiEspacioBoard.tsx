@@ -129,6 +129,16 @@ function useMinuteClock(): Date {
   return now;
 }
 
+/** Today's local date; the state only changes at midnight, so the page does not tick every minute. */
+function useToday(): string {
+  const [today, setToday] = useState(() => localDate(new Date()));
+  useEffect(() => {
+    const id = window.setInterval(() => setToday(localDate(new Date())), TICK_MS);
+    return () => window.clearInterval(id);
+  }, []);
+  return today;
+}
+
 const CLOCK_ANNOUNCE: Record<ClockAction, string> = {
   clockIn: "Jornada en curso",
   pause: "Jornada en pausa",
@@ -137,8 +147,7 @@ const CLOCK_ANNOUNCE: Record<ClockAction, string> = {
 };
 
 export function MiEspacioBoard({ notice, reader, canCreateTask }: MiEspacioBoardProps) {
-  const now = useMinuteClock();
-  const today = localDate(now);
+  const today = useToday();
   const [announcement, setAnnouncement] = useState("");
   const [inboxOpen, setInboxOpen] = useState(false);
   const inboxId = useId();
@@ -155,8 +164,6 @@ export function MiEspacioBoard({ notice, reader, canCreateTask }: MiEspacioBoard
   const notificationsQuery = useInfiniteQuery({ ...meNotificationsOptions(), enabled: showNotifications });
   const unreadCount = notificationsQuery.data?.pages[0]?.unreadCount ?? 0;
 
-  const remindersQuery = useQuery({ ...meRemindersOptions(), enabled: MY_SPACE.fetchRemindersAction });
-  const reminder = nextReminderToday(remindersQuery.data ?? [], now);
 
   const todayQuery = useQuery({ ...meTodayOptions(), enabled: TIME_TRACKING.fetchMyTodayAction });
   const tracking = TIME_TRACKING.fetchMyTodayAction && todayQuery.data?.enabled === true;
@@ -199,14 +206,12 @@ export function MiEspacioBoard({ notice, reader, canCreateTask }: MiEspacioBoard
         <Skeleton className="h-[180px] rounded-lg" />
       ) : (
         <DayHero
-          now={now}
           name={me?.name ?? ""}
           today={tracking ? todayQuery.data! : null}
           syncedAt={todayQuery.dataUpdatedAt}
           dueToday={dueToday}
           overdue={overdue}
           unread={showNotifications ? unreadCount : null}
-          reminder={reminder}
           onAnnounce={setAnnouncement}
         />
       )}
@@ -226,7 +231,6 @@ export function MiEspacioBoard({ notice, reader, canCreateTask }: MiEspacioBoard
           {MY_SPACE.fetchChecklistsAction ? <ChecklistPanel /> : null}
           {showNotifications ? (
             <BandejaPanel
-              now={now}
               open={inboxOpen}
               controls={inboxId}
               onToggle={() => setInboxOpen((open) => !open)}
@@ -241,7 +245,7 @@ export function MiEspacioBoard({ notice, reader, canCreateTask }: MiEspacioBoard
       {reader}
 
       <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-2">
-        {MY_SPACE.fetchNotesAction ? <NotesPanel now={now} /> : null}
+        {MY_SPACE.fetchNotesAction ? <NotesPanel /> : null}
         {tracking && TIME_TRACKING.fetchMyWeekHoursAction ? (
           <HoursPanel today={today} hoursPerDay={todayQuery.data!.hoursPerDay} />
         ) : null}
@@ -343,17 +347,14 @@ const CLOCK_BUTTONS: Record<TodayStatus["state"], { action: ClockAction; label: 
 };
 
 function DayHero({
-  now,
   name,
   today,
   syncedAt,
   dueToday,
   overdue,
   unread,
-  reminder,
   onAnnounce,
 }: {
-  now: Date;
   name: string;
   /** Null when time tracking is off for me: no ring, status or buttons. */
   today: TodayStatus | null;
@@ -362,9 +363,11 @@ function DayHero({
   overdue: number;
   /** Null while notifications are not implemented. */
   unread: number | null;
-  reminder: { text: string; dueAt: string } | null;
   onAnnounce(text: string): void;
 }) {
+  const now = useMinuteClock();
+  const remindersQuery = useQuery({ ...meRemindersOptions(), enabled: MY_SPACE.fetchRemindersAction });
+  const reminder = nextReminderToday(remindersQuery.data ?? [], now);
   const clock = useClockMutation({ source: "sidebar" });
   const [clockError, setClockError] = useState<string | null>(null);
 
@@ -957,16 +960,15 @@ const KIND_TILE: Partial<Record<NotificationKind, KindTile>> = {
 const OTHER_TILE: KindTile = { icon: Info, className: "bg-muted text-muted-foreground" };
 
 function BandejaPanel({
-  now,
   open,
   controls,
   onToggle,
 }: {
-  now: Date;
   open: boolean;
   controls: string;
   onToggle(): void;
 }) {
+  const now = useMinuteClock();
   const headingId = useId();
   const query = useInfiniteQuery(meNotificationsOptions());
   const items = useMemo(() => flattenPages(query.data?.pages).slice(0, BANDEJA_LIMIT), [query.data]);
@@ -1074,7 +1076,8 @@ function BandejaRow({ item, now, onOpen }: { item: NotificationItem; now: Date; 
 
 // ── Notas ────────────────────────────────────────────────────────────────────
 
-function NotesPanel({ now }: { now: Date }) {
+function NotesPanel() {
+  const now = useMinuteClock();
   const headingId = useId();
   const query = useInfiniteQuery(meNotesOptions());
   const notes = useMemo(() => sortNotes(flattenPages(query.data?.pages)).slice(0, NOTES_LIMIT), [query.data]); // data-patterns: server-order
