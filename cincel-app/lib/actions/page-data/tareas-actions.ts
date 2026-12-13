@@ -34,9 +34,9 @@ import {
 import { z } from "zod";
 
 import { requireCapabilityUser } from "@/lib/auth/session";
-import { loadTareasStartSlot, loadTaskSheet, searchProjectTasks } from "@/lib/loaders/tareas";
+import { loadTareasStartSlot, loadTaskCellCatalogs, loadTaskSheet, searchProjectTasks } from "@/lib/loaders/tareas";
 import type { TareasStartSlotData } from "@/lib/types/tareas-start-slot";
-import type { TaskSheetData } from "@/lib/types/task-sheet";
+import type { TaskCellCatalogsData, TaskSheetData } from "@/lib/types/task-sheet";
 import type { TaskListRow, TaskRef } from "@/lib/types/core";
 import { UuidSchema, parseInput } from "@/lib/validation/project-flow";
 
@@ -73,6 +73,21 @@ const TaskSheetInput = z.object({ id: UuidSchema });
 export async function getTaskSheetData(input: z.input<typeof TaskSheetInput>): Promise<TaskSheetData | null> {
   const parsed = parseInput(TaskSheetInput, input);
   return loadTaskSheet(await requireCapabilityUser(), parsed);
+}
+
+const TaskCellCatalogsInput = z.object({
+  workflowIds: z.array(UuidSchema).max(100),
+  projectIds: z.array(UuidSchema).max(200),
+});
+
+/**
+ * The editable task cells' lists in one call (#1306): `catalog.taskStatuses`,
+ * the active fases of each etapa and the espacios of each project. FORBIDDEN
+ * without the Tareas capability. Read-only.
+ */
+export async function getTaskCellCatalogs(input: z.input<typeof TaskCellCatalogsInput>): Promise<TaskCellCatalogsData> {
+  const parsed = parseInput(TaskCellCatalogsInput, input);
+  return loadTaskCellCatalogs(await requireCapabilityUser(), parsed);
 }
 
 /** Most rows one dependency-picker search returns. */

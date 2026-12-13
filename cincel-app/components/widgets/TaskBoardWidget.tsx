@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { Ban, CircleCheck, GripVertical } from "lucide-react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { TareasLocationProvider, useTareasLocation, useTareasLocationOrNull } from "@/components/tareas/tareas-location";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -243,6 +243,7 @@ export function TaskBoardWidget({
   selection,
   renderCell,
 }: TaskBoardWidgetProps) {
+  const location = useTareasLocationOrNull();
   const tasks = useMemo(() => flattenBoard(board), [board]);
   const columns = useMemo(() => {
     const all = boardColumns(mergeCustomStatuses(customStatuses, customStatusesOf(tasks)));
@@ -263,7 +264,7 @@ export function TaskBoardWidget({
   // Esencial and Analítico styles have no columns, so they show the empty state.
   const empty = tasks.length === 0 ? <EmptyState {...(emptyState ?? DEFAULT_EMPTY)} /> : null;
 
-  return (
+  const view = (
     <StyleView
       visual={() => (
         <BoardVisual
@@ -282,7 +283,12 @@ export function TaskBoardWidget({
       analitico={() => empty ?? <BoardAnalitico board={board} table={table} renderCell={renderCell} />}
     />
   );
+  // Card links read the list's location: `/tareas` provides it, any other page gets its own.
+  return location ? view : <TareasLocationProvider>{view}</TareasLocationProvider>;
 }
+
+/** Memoized: `StyleView` re-renders on every URL change; the cards only when their props do (#1306). */
+const BoardVisual = memo(BoardVisualView);
 
 // ── Visual ─────────────────────────────────────────────────────────────────
 
@@ -331,7 +337,7 @@ function etapaColorOf(task: TaskListItem): string {
   return task.workflow ? etapaColorVar(task.workflow.key, task.workflow.sortOrder) : "var(--muted-foreground)";
 }
 
-function BoardVisual({
+function BoardVisualView({
   tasks,
   columns,
   onMove,
@@ -354,8 +360,8 @@ function BoardVisual({
 }) {
   const grouped = groupTasksByColumn(tasks, columns);
   const today = todayIso();
-  const pathname = usePathname() ?? "/tareas";
-  const search = useSearchParams()?.toString() ?? "";
+  // The list's location, not `useSearchParams`: opening a card (`?tarea=`) doesn't re-render the board (#1306).
+  const { pathname, listSearch: search } = useTareasLocation();
   const user = useSessionStore(selectAuthenticatedUser);
   const canCreate = useMemo(() => resolveActivitiesCapabilities(user).canCreateActivity, [user]);
   const openNewTask = useNewTaskUi((s) => s.openNewTask);

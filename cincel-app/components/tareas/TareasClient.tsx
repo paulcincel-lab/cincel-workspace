@@ -25,6 +25,8 @@ import { TareasVisual } from "./TareasVisual";
 import { TareasAnalitico } from "./TareasAnalitico";
 import { TareasStartSlot, startSlotEtapa } from "./TareasStartSlot";
 import { TaskSheetRoute } from "./TaskSheet";
+import { TareasLocationProvider } from "./tareas-location";
+import { TareasTaskPrefetch } from "./use-task-prefetch";
 import {
   replaceTareasUrl,
   useTareasFilters,
@@ -56,6 +58,17 @@ const NO_FACETS: TareasFacets = { total: 0, byEtapa: {}, projects: [] };
  * style; `?project=X&iniciar=1` opens the sheet for X.
  */
 export function TareasClient() {
+  return (
+    <TareasLocationProvider>
+      <TareasPage />
+      {/* `?tarea=<id>` opens the task sheet over the view, which stays mounted (and doesn't re-render, #1306). */}
+      <TaskSheetRoute />
+      <TareasTaskPrefetch />
+    </TareasLocationProvider>
+  );
+}
+
+function TareasPage() {
   const query = useTareasQuery();
   const filtersKey = useTareasFilters(query);
   const page = useTareasPage(query);
@@ -97,30 +110,37 @@ export function TareasClient() {
     return () => window.clearTimeout(id);
   }, [search, sentSearch, replaceQuery]);
 
-  // ── Header actions and empty state.
+  // ── Header actions and empty state. Memoized: the layouts are `memo`, and this shell re-renders
+  // on URL changes they ignore (`?tarea=`, through `useStyle`), so their props must keep (#1306).
   const canCreate = capabilities.canCreateActivity;
-  const actions: ReactNode = canCreate ? (
-    <Button
-      onClick={() =>
-        openNewTask({ projectId: query.proyecto ?? undefined, etapaKey: query.etapa ?? undefined }, "tareas")
-      }
-    >
-      <Plus aria-hidden="true" data-icon="inline-start" />
-      Nueva tarea
-    </Button>
-  ) : null;
+  const newTaskProject = query.proyecto ?? undefined;
+  const newTaskEtapa = query.etapa ?? undefined;
+  const actions: ReactNode = useMemo(
+    () =>
+      canCreate ? (
+        <Button onClick={() => openNewTask({ projectId: newTaskProject, etapaKey: newTaskEtapa }, "tareas")}>
+          <Plus aria-hidden="true" data-icon="inline-start" />
+          Nueva tarea
+        </Button>
+      ) : null,
+    [canCreate, openNewTask, newTaskProject, newTaskEtapa],
+  );
 
   const filtered = hasTareasFilters(query);
-  const empty: EmptyStateProps = filtered
-    ? {
-        title: TAREAS_EMPTY_TITLE,
-        action: { label: TAREAS_CLEAR_FILTERS, href: tareasHref(clearTareasFilters()) },
-      }
-    : { title: TAREAS_EMPTY_TITLE };
+  const empty: EmptyStateProps = useMemo(
+    () =>
+      filtered
+        ? { title: TAREAS_EMPTY_TITLE, action: { label: TAREAS_CLEAR_FILTERS, href: tareasHref(clearTareasFilters()) } }
+        : { title: TAREAS_EMPTY_TITLE },
+    [filtered],
+  );
 
   // ── Project Flow's start slot: one per etapa, remounted when the etapa changes.
   const slotEtapa = startSlotEtapa(query.etapa, etapas);
-  const startSlot = slotEtapa ? <TareasStartSlot key={slotEtapa.id} workflow={slotEtapa} /> : null;
+  const startSlot = useMemo(
+    () => (slotEtapa ? <TareasStartSlot key={slotEtapa.id} workflow={slotEtapa} /> : null),
+    [slotEtapa],
+  );
 
   return (
     <>
@@ -157,8 +177,6 @@ export function TareasClient() {
           />
         )}
       />
-      {/* `?tarea=<id>` opens the task sheet over the view, which stays mounted. */}
-      <TaskSheetRoute />
     </>
   );
 }

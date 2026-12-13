@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 
@@ -113,7 +113,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
  * focuses the first column's quick-add. The board stays usable when the
  * trend fails.
  */
-export function TareasVisual({
+function TareasVisualView({
   query,
   facets,
   etapas,
@@ -444,3 +444,6 @@ function TareasVisualFilters({
     </div>
   );
 }
+
+/** Memoized: the shell re-renders on URL changes it ignores (`?tarea=`); the board doesn't (#1306). */
+export const TareasVisual = memo(TareasVisualView);

@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  memo,
   useEffect,
   useId,
   useMemo,
@@ -11,7 +12,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { EmptyStateProps } from "@/components/shell/EmptyState";
@@ -41,9 +41,12 @@ import {
   proyectosPatch,
   responsableFilter,
   selectedProyectos,
+  tareasHref,
   type TareasMostrar,
   type TareasQuery,
 } from "@/lib/tareas/query";
+import { taskSheetHref } from "./TaskSheet";
+import { useTareasLocationOrNull } from "./tareas-location";
 import { EMPTY_TAREAS_SUMMARY, summaryEtapaKey, tareasGroupFilters, type TareasSummary } from "@/lib/tareas/summary";
 import { etapaColorVar } from "@/lib/etapas/compat";
 import { TASK_TABLE_SORT_KEYS, describeSort, nextSort, tableSortOf } from "@/lib/tareas/sort";
@@ -202,7 +205,7 @@ function sameState(a: GroupRowsState | undefined, b: GroupRowsState): boolean {
  * without overdue tasks and names the hidden projects. Every group starts
  * expanded; what the viewer collapses is remembered in `useTareasUi`.
  */
-export function TareasAnalitico({
+function TareasAnaliticoView({
   query,
   facets,
   etapas,
@@ -248,8 +251,10 @@ export function TareasAnalitico({
     [setHidePreference, onQuery, query],
   );
 
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  // The list's location, not `useSearchParams`: opening a task doesn't re-render the table (#1306).
+  const location = useTareasLocationOrNull();
+  const pathname = location?.pathname ?? "/tareas";
+  const listSearch = location?.listSearch ?? (tareasHref(query).split("?")[1] ?? "");
 
   // ── Expansion: every group open but the collapsed ones (kept per user in the store).
   const collapsed = useTareasUi(selectAnaliticoCollapsed);
@@ -418,14 +423,7 @@ export function TareasAnalitico({
   }, [shownRows]);
 
   // ── `?tarea=<id>` opens the task sheet over the table (shallow: the table under it stays as it is).
-  const taskHref = useCallback(
-    (taskId: string) => {
-      const params = new URLSearchParams(searchParams.toString());
-      params.set("tarea", taskId);
-      return `${pathname}?${params.toString()}`;
-    },
-    [pathname, searchParams],
-  );
+  const taskHref = useCallback((taskId: string) => taskSheetHref(pathname, listSearch, taskId), [pathname, listSearch]);
   const rowHref = useCallback((row: AnaliticoRow) => taskHref(row.id), [taskHref]);
   const openTask = useCallback((taskId: string) => window.history.pushState(null, "", taskHref(taskId)), [taskHref]);
 
@@ -632,3 +630,6 @@ export function TareasAnalitico({
     </div>
   );
 }
+
+/** Memoized: the shell re-renders on URL changes it ignores (`?tarea=`); the table doesn't (#1306). */
+export const TareasAnalitico = memo(TareasAnaliticoView);

@@ -14,6 +14,7 @@ import {
   TAREAS_LIST_PREFIX,
   TAREAS_SUMMARY_PREFIX,
   taskAssignInvalidations,
+  taskCellCatalogsOptions,
   taskPhasesOptions,
   taskStatusInvalidations,
   taskUpdateInvalidations,
@@ -236,14 +237,18 @@ export function useTaskCellEdits<Row>(options: UseTaskCellEditsOptions<Row>): Ta
   // ── Catalogs: loaded on the first hover / focus of the table, not on mount.
   const [primed, setPrimed] = useState(false);
   const prime = useCallback(() => setPrimed(true), []);
-  const statuses = useQuery({ ...catalogTaskStatusesOptions(), enabled: primed }).data ?? NO_STATUSES;
+  const spaceIds = useMemo(() => [...new Set(projectIds ?? [])], [projectIds]);
+  // One request seeds every list below (#1306); each falls back to its own fetch if it fails.
+  const etapaIds = useMemo(() => etapas.map((t) => t.id), [etapas]);
+  const bundle = useQuery({ ...taskCellCatalogsOptions(etapaIds, spaceIds), enabled: primed });
+  const loaded = primed && !bundle.isPending;
+  const statuses = useQuery({ ...catalogTaskStatusesOptions(), enabled: loaded }).data ?? NO_STATUSES;
   const phaseData = useQueries({
-    queries: etapas.map((t) => ({ ...taskPhasesOptions(t.id), enabled: primed })),
+    queries: etapas.map((t) => ({ ...taskPhasesOptions(t.id), enabled: loaded })),
     combine: (results) => results.map((r) => r.data),
   });
-  const spaceIds = useMemo(() => [...new Set(projectIds ?? [])], [projectIds]);
   const spaceData = useQueries({
-    queries: spaceIds.map((id) => ({ ...catalogProjectSpacesOptions(id), enabled: primed })),
+    queries: spaceIds.map((id) => ({ ...catalogProjectSpacesOptions(id), enabled: loaded })),
     combine: (results) => results.map((r) => r.data),
   });
   const phasesByEtapa = useMemo(() => {

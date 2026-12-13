@@ -1,32 +1,25 @@
 "use client";
 
 import { useMemo } from "react";
-import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
 import { tareasListFiltersOf, tareasPageKeyInputOf, tareasPageOptions } from "@/lib/query/options/tareas";
 import type { TareasListFilters } from "@/lib/query/keys";
-import { DEFAULT_TAREAS_QUERY, parseTareasQuery, type TareasQuery } from "@/lib/tareas/query";
+import { DEFAULT_TAREAS_QUERY, type TareasQuery } from "@/lib/tareas/query";
 import type { TaskSort } from "@/lib/tareas/sort";
 import { useStyle } from "@/components/shell/StyleProvider";
-import { useHideCompletedPreference } from "@/lib/stores/appearance-store";
+import { useTareasLocation } from "./tareas-location";
 import { ESTILO_PARAM } from "@/lib/ui/style-override";
 
 /**
- * The `/tareas` query from the URL. Filters write it with
- * `history.replaceState` (`replaceTareasUrl`), which Next keeps in sync with
- * `useSearchParams`, so a filter change re-renders here without a server
- * render.
+ * The `/tareas` query from the URL (`TareasLocationProvider`). Filters write it
+ * with `history.replaceState` (`replaceTareasUrl`), which Next keeps in sync
+ * with `useSearchParams`, so a filter change re-renders here without a server
+ * render. Opening a task (`?tarea=`, `&comentar=`) keeps the same object
+ * (#1306).
  */
 export function useTareasQuery(): TareasQuery {
-  const searchParams = useSearchParams();
-  const search = searchParams.toString();
-  // A URL without `?completadas=` follows the viewer's "Ocultar completadas" preference.
-  const [hideCompleted] = useHideCompletedPreference();
-  return useMemo(
-    () => parseTareasQuery(new URLSearchParams(search), { completadas: !hideCompleted }),
-    [search, hideCompleted],
-  );
+  return useTareasLocation().query;
 }
 
 /** The filters of a query, stable while their values stay the same. */

@@ -16,16 +16,32 @@ const repo = vi.hoisted(() => ({
 const catalog = vi.hoisted(() => ({
   loadCatalogTaskStatuses: vi.fn(async () => []),
   loadCatalogWorkflows: vi.fn(async () => []),
+  loadCatalogProjectSpaces: vi.fn(async (_user: unknown, input: { projectId: string }) => [{ id: `e-${input.projectId}` }]),
+}));
+const workflows = vi.hoisted(() => ({
+  getWorkflow: vi.fn(async (id: string) => ({
+    id,
+    phases: [
+      { id: "f-2", name: "Dos", sortOrder: 2, active: true },
+      { id: "f-x", name: "Vieja", sortOrder: 0, active: false },
+      { id: "f-1", name: "Uno", sortOrder: 1, active: true },
+    ],
+  })),
 }));
 const projects = vi.hoisted(() => ({ projectExists: vi.fn(async () => true) }));
+const tasks = vi.hoisted(() => ({ listSubtasks: vi.fn(async () => [{ id: "t-2", title: "Sub" }]) }));
+const deps = vi.hoisted(() => ({ listTaskDependencies: vi.fn(async () => ({ dependsOn: [], blocks: [] })) }));
 
 vi.mock("@/lib/repositories/task-sheet-repository", () => repo);
 vi.mock("@/lib/loaders/catalog", () => catalog);
 vi.mock("@/lib/repositories/projects-repository", () => projects);
+vi.mock("@/lib/repositories/tasks-repository", () => tasks);
+vi.mock("@/lib/repositories/task-dependencies-repository", () => deps);
+vi.mock("@/lib/repositories/workflows-repository", () => workflows);
 vi.mock("@/lib/db/client", () => ({ db: {} }));
 
 import type { AuthenticatedUser } from "@/lib/auth/auth-service";
-import { loadTaskSheet, searchProjectTasks } from "@/lib/loaders/tareas";
+import { loadTaskCellCatalogs, loadTaskSheet, searchProjectTasks } from "@/lib/loaders/tareas";
 import { makeTask } from "@/components/tareas/task-sheet.fixtures";
 
 function user(access: AuthenticatedUser["access"]): AuthenticatedUser {
@@ -62,6 +78,9 @@ describe("loadTaskSheet", () => {
     for (const row of data?.assignable ?? []) expect(Object.keys(row).sort()).toEqual(["id", "name", "suggested"]);
     expect(repo.listAssignableStaffOptions).toHaveBeenCalledWith("w-diseno");
     expect(repo.listProjectSpacesWithCounts).toHaveBeenCalledWith("p-1");
+    // Subtasks and dependencies ride along, so opening the sheet is one request (#1306).
+    expect(data?.subtasks).toEqual([{ id: "t-2", title: "Sub" }]);
+    expect(data?.dependencies).toEqual({ dependsOn: [], blocks: [] });
   });
 
   it("strips the client name for a non-admin and keeps it for an administrator", async () => {
@@ -108,5 +127,18 @@ describe("searchProjectTasks", () => {
     repo.searchProjectTasks.mockResolvedValue([]);
     await searchProjectTasks(user("Colaborador"), { projectId: "p-1", q: "planos" });
     expect(repo.searchProjectTasks).toHaveBeenCalledWith("p-1", "planos", 20, undefined);
+  });
+});
+
+describe("loadTaskCellCatalogs (#1306)", () => {
+  it("returns statuses, active fases per etapa and espacios per project in one call", async () => {
+    const data = await loadTaskCellCatalogs(user("Administrador"), { workflowIds: ["w-1", "w-1"], projectIds: ["p-1"] });
+    expect(workflows.getWorkflow).toHaveBeenCalledTimes(1);
+    expect(data.phases["w-1"]).toEqual([
+      { id: "f-1", name: "Uno", sortOrder: 1 },
+      { id: "f-2", name: "Dos", sortOrder: 2 },
+    ]);
+    expect(data.spaces).toEqual({ "p-1": [{ id: "e-p-1" }] });
+    expect(data.statuses).toEqual([]);
   });
 });
