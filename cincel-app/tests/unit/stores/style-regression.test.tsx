@@ -7,14 +7,7 @@
  * reads the root appearance store, plus the `?estilo=` URL override, which
  * the staff shell ignores when the organization fixes the style.
  */
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -25,10 +18,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => mocks.search }));
 vi.mock("@/lib/actions/preferences-actions.flags", () => ({
-  IMPLEMENTED: {
-    fetchMyPreferencesAction: true,
-    updateMyPreferencesAction: true,
-  },
+  IMPLEMENTED: { fetchMyPreferencesAction: true, updateMyPreferencesAction: true },
 }));
 vi.mock("@/lib/actions/preferences-actions", () => ({
   updateMyPreferencesAction: mocks.update,
@@ -36,36 +26,19 @@ vi.mock("@/lib/actions/preferences-actions", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
+import { EstiloSwitch } from "@/components/shell/EstiloSwitch";
 import { EstiloOverrideProvider, useStyle } from "@/components/shell/StyleProvider";
-import { EstiloOverrideProvider } from "@/components/shell/StyleProvider";
 import { AppearanceStoreProvider } from "@/lib/stores/appearance-store";
-import type {
-  PresentationStyle,
-  ResolvedAppearance,
-  UserPreferences,
-} from "@/lib/types/redesign";
+import type { PresentationStyle, ResolvedAppearance, UserPreferences } from "@/lib/types/redesign";
 import { resolveAppearance } from "@/lib/ui/preferences";
 import { THEME_PRESETS } from "@/lib/ui/themes";
 
 function prefs(style: PresentationStyle | null): UserPreferences {
-  return {
-    theme: null,
-    mode: "light",
-    style,
-    density: "comoda",
-    textSize: 14,
-    quietHours: null,
-  };
+  return { theme: null, mode: "light", style, density: "comoda", textSize: 14, quietHours: null };
 }
 
-function resolved(
-  style: PresentationStyle | null,
-  allowUserOverride = true,
-): ResolvedAppearance {
-  return resolveAppearance(
-    { ...THEME_PRESETS.azul, allowUserOverride, v: 1 },
-    prefs(style),
-  );
+function resolved(style: PresentationStyle | null, allowUserOverride = true): ResolvedAppearance {
+  return resolveAppearance({ ...THEME_PRESETS.azul, allowUserOverride, v: 1 }, prefs(style));
 }
 
 /** A page body: what its widgets render through `useStyle()`. */
@@ -84,28 +57,20 @@ function Inicio() {
 }
 
 /** The root store stays mounted while the client navigates between pages, as in the app. */
-function App({
-  fixedByOrg = false,
-  initial,
-}: {
-  fixedByOrg?: boolean;
-  initial: ResolvedAppearance;
-}) {
-  const [page, setPage] = useState<"inicio" | "personas" | "biblioteca">(
-    "inicio",
-  );
+function App({ fixedByOrg = false, initial }: { fixedByOrg?: boolean; initial: ResolvedAppearance }) {
+  const [page, setPage] = useState<"inicio" | "personas" | "biblioteca">("inicio");
   return (
     <AppearanceStoreProvider initial={initial} fixedByOrg={fixedByOrg}>
       <EstiloOverrideProvider>
-        <nav>
-          <button type="button" onClick={() => setPage("personas")}>
-            Personas
-          </button>
-          <button type="button" onClick={() => setPage("biblioteca")}>
-            Biblioteca
-          </button>
-        </nav>
-        {page === "inicio" ? <Inicio /> : <PageStyle id={page} />}
+      <nav>
+        <button type="button" onClick={() => setPage("personas")}>
+          Personas
+        </button>
+        <button type="button" onClick={() => setPage("biblioteca")}>
+          Biblioteca
+        </button>
+      </nav>
+      {page === "inicio" ? <Inicio /> : <PageStyle id={page} />}
       </EstiloOverrideProvider>
     </AppearanceStoreProvider>
   );
@@ -113,12 +78,10 @@ function App({
 
 beforeEach(() => {
   mocks.search = new URLSearchParams();
-  mocks.update
-    .mockReset()
-    .mockImplementation(async (patch: Partial<UserPreferences>) => ({
-      preferences: prefs(patch.style ?? null),
-      appearance: resolved(patch.style ?? null),
-    }));
+  mocks.update.mockReset().mockImplementation(async (patch: Partial<UserPreferences>) => ({
+    preferences: prefs(patch.style ?? null),
+    appearance: resolved(patch.style ?? null),
+  }));
   document.documentElement.removeAttribute("data-style");
 });
 
@@ -131,20 +94,14 @@ describe("style regression: a change on one page is read on the next", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: "Analítico" }));
     expect(screen.getByTestId("inicio").textContent).toBe("analitico");
-    expect(document.documentElement.getAttribute("data-style")).toBe(
-      "analitico",
-    );
-    await waitFor(() =>
-      expect(mocks.update).toHaveBeenCalledWith({ style: "analitico" }),
-    );
+    expect(document.documentElement.getAttribute("data-style")).toBe("analitico");
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith({ style: "analitico" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Personas" }));
     expect(screen.getByTestId("personas").textContent).toBe("analitico");
     fireEvent.click(screen.getByRole("button", { name: "Biblioteca" }));
     expect(screen.getByTestId("biblioteca").textContent).toBe("analitico");
-    expect(document.documentElement.getAttribute("data-style")).toBe(
-      "analitico",
-    );
+    expect(document.documentElement.getAttribute("data-style")).toBe("analitico");
     // One save POST, nothing else.
     expect(mocks.update).toHaveBeenCalledTimes(1);
   });
@@ -155,9 +112,7 @@ describe("style regression: a change on one page is read on the next", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("radio", { name: "Esencial" }));
     });
-    await waitFor(() =>
-      expect(screen.getByTestId("inicio").textContent).toBe("visual"),
-    );
+    await waitFor(() => expect(screen.getByTestId("inicio").textContent).toBe("visual"));
     fireEvent.click(screen.getByRole("button", { name: "Personas" }));
     expect(screen.getByTestId("personas").textContent).toBe("visual");
   });
@@ -177,15 +132,11 @@ describe("the ?estilo= override comes from the URL", () => {
 
   it("does not persist a change made while previewing", () => {
     mocks.search = new URLSearchParams("estilo=esencial");
-    const replace = vi
-      .spyOn(window.history, "replaceState")
-      .mockImplementation(() => {});
+    const replace = vi.spyOn(window.history, "replaceState").mockImplementation(() => {});
     render(<App initial={resolved("visual")} />);
     fireEvent.click(screen.getByRole("radio", { name: "Analítico" }));
     expect(mocks.update).not.toHaveBeenCalled();
-    expect(String(replace.mock.calls.at(-1)?.[2])).toContain(
-      "estilo=analitico",
-    );
+    expect(String(replace.mock.calls.at(-1)?.[2])).toContain("estilo=analitico");
     replace.mockRestore();
   });
 
@@ -201,9 +152,7 @@ describe("the organization fixes the style (fixedByOrg)", () => {
     mocks.search = new URLSearchParams("estilo=esencial");
     render(<App initial={resolved(null, false)} fixedByOrg />);
     expect(screen.queryByRole("radiogroup", { name: "Estilo" })).toBeNull();
-    expect(screen.getByTestId("inicio").textContent).toBe(
-      resolved(null, false).style,
-    );
+    expect(screen.getByTestId("inicio").textContent).toBe(resolved(null, false).style);
     expect(mocks.update).not.toHaveBeenCalled();
   });
 });
