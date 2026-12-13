@@ -148,7 +148,8 @@ describe("GroupedTable with editable columns", () => {
     // One grid table per group card; one tab stop across all of them.
     expect(screen.getAllByRole("grid")).toHaveLength(2);
     const stops = [...document.querySelectorAll("[data-grid-cell]")].filter((el) => (el as HTMLElement).tabIndex === 0);
-    expect(stops).toEqual([cell("t1", "tarea")]);
+    // The first cell of the grid is the open column (#1311).
+    expect(stops).toEqual([cell("t1", "__abrir")]);
   });
 
   it("opens the editor on click and closes it on a second click", () => {
@@ -209,9 +210,23 @@ describe("GroupedTable with editable columns", () => {
     key(document.activeElement!, "ArrowDown");
     expect(document.activeElement).toBe(cell("t3", "dias"));
     key(document.activeElement!, "Home");
-    expect(document.activeElement).toBe(cell("t3", "tarea"));
-    expect(cell("t3", "tarea").tabIndex).toBe(0);
+    expect(document.activeElement).toBe(cell("t3", "__abrir"));
+    expect(cell("t3", "__abrir").tabIndex).toBe(0);
     expect(start.tabIndex).toBe(-1);
+  });
+
+  it("follows the open link with Enter on the open column", () => {
+    render(grouped([t1]));
+    const open = cell("t1", "__abrir");
+    let clicked = false;
+    open.querySelector("a")!.addEventListener("click", (event) => {
+      event.preventDefault();
+      clicked = true;
+    });
+    open.focus();
+    key(open, "Enter");
+    expect(clicked).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("saves and moves to the next editable cell of the row on Tab", async () => {
@@ -244,11 +259,15 @@ describe("GroupedTable with editable columns", () => {
     expect(commit).toHaveBeenCalledWith(t1, null);
   });
 
-  it("edits the title on click and keeps an open icon for the task", () => {
+  it("edits the title on click and opens the task from its own column", () => {
     render(grouped([t1]));
     const title = cell("t1", "tarea");
-    const open = within(title).getByRole("link", { name: OPEN_TASK_LABEL });
+    // The open action is a link in its own column, not inside the title cell (#1311).
+    expect(within(title).queryByRole("link", { name: OPEN_TASK_LABEL })).toBeNull();
+    const open = within(title.closest("tr") as HTMLElement).getByRole("link", { name: OPEN_TASK_LABEL });
     expect(open.getAttribute("href")).toBe("/tareas/t1");
+    expect(open.closest("td")?.getAttribute("data-slot")).toBe("row-open-cell");
+    expect(screen.getAllByRole("columnheader", { name: "Abrir" }).length).toBeGreaterThan(0);
     const link = within(title).getByRole("link", { name: "Planos" });
     // A plain click on the title link doesn't navigate (fireEvent returns false when prevented).
     expect(fireEvent.click(link)).toBe(false);

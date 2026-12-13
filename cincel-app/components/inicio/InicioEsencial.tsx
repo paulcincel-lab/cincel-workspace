@@ -427,7 +427,7 @@ function ProjectsCard({ items }: { items: ProgressItem[] }) {
               <li key={item.id} className="flex flex-col gap-1.5">
                 <div className="flex min-w-0 items-baseline justify-between gap-3">
                   {item.href ? (
-                    <Link href={item.href} title={item.label} className="min-w-0 truncate text-sm font-medium text-foreground hover:underline">
+                    <Link prefetch={false} href={item.href} title={item.label} className="min-w-0 truncate text-sm font-medium text-foreground hover:underline">
                       {item.label}
                     </Link>
                   ) : (

@@ -85,7 +85,7 @@ export type ColumnResize = {
   /** True while at least one column of this table has a remembered width. */
   canReset: boolean;
   /** The `<col>`s of a table, in the order of the cells. */
-  colgroup(options: { select: boolean; actions: boolean; actionsWidth: number; selectWidth: number }): ReactNode;
+  colgroup(options: { select: boolean; open?: boolean; actions: boolean; actionsWidth: number; selectWidth: number; openWidth?: number }): ReactNode;
   /** The drag handle of a header cell (null when not resizable or for a column that cannot resize). */
   handle(column: RecordColumn): ReactNode;
   /** The "Restablecer anchos" button (null when nothing to reset). */
@@ -242,9 +242,10 @@ export function useColumnResize({
     rootStyle,
     tableStyle: { width: "var(--tw)", minWidth: "var(--tmin)" },
     canReset,
-    colgroup: ({ select, actions, actionsWidth, selectWidth }) => (
+    colgroup: ({ select, open, actions, actionsWidth, selectWidth, openWidth }) => (
       <colgroup>
         {select ? <col style={{ width: selectWidth }} /> : null}
+        {open ? <col style={{ width: openWidth }} /> : null}
         {columns.map((column) => (
           <col key={column.key} style={{ width: `var(${columnWidthVar(column.key)})` }} />
         ))}

@@ -39,7 +39,7 @@ export function ActivityFeedWidget({ title, emptyTitle, items, orientation = "ve
                   <time dateTime={item.at} className="font-mono text-[11.5px] text-muted-foreground">
                     {item.when}
                   </time>
-                  <Link href={item.href} className="text-foreground hover:underline">
+                  <Link prefetch={false} href={item.href} className="text-foreground hover:underline">
                     {item.text}
                   </Link>
                 </li>
@@ -67,7 +67,7 @@ export function ActivityFeedWidget({ title, emptyTitle, items, orientation = "ve
               {items.map((item) => (
                 <li key={item.id} className="flex gap-2.5 border-t border-border py-2 text-[13px]">
                   <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full bg-muted-foreground/40" />
-                  <Link href={item.href} className="min-w-0 flex-1 text-foreground hover:underline">
+                  <Link prefetch={false} href={item.href} className="min-w-0 flex-1 text-foreground hover:underline">
                     {item.text}
                   </Link>
                   <time dateTime={item.at} className="font-mono text-[11.5px] whitespace-nowrap text-muted-foreground">
@@ -85,7 +85,7 @@ export function ActivityFeedWidget({ title, emptyTitle, items, orientation = "ve
             <ul className="flex flex-col" data-testid="recent-activity">
               {items.map((item) => (
                 <li key={item.id} className="flex min-w-0 flex-col gap-[3px] border-t border-border py-3">
-                  <Link href={item.href} className="text-[15px] text-foreground hover:underline">
+                  <Link prefetch={false} href={item.href} className="text-[15px] text-foreground hover:underline">
                     {item.text}
                   </Link>
                   <time dateTime={item.at} className="text-[13px] text-muted-foreground">

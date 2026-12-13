@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ArrowUpRight, ChevronDown, ChevronRight } from "lucide-react";
 
@@ -12,11 +12,11 @@ import { Button, buttonVariants } from "@/components/ui/shadcn/button";
 import { EditableCell } from "@/components/widgets/EditableCell";
 import { ROW_ACTIONS_HEADER, ROW_ACTIONS_WIDTH, RowActionsMenu, rowDeleteKeyDown } from "@/components/widgets/RowActionsMenu";
 import { OPEN_TASK_LABEL, cellEditState } from "@/components/widgets/editable-cell";
-import { loadMoreText, type TableRowActionsProps, type TableSelectionProps } from "@/components/widgets/table-rows";
+import { SELECT_ROW_LABEL, loadMoreText, type TableRowActionsProps, type TableSelectionProps } from "@/components/widgets/table-rows";
 import {
   HeaderSelectCheckbox,
-  RowSelectCheckbox,
   SELECT_CELL_CLASS,
+  SelectCheckbox,
   useTableSelection,
   type TableSelection,
 } from "@/components/widgets/table-selection";
@@ -234,11 +234,10 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-/** Columns after the data columns: the `⋯` row actions (#1041). */
-/** Columns before the data columns: the row checkboxes (#1040). */
-function leadingColumns<Row extends Record<string, unknown>>(props: GroupedTableProps<Row>): number {
-  return props.selectable ? 1 : 0;
-}
+/** Narrow column after the checkbox with the "Abrir tarea" link (#1311), in px. */
+const OPEN_COLUMN_WIDTH = 40;
+const OPEN_COLUMN_KEY = "__abrir";
+export const OPEN_COLUMN_HEADER = "Abrir";
 
 /** Every row id of the groups (and their children, and the open nested rows), in the order the table shows them. */
 function orderedRowIds<Row>(
@@ -261,12 +260,12 @@ function hasRowDetail<Row>(detail: RowDetail<Row>, row: Row): boolean {
 }
 
 /** ← / → on the first cell of a row with nested rows (#1048): → opens them, ← closes them. */
-function nestedToggleKeyDown<Row>(event: KeyboardEvent<HTMLElement>, detail: RowDetail<Row>, row: Row, open: boolean) {
+function nestedToggleKeyDown(event: KeyboardEvent<HTMLElement>, onToggle: () => void, open: boolean) {
   if (event.target !== event.currentTarget || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
   if ((event.key === "ArrowRight" && !open) || (event.key === "ArrowLeft" && open)) {
     event.preventDefault();
     event.stopPropagation();
-    detail.onToggle(row);
+    onToggle();
   }
 }
 
@@ -283,17 +282,15 @@ function nestedParentKeyDown(event: KeyboardEvent<HTMLElement>, parentId: string
   parent.focus({ preventScroll: true });
 }
 
-function trailingColumns<Row extends Record<string, unknown>>(props: GroupedTableProps<Row>): number {
-  return props.rowActions ? 1 : 0;
-}
-
-/** The checkbox and row-actions columns outside the data columns (not resizable), for the `<colgroup>`. */
-function colgroupOptions<Row extends Record<string, unknown>>(props: GroupedTableProps<Row>) {
+/** The checkbox, open and row-actions columns outside the data columns (not resizable), for the `<colgroup>`. */
+function colgroupOptions(ctx: { selectable: boolean; openColumn: boolean; trail: number }) {
   return {
-    select: leadingColumns(props) > 0,
-    actions: trailingColumns(props) > 0,
+    select: ctx.selectable,
+    open: ctx.openColumn,
+    actions: ctx.trail > 0,
     actionsWidth: ROW_ACTIONS_WIDTH,
     selectWidth: SELECT_COLUMN_WIDTH,
+    openWidth: OPEN_COLUMN_WIDTH,
   };
 }
 
@@ -365,17 +362,44 @@ function ChildMetrics({ metrics }: { metrics: GroupMetric[] }) {
   );
 }
 
+
+/** The props the rows read. Rows are memoized, so `ctx` only changes when one of these does. */
+type RowProps<Row extends Record<string, unknown>> = Pick<
+  GroupedTableProps<Row>,
+  "renderCell" | "rowHref" | "isRowNew" | "isRowMuted" | "getRowId" | "heat" | "isRowSelectable" | "getRowLabel" | "rowActions"
+>;
+
+/**
+ * What every row shares. Built with `useMemo`: callbacks that act on the
+ * latest props (toggle, delete, load more) go through refs, so a change of
+ * selection or of open groups doesn't make it a new object (#1312). The
+ * per-row state (selected, open) is passed to each row as primitives.
+ */
 type Ctx<Row extends Record<string, unknown>> = {
-  props: GroupedTableProps<Row>;
+  props: RowProps<Row>;
   columns: RecordColumn[];
-  /** The keyboard grid, when a column is editable. */
-  grid: UseCellGrid | null;
-  /** The row checkboxes (#1040); `enabled` false without `selectable`. */
-  selection: TableSelection;
+  /** The keyboard grid's cell attributes, when a column is editable. */
+  cellProps: UseCellGrid["cellProps"] | null;
+  /** The row checkboxes (#1040). */
+  selectable: boolean;
+  /** The "Abrir tarea" column (#1311): `rowHref` and editable cells. */
+  openColumn: boolean;
+  hasRowDelete: boolean;
+  /** Columns before and after the data columns. */
+  lead: number;
+  trail: number;
   idOf(row: Row, index: number): string;
-  isOpen(id: string): boolean;
-  toggle(id: string): void;
-  /** Column widths in CSS variables and the drag handles (#1125). */
+  toggleSelect(id: string, range: boolean): void;
+  toggleGroup(id: string): void;
+  toggleDetail(row: Row): void;
+  deleteRow(row: Row): void;
+  loadMore(groupId: string): void;
+};
+
+/** What the header rows and the cards need and the rows don't: it may change on every selection. */
+type View<Row extends Record<string, unknown>> = {
+  props: GroupedTableProps<Row>;
+  selection: TableSelection;
   resize: ColumnResize;
 };
 
@@ -402,16 +426,30 @@ function cellClass(column: RecordColumn, first: boolean, heat: HeatLevel): strin
 }
 
 /** The `<thead>` row: sortable headers are buttons with `aria-sort`; `badge` draws a pill after the label. */
-function HeaderRow<Row extends Record<string, unknown>>({ ctx, rowIds = [] }: { ctx: Ctx<Row>; rowIds?: readonly string[] }) {
+function HeaderRow<Row extends Record<string, unknown>>({
+  ctx,
+  view,
+  rowIds = [],
+}: {
+  ctx: Ctx<Row>;
+  view: View<Row>;
+  rowIds?: readonly string[];
+}) {
+  const { props, selection, resize } = view;
   return (
     <tr>
-      {ctx.selection.enabled ? (
+      {selection.enabled ? (
         <th scope="col" data-slot="row-select-head" className={cn("border-b bg-muted py-2 text-left", SELECT_CELL_CLASS)}>
-          <HeaderSelectCheckbox selection={ctx.selection} ids={rowIds} />
+          <HeaderSelectCheckbox selection={selection} ids={rowIds} />
+        </th>
+      ) : null}
+      {ctx.openColumn ? (
+        <th scope="col" data-slot="row-open-head" style={{ width: OPEN_COLUMN_WIDTH }} className="border-b bg-muted px-1 py-2">
+          <span className="sr-only">{OPEN_COLUMN_HEADER}</span>
         </th>
       ) : null}
       {ctx.columns.map((column, index) => {
-        const sortable = ctx.props.sortable?.includes(column.key) ?? false;
+        const sortable = props.sortable?.includes(column.key) ?? false;
         const label = (
           <>
             {column.label}
@@ -432,19 +470,19 @@ function HeaderRow<Row extends Record<string, unknown>>({ ctx, rowIds = [] }: { 
               index === 0 && "pl-10",
               columnAlign(column) === "right" ? "text-right" : "text-left",
             )}
-            aria-sort={sortable ? ariaSortOf(column.key, ctx.props.sort) : undefined}
+            aria-sort={sortable ? ariaSortOf(column.key, props.sort) : undefined}
             // The handle's own label must not become part of the header's name.
-            aria-label={ctx.resize.resizable ? [column.label, column.badge].filter(Boolean).join(" ") : undefined}
+            aria-label={resize.resizable ? [column.label, column.badge].filter(Boolean).join(" ") : undefined}
           >
             {sortable ? (
               <button
                 type="button"
-                onClick={() => ctx.props.onSortChange?.(column.key)}
+                onClick={() => props.onSortChange?.(column.key)}
                 className="inline-flex items-center gap-1 uppercase outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {label}
-                {ctx.props.sort?.key === column.key ? (
-                  ctx.props.sort.direction === "asc" ? (
+                {props.sort?.key === column.key ? (
+                  props.sort.direction === "asc" ? (
                     <ArrowUp aria-hidden="true" className="size-3" />
                   ) : (
                     <ArrowDown aria-hidden="true" className="size-3" />
@@ -454,11 +492,11 @@ function HeaderRow<Row extends Record<string, unknown>>({ ctx, rowIds = [] }: { 
             ) : (
               label
             )}
-            {ctx.resize.handle(column)}
+            {resize.handle(column)}
           </th>
         );
       })}
-      {ctx.props.rowActions ? (
+      {ctx.trail > 0 ? (
         <th scope="col" data-slot="row-actions-head" style={{ width: ROW_ACTIONS_WIDTH }} className="border-b bg-muted px-1 py-2">
           <span className="sr-only">{ROW_ACTIONS_HEADER}</span>
         </th>
@@ -479,7 +517,8 @@ function FooterCells<Row extends Record<string, unknown>>({
 }) {
   return (
     <tr data-slot={slot}>
-      {ctx.selection.enabled ? <td className="bg-muted" /> : null}
+      {ctx.selectable ? <td className="bg-muted" /> : null}
+      {ctx.openColumn ? <td className="bg-muted" /> : null}
       {ctx.columns.map((column, index) => (
         <td
           key={column.key}
@@ -494,71 +533,111 @@ function FooterCells<Row extends Record<string, unknown>>({
           {formatTotal(column, totals)}
         </td>
       ))}
-      {ctx.props.rowActions ? <td className="bg-muted" /> : null}
+      {ctx.trail > 0 ? <td className="bg-muted" /> : null}
     </tr>
   );
 }
 
-function LeafRow<Row extends Record<string, unknown>>({
-  ctx,
-  row,
-  index,
-  groupId,
-  nested,
-}: {
+type LeafRowProps<Row extends Record<string, unknown>> = {
   ctx: Ctx<Row>;
   row: Row;
   index: number;
   groupId: string;
-  /** A nested row (#1048) under `parent`: indented, lighter, no toggle of its own. */
-  nested?: { parent: Row; parentId: string };
-}) {
-  const { props, columns, grid } = ctx;
+  /** Primitives, so that a change in one row re-renders only that row (#1312). */
+  selected: boolean;
+  /** A nested row (#1048) under this parent: indented, lighter, no toggle of its own. */
+  parentId?: string;
+  /** Screen-reader text of a nested row, e.g. "subtarea de «Diseño»". */
+  nestedText?: string;
+  /** The row has expandable detail (toggle button) with this accessible name. */
+  toggleLabel?: string;
+  detailOpen?: boolean;
+  /** The detail is nested rows of this table (← / → toggle it). */
+  nestedMode?: boolean;
+  controls?: string;
+};
+
+function LeafRowView<Row extends Record<string, unknown>>({
+  ctx,
+  row,
+  index,
+  groupId,
+  selected,
+  parentId,
+  nestedText,
+  toggleLabel,
+  detailOpen = false,
+  nestedMode = false,
+  controls,
+}: LeafRowProps<Row>) {
+  const { props, columns, cellProps } = ctx;
+  const nested = parentId !== undefined;
+  const hasToggle = toggleLabel !== undefined;
   const isNew = props.isRowNew?.(row) ?? false;
   const muted = props.isRowMuted?.(row) ?? false;
-  const id = props.getRowId?.(row, index) ?? rowId(row, index);
-  const detail = !nested && props.rowDetail && hasRowDetail(props.rowDetail, row) ? props.rowDetail : undefined;
-  const detailOpen = detail?.isOpen(row) ?? false;
-  const detailId = domId("fila-detalle", id);
-  const span = columns.length + leadingColumns(props) + trailingColumns(props);
-  // Nested rows (#1048): the open row's children render as rows of this table.
-  const nestedMode = detail?.rows !== undefined;
-  const childRows = nestedMode && detailOpen ? detail?.rows?.(row) : undefined;
-  const childIds = (childRows ?? []).map((child, i) => props.getRowId?.(child, i) ?? rowId(child, i));
-  const controls = !detailOpen ? undefined : nestedMode && childRows ? childIds.map((c) => domId("subfila", c)).join(" ") || undefined : detailId;
-  const nestedText = nested ? props.rowDetail?.nestedLabel?.(row, nested.parent) : undefined;
+  const id = ctx.idOf(row, index);
+  const rowLink = props.rowHref?.(row) ?? null;
   return (
-    <>
     <tr
       id={nested ? domId("subfila", id) : undefined}
       data-slot="leaf-row"
       data-row-id={id}
       data-depth={nested ? 1 : undefined}
-      data-parent-row-id={nested?.parentId}
-      data-selected={ctx.selection.isSelected(id) ? "" : undefined}
-      {...(grid ? { [GRID_GROUP_ATTR]: groupId } : {})}
-      className={cn("group/row", isNew && "row-new", grid && GRID_ROW_CLASS, nested && "text-foreground-soft")}
-      onKeyDown={props.onRowDelete ? (event) => rowDeleteKeyDown(event, () => props.onRowDelete?.(row)) : undefined}
+      data-parent-row-id={parentId}
+      data-selected={selected ? "" : undefined}
+      {...(cellProps ? { [GRID_GROUP_ATTR]: groupId } : {})}
+      className={cn("group/row", isNew && "row-new", cellProps && GRID_ROW_CLASS, nested && "text-foreground-soft")}
+      onKeyDown={ctx.hasRowDelete ? (event) => rowDeleteKeyDown(event, () => ctx.deleteRow(row)) : undefined}
     >
-      {ctx.selection.enabled ? (
+      {ctx.selectable ? (
         <td data-slot="row-select-cell" className={cn("border-b border-border py-0 group-hover/row:bg-muted/50 group-data-[selected]/row:bg-muted", SELECT_CELL_CLASS)}>
           {props.isRowSelectable?.(row) === false ? null : (
-            <RowSelectCheckbox selection={ctx.selection} id={id} label={props.getRowLabel?.(row) ?? id} />
+            <SelectCheckbox
+              checked={selected}
+              label={SELECT_ROW_LABEL(props.getRowLabel?.(row) ?? id)}
+              onToggle={(range) => ctx.toggleSelect(id, range)}
+            />
           )}
+        </td>
+      ) : null}
+      {ctx.openColumn ? (
+        <td
+          data-slot="row-open-cell"
+          {...(cellProps && rowLink ? cellProps(id, OPEN_COLUMN_KEY, "inert") : {})}
+          className={cn(
+            "w-10 border-b border-border px-1 py-0 text-center group-hover/row:bg-muted/50 group-data-[selected]/row:bg-muted",
+            cellProps && rowLink && GRID_CELL_CLASS,
+            nested && "bg-muted/30",
+          )}
+        >
+          {rowLink ? (
+            <Link
+              href={rowLink}
+              prefetch={false}
+              tabIndex={-1}
+              data-slot="row-open"
+              aria-label={OPEN_TASK_LABEL}
+              title={OPEN_TASK_LABEL}
+              className={cn(buttonVariants({ variant: "ghost", size: "icon-sm" }), "text-muted-foreground")}
+            >
+              <ArrowUpRight aria-hidden="true" className="size-4" />
+            </Link>
+          ) : null}
         </td>
       ) : null}
       {columns.map((column, columnIndex) => {
         const first = columnIndex === 0;
         const custom = props.renderCell?.(column.key, row);
         let content: ReactNode = custom !== undefined ? custom : formatCell(column, row);
-        const href = first ? (props.rowHref?.(row) ?? null) : null;
+        const href = first ? rowLink : null;
         if (first) {
           content = (
             <span className="inline-flex max-w-full items-center gap-1.5">
               {href ? (
                 <Link
                   href={href}
-                  tabIndex={grid ? -1 : undefined}
+                  prefetch={false}
+                  tabIndex={cellProps ? -1 : undefined}
                   className={cn(
                     "truncate underline decoration-border underline-offset-[3px]",
                     muted ? "text-muted-foreground" : "text-foreground",
@@ -577,16 +656,16 @@ function LeafRow<Row extends Record<string, unknown>>({
               ) : null}
             </span>
           );
-          if (detail) {
+          if (hasToggle) {
             content = (
               <span className="inline-flex max-w-full items-center gap-1">
                 <button
                   type="button"
                   aria-expanded={detailOpen}
                   aria-controls={controls}
-                  aria-label={detail.label(row)}
+                  aria-label={toggleLabel}
                   data-slot="row-detail-toggle"
-                  onClick={() => detail.onToggle(row)}
+                  onClick={() => ctx.toggleDetail(row)}
                   className="-ml-7 inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {detailOpen ? <ChevronDown aria-hidden="true" className="size-3.5" /> : <ChevronRight aria-hidden="true" className="size-3.5" />}
@@ -598,22 +677,10 @@ function LeafRow<Row extends Record<string, unknown>>({
         }
         const heat = heatLevel(props.heat, column.key, row[column.key]);
         const edit = column.edit;
-        if (grid && edit) {
+        if (cellProps && edit) {
           content = (
             <EditableCell row={row} rowId={id} columnKey={column.key} edit={edit} canEdit={column.canEdit} label={column.label}>
               {content}
-              {href ? (
-                <Link
-                  href={href}
-                  tabIndex={-1}
-                  data-cell-open=""
-                  aria-label={OPEN_TASK_LABEL}
-                  title={OPEN_TASK_LABEL}
-                  className="absolute top-1/2 right-1 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100 hover:bg-muted hover:text-foreground"
-                >
-                  <ArrowUpRight aria-hidden="true" className="size-3.5" />
-                </Link>
-              ) : null}
             </EditableCell>
           );
         }
@@ -622,67 +689,105 @@ function LeafRow<Row extends Record<string, unknown>>({
             key={column.key}
             data-column={column.key}
             data-heat={heat ?? undefined}
-            {...(grid ? grid.cellProps(id, column.key, cellEditState(row, edit, column.canEdit).state) : {})}
+            {...(cellProps ? cellProps(id, column.key, cellEditState(row, edit, column.canEdit).state) : {})}
             onKeyDown={
-              grid && first && detail && nestedMode
-                ? (event) => nestedToggleKeyDown(event, detail, row, detailOpen)
-                : grid && first && nested
-                  ? (event) => nestedParentKeyDown(event, nested.parentId, column.key)
+              cellProps && first && hasToggle && nestedMode
+                ? (event) => nestedToggleKeyDown(event, () => ctx.toggleDetail(row), detailOpen)
+                : cellProps && first && nested
+                  ? (event) => nestedParentKeyDown(event, parentId, column.key)
                   : undefined
             }
-            className={cn(cellClass(column, first, heat), grid && GRID_CELL_CLASS, nested && "bg-muted/30", nested && first && "pl-16")}
+            className={cn(cellClass(column, first, heat), cellProps && GRID_CELL_CLASS, nested && "bg-muted/30", nested && first && "pl-16")}
           >
             {content}
           </td>
         );
       })}
-      {props.rowActions ? (
+      {ctx.trail > 0 ? (
         <td data-slot="row-actions-cell" className="border-b border-border px-1 py-0 text-right group-hover/row:bg-muted/50">
-          <RowActionsMenu rowLabel={props.getRowLabel?.(row) ?? id} actions={props.rowActions(row)} />
+          <RowActionsMenu rowLabel={props.getRowLabel?.(row) ?? id} actions={props.rowActions?.(row) ?? []} />
         </td>
       ) : null}
     </tr>
-    {detail && detailOpen && nestedMode ? (
-      <>
-        {(childRows ?? []).map((child, i) => (
-          <LeafRow key={childIds[i]} ctx={ctx} row={child} index={i} groupId={groupId} nested={{ parent: row, parentId: id }} />
-        ))}
-        {childRows === undefined ? (
-          <tr id={detailId} data-slot="nested-loading">
-            <td colSpan={span} className="border-b border-border px-3 py-2 pl-16">
-              <LoadingSkeleton variant="table" rows={1} />
-            </td>
-          </tr>
-        ) : null}
-        {detail.after?.(row) ?? null}
-      </>
-    ) : null}
-    {detail && detailOpen && !nestedMode ? (
-      <tr id={detailId} data-slot="row-detail">
-        {/* `data-row-detail`: the outer keyboard grid skips the cells of a table rendered here. */}
-        <td colSpan={span} data-row-detail="" className="border-b border-border bg-muted/30 p-0">
-          {detail.render?.(row)}
-        </td>
-      </tr>
-    ) : null}
-    </>
   );
 }
 
+/** Memoized (#1312): a row re-renders only when its row, its flags or `ctx` change. */
+const LeafRow = memo(LeafRowView) as typeof LeafRowView;
+
 /** The rows of a group that holds rows: leaf rows, skeleton, "Cargar más" and quick-add last. */
-function GroupRows<Row extends Record<string, unknown>>({ ctx, group }: { ctx: Ctx<Row>; group: Group<Row> }) {
-  const span = ctx.columns.length + leadingColumns(ctx.props) + trailingColumns(ctx.props);
+function GroupRows<Row extends Record<string, unknown>>({
+  ctx,
+  group,
+  selectedIds,
+  rowDetail,
+}: {
+  ctx: Ctx<Row>;
+  group: Group<Row>;
+  selectedIds: ReadonlySet<string>;
+  rowDetail?: RowDetail<Row>;
+}) {
+  const span = ctx.columns.length + ctx.lead + ctx.trail;
   return (
     <>
-      {(group.rows ?? []).map((row, index) => (
-        <LeafRow
-          key={ctx.props.getRowId?.(row, index) ?? rowId(row, index)}
-          ctx={ctx}
-          row={row}
-          index={index}
-          groupId={group.id}
-        />
-      ))}
+      {(group.rows ?? []).map((row, index) => {
+        const id = ctx.idOf(row, index);
+        const detail = rowDetail && hasRowDetail(rowDetail, row) ? rowDetail : undefined;
+        const detailOpen = detail?.isOpen(row) ?? false;
+        const detailId = domId("fila-detalle", id);
+        // Nested rows (#1048): the open row's children render as rows of this table.
+        const nestedMode = detail?.rows !== undefined;
+        const childRows = nestedMode && detailOpen ? detail?.rows?.(row) : undefined;
+        const childIds = (childRows ?? []).map((child, i) => ctx.idOf(child, i));
+        const controls = !detailOpen ? undefined : nestedMode && childRows ? childIds.map((c) => domId("subfila", c)).join(" ") || undefined : detailId;
+        return (
+          <Fragment key={id}>
+            <LeafRow
+              ctx={ctx}
+              row={row}
+              index={index}
+              groupId={group.id}
+              selected={selectedIds.has(id)}
+              toggleLabel={detail?.label(row)}
+              detailOpen={detailOpen}
+              nestedMode={nestedMode}
+              controls={controls}
+            />
+            {detail && detailOpen && nestedMode ? (
+              <>
+                {(childRows ?? []).map((child, i) => (
+                  <LeafRow
+                    key={childIds[i]}
+                    ctx={ctx}
+                    row={child}
+                    index={i}
+                    groupId={group.id}
+                    selected={selectedIds.has(childIds[i])}
+                    parentId={id}
+                    nestedText={rowDetail?.nestedLabel?.(child, row)}
+                  />
+                ))}
+                {childRows === undefined ? (
+                  <tr id={detailId} data-slot="nested-loading">
+                    <td colSpan={span} className="border-b border-border px-3 py-2 pl-16">
+                      <LoadingSkeleton variant="table" rows={1} />
+                    </td>
+                  </tr>
+                ) : null}
+                {detail.after?.(row) ?? null}
+              </>
+            ) : null}
+            {detail && detailOpen && !nestedMode ? (
+              <tr id={detailId} data-slot="row-detail">
+                {/* `data-row-detail`: the outer keyboard grid skips the cells of a table rendered here. */}
+                <td colSpan={span} data-row-detail="" className="border-b border-border bg-muted/30 p-0">
+                  {detail.render?.(row)}
+                </td>
+              </tr>
+            ) : null}
+          </Fragment>
+        );
+      })}
       {isPending(group) ? (
         <tr data-slot="group-loading">
           <td colSpan={span} className="border-b border-border px-3 py-2">
@@ -693,7 +798,7 @@ function GroupRows<Row extends Record<string, unknown>>({ ctx, group }: { ctx: C
       {group.hasMore && !group.loading ? (
         <tr data-slot="load-more">
           <td colSpan={span} className="border-b border-border px-3 py-1 pl-10">
-            <Button type="button" variant="link" size="sm" onClick={() => ctx.props.onLoadMore?.(group.id)}>
+            <Button type="button" variant="link" size="sm" onClick={() => ctx.loadMore(group.id)}>
               {loadMoreText(group.remaining)}
             </Button>
           </td>
@@ -704,25 +809,30 @@ function GroupRows<Row extends Record<string, unknown>>({ ctx, group }: { ctx: C
   );
 }
 
-function ChildGroup<Row extends Record<string, unknown>>({
+function ChildGroupView<Row extends Record<string, unknown>>({
   ctx,
   group,
+  open,
+  selectedIds,
+  rowDetail,
   anchorId,
   setHeaderRef,
 }: {
   ctx: Ctx<Row>;
   group: Group<Row>;
+  open: boolean;
+  selectedIds: ReadonlySet<string>;
+  rowDetail?: RowDetail<Row>;
   /** "table" layout: the group row is the "Ir a" target. */
   anchorId?: string;
   setHeaderRef?(id: string, el: HTMLButtonElement | null): void;
 }) {
-  const open = ctx.isOpen(group.id);
-  const toggle = () => ctx.toggle(group.id);
+  const toggle = () => ctx.toggleGroup(group.id);
   const bodyId = domId("grupo-filas", group.id);
   if (group.headless) {
     return (
       <tbody data-slot="child-rows" data-group-id={group.id}>
-        <GroupRows ctx={ctx} group={group} />
+        <GroupRows ctx={ctx} group={group} selectedIds={selectedIds} rowDetail={rowDetail} />
       </tbody>
     );
   }
@@ -730,7 +840,7 @@ function ChildGroup<Row extends Record<string, unknown>>({
     <>
       <tbody data-slot="child-group" data-group-id={group.id}>
         <tr id={anchorId} className={anchorId ? "scroll-mt-12" : undefined}>
-          <td colSpan={ctx.columns.length + leadingColumns(ctx.props) + trailingColumns(ctx.props)} className="border-b border-border p-0">
+          <td colSpan={ctx.columns.length + ctx.lead + ctx.trail} className="border-b border-border p-0">
             <button
               ref={setHeaderRef ? (el) => setHeaderRef(group.id, el) : undefined}
               type="button"
@@ -755,11 +865,14 @@ function ChildGroup<Row extends Record<string, unknown>>({
         </tr>
       </tbody>
       <tbody id={bodyId} hidden={!open} data-slot="child-rows" className={open ? "anim-in" : undefined}>
-        {open ? <GroupRows ctx={ctx} group={group} /> : null}
+        {open ? <GroupRows ctx={ctx} group={group} selectedIds={selectedIds} rowDetail={rowDetail} /> : null}
       </tbody>
     </>
   );
 }
+
+/** Memoized (#1312): a second-level group re-renders only when its group, open state, selection or `ctx` change. */
+const ChildGroup = memo(ChildGroupView) as typeof ChildGroupView;
 
 /** `<tfoot>` of a top group: "auto" totals over its loaded leaf rows; explicit values win per column. */
 function GroupFooterRow<Row extends Record<string, unknown>>({ ctx, group }: { ctx: Ctx<Row>; group: Group<Row> }) {
@@ -778,18 +891,24 @@ function GroupFooterRow<Row extends Record<string, unknown>>({ ctx, group }: { c
 
 function TopGroup<Row extends Record<string, unknown>>({
   ctx,
+  view,
   group,
+  isOpen,
   setHeaderRef,
 }: {
   ctx: Ctx<Row>;
+  view: View<Row>;
   group: Group<Row>;
+  isOpen(id: string): boolean;
   setHeaderRef(id: string, el: HTMLButtonElement | null): void;
 }) {
-  const open = ctx.isOpen(group.id);
-  const toggle = () => ctx.toggle(group.id);
+  const open = isOpen(group.id);
+  const toggle = () => ctx.toggleGroup(group.id);
   const bodyId = domId("grupo-cuerpo", group.id);
   const children = group.children ?? [];
   const ownRows = group.rows !== undefined || !hasChildren(group) || group.loading === true;
+  const selectedIds = view.selection.selected;
+  const rowDetail = view.props.rowDetail;
   return (
     <section
       id={groupAnchorId(group.id)}
@@ -819,22 +938,22 @@ function TopGroup<Row extends Record<string, unknown>>({
         {open ? (
           <div className="overflow-x-auto border-t">
             <table
-              aria-label={`${ctx.props.label} · ${group.label}`}
-              role={ctx.grid ? "grid" : undefined}
+              aria-label={`${view.props.label} · ${group.label}`}
+              role={ctx.cellProps ? "grid" : undefined}
               className="table-fixed border-collapse text-[12.5px]"
-              style={ctx.resize.tableStyle}
+              style={view.resize.tableStyle}
             >
-              {ctx.resize.colgroup(colgroupOptions(ctx.props))}
+              {view.resize.colgroup(colgroupOptions(ctx))}
               <thead className="sticky top-0">
-                <HeaderRow ctx={ctx} rowIds={orderedRowIds([group], ctx.idOf, ctx.props.rowDetail, ctx.props.isRowSelectable)} />
+                <HeaderRow ctx={ctx} view={view} rowIds={orderedRowIds([group], ctx.idOf, rowDetail, view.props.isRowSelectable)} />
               </thead>
               {ownRows ? (
                 <tbody data-slot="group-rows">
-                  <GroupRows ctx={ctx} group={group} />
+                  <GroupRows ctx={ctx} group={group} selectedIds={selectedIds} rowDetail={rowDetail} />
                 </tbody>
               ) : null}
               {children.map((child) => (
-                <ChildGroup key={child.id} ctx={ctx} group={child} />
+                <ChildGroup key={child.id} ctx={ctx} group={child} open={isOpen(child.id)} selectedIds={selectedIds} rowDetail={rowDetail} />
               ))}
               <GroupFooterRow ctx={ctx} group={group} />
             </table>
@@ -850,20 +969,13 @@ export function GroupedTable<Row extends Record<string, unknown>>(p: GroupedTabl
   const columns = useMemo(() => visibleColumns(p.columns, "analitico"), [p.columns]);
   const ids = useMemo(() => allIds(groups), [groups]);
   const editable = columns.some((column) => column.edit !== undefined);
-  const grid = useCellGrid(editable);
+  const openColumn = editable && Boolean(p.rowHref);
   const { getRowId } = p;
   const idOf = useMemo(
     () => (row: Row, index: number) => getRowId?.(row, index) ?? rowId(row, index),
     [getRowId],
   );
   const rowOrder = useMemo(() => orderedRowIds(groups, idOf, p.rowDetail, p.isRowSelectable), [groups, idOf, p.rowDetail, p.isRowSelectable]);
-  const selection = useTableSelection(p, rowOrder);
-  const resize = useColumnResize({
-    tableId: p.tableId,
-    columns,
-    extraWidth: leadingColumns(p) * SELECT_COLUMN_WIDTH + trailingColumns(p) * ROW_ACTIONS_WIDTH,
-  });
-
   // Uncontrolled: the ids whose state differs from `defaultExpanded`.
   const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
   const defaults = p.defaultExpanded ?? true;
@@ -871,6 +983,18 @@ export function GroupedTable<Row extends Record<string, unknown>>(p: GroupedTabl
   const controlled = p.expanded !== undefined;
   const expandedSet = useMemo(() => (p.expanded ? new Set(p.expanded) : null), [p.expanded]);
   const isOpen = (id: string) => (expandedSet ? expandedSet.has(id) : defaultOpen(id) !== toggled.has(id));
+
+  // The grid re-syncs its tab stop only when the rows or the open groups change, not on every render (#1312).
+  const lazyKey = ids.filter(isOpen).join("\u0000");
+  const grid = useCellGrid(editable, [rowOrder, lazyKey, p.loading, p.error]);
+  const selection = useTableSelection(p, rowOrder);
+  const selectable = selection.enabled;
+  const resize = useColumnResize({
+    tableId: p.tableId,
+    columns,
+    extraWidth:
+      (selectable ? SELECT_COLUMN_WIDTH : 0) + (openColumn ? OPEN_COLUMN_WIDTH : 0) + (p.rowActions ? ROW_ACTIONS_WIDTH : 0),
+  });
 
   const requested = useRef(new Set<string>());
   const headers = useRef(new Map<string, HTMLButtonElement>());
@@ -896,6 +1020,65 @@ export function GroupedTable<Row extends Record<string, unknown>>(p: GroupedTabl
     if (opening) expand(id);
   }
 
+  // The latest props and handlers, for the callbacks the rows share through `ctx` (events only).
+  const latest = useRef({ p, selection, toggle });
+  useEffect(() => {
+    latest.current = { p, selection, toggle };
+  });
+  const toggleSelect = useCallback((id: string, range: boolean) => latest.current.selection.toggle(id, range), []);
+  const toggleGroup = useCallback((id: string) => latest.current.toggle(id), []);
+  const toggleDetail = useCallback((row: Row) => latest.current.p.rowDetail?.onToggle(row), []);
+  const deleteRow = useCallback((row: Row) => latest.current.p.onRowDelete?.(row), []);
+  const loadMore = useCallback((id: string) => latest.current.p.onLoadMore?.(id), []);
+
+  const { renderCell, rowHref, isRowNew, isRowMuted, heat, isRowSelectable, getRowLabel, rowActions } = p;
+  const hasRowDelete = Boolean(p.onRowDelete);
+  const cellProps = editable ? grid.cellProps : null;
+  const lead = (selectable ? 1 : 0) + (openColumn ? 1 : 0);
+  const trail = rowActions ? 1 : 0;
+  const ctx = useMemo<Ctx<Row>>(
+    () => ({
+      props: { renderCell, rowHref, isRowNew, isRowMuted, getRowId, heat, isRowSelectable, getRowLabel, rowActions } as RowProps<Row>,
+      columns,
+      cellProps,
+      selectable,
+      openColumn,
+      hasRowDelete,
+      lead,
+      trail,
+      idOf,
+      toggleSelect,
+      toggleGroup,
+      toggleDetail,
+      deleteRow,
+      loadMore,
+    }),
+    [
+      renderCell,
+      rowHref,
+      isRowNew,
+      isRowMuted,
+      getRowId,
+      heat,
+      isRowSelectable,
+      getRowLabel,
+      rowActions,
+      columns,
+      cellProps,
+      selectable,
+      openColumn,
+      hasRowDelete,
+      lead,
+      trail,
+      idOf,
+      toggleSelect,
+      toggleGroup,
+      toggleDetail,
+      deleteRow,
+      loadMore,
+    ],
+  );
+
   const allOpen = ids.length > 0 && ids.every(isOpen);
   function toggleAll() {
     if (allOpen) {
@@ -908,17 +1091,16 @@ export function GroupedTable<Row extends Record<string, unknown>>(p: GroupedTabl
   }
 
   // Lazy rows: ask once for every group that is open without rows (e.g. open from the start).
-  const openKey = ids.filter(isOpen).join("\u0000");
   useEffect(() => {
-    if (!p.onGroupExpand || openKey === "") return;
-    for (const id of openKey.split("\u0000")) {
+    if (!p.onGroupExpand || lazyKey === "") return;
+    for (const id of lazyKey.split("\u0000")) {
       if (requested.current.has(id)) continue;
       const group = findGroup(groups, id);
       if (!group || group.loading || group.rows !== undefined || hasChildren(group)) continue;
       requested.current.add(id);
       p.onGroupExpand(id);
     }
-  }, [openKey, groups, p]);
+  }, [lazyKey, groups, p]);
 
   // "Ir a": once the group is open, scroll its card into view and focus its header.
   useEffect(() => {
@@ -938,17 +1120,18 @@ export function GroupedTable<Row extends Record<string, unknown>>(p: GroupedTabl
     setFocusTick((n) => n + 1);
   }
 
+  const setHeaderRef = useCallback((id: string, el: HTMLButtonElement | null) => {
+    if (el) headers.current.set(id, el);
+    else headers.current.delete(id);
+  }, []);
+
   if (p.loading) return <LoadingSkeleton variant="table" />;
   if (p.error) return <ErrorState title={p.error.title} onRetry={p.error.onRetry} />;
   if (groups.length === 0) return <EmptyState {...(p.emptyState ?? { title: GROUPED_TABLE_EMPTY_TITLE })} />;
 
   const topIds = new Set(groups.map((group) => group.id));
   const anchors = (p.anchors ?? []).filter((anchor) => topIds.has(anchor.groupId));
-  const ctx: Ctx<Row> = { props: p, columns, grid: editable ? grid : null, selection, idOf, isOpen, toggle, resize };
-  const setHeaderRef = (id: string, el: HTMLButtonElement | null) => {
-    if (el) headers.current.set(id, el);
-    else headers.current.delete(id);
-  };
+  const view: View<Row> = { props: p, selection, resize };
 
   // One wrapper for two owners: the keyboard grid and the column widths.
   const setRoot = mergeRootRefs(resize.attachRoot, editable ? grid.rootRef : null);
@@ -1014,12 +1197,21 @@ export function GroupedTable<Row extends Record<string, unknown>>(p: GroupedTabl
               style={resize.tableStyle}
             >
               <caption className="sr-only">{p.label}</caption>
-              {resize.colgroup(colgroupOptions(p))}
+              {resize.colgroup(colgroupOptions({ selectable, openColumn, trail }))}
               <thead className="sticky top-0 z-10">
-                <HeaderRow ctx={ctx} rowIds={rowOrder} />
+                <HeaderRow ctx={ctx} view={view} rowIds={rowOrder} />
               </thead>
               {groups.map((group) => (
-                <ChildGroup key={group.id} ctx={ctx} group={group} anchorId={groupAnchorId(group.id)} setHeaderRef={setHeaderRef} />
+                <ChildGroup
+                  key={group.id}
+                  ctx={ctx}
+                  group={group}
+                  open={isOpen(group.id)}
+                  selectedIds={selection.selected}
+                  rowDetail={p.rowDetail}
+                  anchorId={groupAnchorId(group.id)}
+                  setHeaderRef={setHeaderRef}
+                />
               ))}
               {p.footerRow ? (
                 <tfoot>
@@ -1030,7 +1222,7 @@ export function GroupedTable<Row extends Record<string, unknown>>(p: GroupedTabl
           </div>
         </section>
       ) : (
-        groups.map((group) => <TopGroup key={group.id} ctx={ctx} group={group} setHeaderRef={setHeaderRef} />)
+        groups.map((group) => <TopGroup key={group.id} ctx={ctx} view={view} group={group} isOpen={isOpen} setHeaderRef={setHeaderRef} />)
       )}
       {p.totals ? (
         <div

@@ -358,7 +358,7 @@ function AttentionCard({ item, index }: { item: AttentionItem; index: number }) 
   const caption = attentionCaption(item);
   return (
     <li className="flex min-w-0 flex-col">
-      <Link
+      <Link prefetch={false}
         href={item.href}
         data-slot="attention-card"
         className={cn(

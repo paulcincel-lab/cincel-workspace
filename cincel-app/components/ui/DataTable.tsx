@@ -198,10 +198,8 @@ export function DataTable<T>({
     : localSorting;
   const [globalFilter, setGlobalFilter] = useState("");
   const [dragRowId, setDragRowId] = useState<string | null>(null);
-  const [dragOverRowId, setDragOverRowId] = useState<string | null>(null);
   const reorderEnabled = Boolean(onReorderRows) && sorting.length === 0 && !globalFilter;
   const editable = columns.some((column) => column.meta?.edit !== undefined);
-  const grid = useCellGrid(editable);
 
   // TanStack Table returns a mutable instance the React Compiler cannot memoize, so the compiler
   // skips this component (the app does not run the compiler today). Expected, not a defect.
@@ -236,6 +234,8 @@ export function DataTable<T>({
     ? keyboard.order.map((id) => rowById.get(id)).filter((row): row is (typeof shownRows)[number] => Boolean(row))
     : shownRows;
   const rowOrder = rows.map((row) => row.id);
+  // The cell grid re-syncs its tab stop when the rows change, not on every render (#1312).
+  const grid = useCellGrid(editable, [rowOrder.join("\u0000"), isLoading]);
   const selection = useTableSelection<T>({ selectable, selectedIds, onSelectionChange }, rowOrder);
   // Resizable columns (#1125): the widths are CSS variables on the wrapper, read by the `<colgroup>`.
   const resizing = Boolean(tableId && resizeColumns && resizeColumns.length > 0);
@@ -380,20 +380,21 @@ export function DataTable<T>({
                 <TableRow
                   onClick={onRowClick ? () => onRowClick(row.original) : undefined}
                   onKeyDown={onRowDelete ? (event) => rowDeleteKeyDown(event, () => onRowDelete(row.original)) : undefined}
+                  // Drag-over is a data attribute set on the row itself: it doesn't re-render the table.
                   onDragOver={
                     reorderEnabled && dragRowId
                       ? (e) => {
                           e.preventDefault();
-                          setDragOverRowId(row.id);
+                          e.currentTarget.setAttribute("data-drag-over", "");
                         }
                       : undefined
                   }
-                  onDragLeave={reorderEnabled ? () => setDragOverRowId((cur) => (cur === row.id ? null : cur)) : undefined}
+                  onDragLeave={reorderEnabled ? (e) => e.currentTarget.removeAttribute("data-drag-over") : undefined}
                   onDrop={
                     reorderEnabled && dragRowId
                       ? (e) => {
                           e.preventDefault();
-                          setDragOverRowId(null);
+                          e.currentTarget.removeAttribute("data-drag-over");
                           const fromId = dragRowId;
                           setDragRowId(null);
                           if (!onReorderRows || fromId === row.id) return;
@@ -409,7 +410,7 @@ export function DataTable<T>({
                   data-lifted={keyboard.liftedId === row.id ? "true" : undefined}
                   data-state={selection.isSelected(row.id) ? "selected" : undefined}
                   {...(editable ? { [GRID_GROUP_ATTR]: groupBy ? groupBy(row.original) : "" } : {})}
-                  className={`${onRowClick ? "cursor-pointer" : ""} ${dragOverRowId === row.id || keyboard.liftedId === row.id ? "bg-muted" : ""} ${rowClassName?.(row.original) ?? ""}${editable ? ` ${GRID_ROW_CLASS}` : ""}${rowActions ? " group/row" : ""}`}
+                  className={`${onRowClick ? "cursor-pointer" : ""} ${keyboard.liftedId === row.id ? "bg-muted" : ""} data-[drag-over]:bg-muted ${rowClassName?.(row.original) ?? ""}${editable ? ` ${GRID_ROW_CLASS}` : ""}${rowActions ? " group/row" : ""}`}
                 >
                   {selection.enabled ? (
                     <TableCell data-slot="row-select-cell" className={SELECT_CELL_CLASS} onClick={(e) => e.stopPropagation()}>
@@ -428,7 +429,7 @@ export function DataTable<T>({
                         }}
                         onDragEnd={() => {
                           setDragRowId(null);
-                          setDragOverRowId(null);
+                          document.querySelectorAll("[data-drag-over]").forEach((el) => el.removeAttribute("data-drag-over"));
                         }}
                         title="Arrastra para reordenar"
                         className="inline-flex size-7 cursor-grab items-center justify-center rounded-md outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"

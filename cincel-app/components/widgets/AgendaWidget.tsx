@@ -414,7 +414,7 @@ function blockClass(etapa: EtapaInfo | null): string {
 function Title({ item, className }: { item: AgendaItem; className?: string }) {
   if (!item.href) return <span className={className}>{item.title}</span>;
   return (
-    <Link href={item.href} className={cn(LINK, className)}>
+    <Link prefetch={false} href={item.href} className={cn(LINK, className)}>
       {item.title}
     </Link>
   );

@@ -177,7 +177,7 @@ function TareasListaView({ query, header, filters, tabs, empty = LISTA_EMPTY }: 
           <>
             {toggle}
             {parentId ? <span aria-hidden="true" className="inline-block w-6" /> : null}
-            <Link href={href} scroll={false} onNavigate={onNavigate} className="underline-offset-4 hover:underline">
+            <Link prefetch={false} href={href} scroll={false} onNavigate={onNavigate} className="underline-offset-4 hover:underline">
               {task.title}
             </Link>
             {parentId && parent ? <span className="sr-only">{`, ${subtaskOfLabel(parent.title)}`}</span> : null}
@@ -200,7 +200,7 @@ function TareasListaView({ query, header, filters, tabs, empty = LISTA_EMPTY }: 
                 <SubtaskProgressChip task={parent} />
               </span>
             ) : null}
-            <Link
+            <Link prefetch={false}
               href={href}
               scroll={false}
               onNavigate={onNavigate}

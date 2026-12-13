@@ -159,7 +159,7 @@ function CardTitleLink({ item, className }: { item: EntityCard; className: strin
     );
   }
   return (
-    <Link
+    <Link prefetch={false}
       href={item.href}
       data-value="title"
       className={cn(
@@ -385,7 +385,7 @@ function AnaliticoTable({ items, table }: { items: EntityCard[]; table?: RecordT
       const item = byId.get(String(row.id));
       if (!item?.href) return undefined;
       return (
-        <Link href={item.href} className="text-foreground hover:underline">
+        <Link prefetch={false} href={item.href} className="text-foreground hover:underline">
           {String(row[key] ?? item.title)}
         </Link>
       );
@@ -400,7 +400,7 @@ function AnaliticoTable({ items, table }: { items: EntityCard[]; table?: RecordT
     switch (key) {
       case "title":
         return item.href ? (
-          <Link href={item.href} data-item={item.id} data-value="title" className="text-foreground hover:underline">
+          <Link prefetch={false} href={item.href} data-item={item.id} data-value="title" className="text-foreground hover:underline">
             {item.title}
           </Link>
         ) : (

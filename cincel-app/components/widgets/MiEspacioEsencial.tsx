@@ -607,7 +607,7 @@ function NotesCard({ now }: { now: Date }) {
           const day = noteDayLabel(note.updatedAt, now);
           return (
             <li key={note.id} className="min-w-0">
-              <Link
+              <Link prefetch={false}
                 href={`?${NOTE_PARAM}=${encodeURIComponent(note.id)}`}
                 scroll={false}
                 onNavigate={(event) => {
@@ -746,7 +746,7 @@ function BandejaRow({ row, now }: { row: InboxRow; now: Date }) {
     );
   } else if (row.source === "notification" && row.item.url) {
     heading = (
-      <Link href={row.item.url} className="truncate text-[13.5px] font-medium text-foreground hover:underline">
+      <Link prefetch={false} href={row.item.url} className="truncate text-[13.5px] font-medium text-foreground hover:underline">
         {title}
       </Link>
     );

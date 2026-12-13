@@ -115,7 +115,7 @@ export function EsencialItemRow({
   const ink = isMuted ? "text-muted-foreground" : "text-foreground";
 
   const opener = href ? (
-    <Link href={href} title={title} className={cn(OPENER_CLASS, ink)}>
+    <Link prefetch={false} href={href} title={title} className={cn(OPENER_CLASS, ink)}>
       {title}
     </Link>
   ) : onOpen ? (

@@ -144,7 +144,13 @@ function ownTarget(cell: HTMLElement, target: EventTarget | null): { inside: boo
   };
 }
 
-export function useCellGrid(enabled: boolean): UseCellGrid {
+/**
+ * `syncKeys`: the values that change when the grid's rows do (row ids, open
+ * groups, loading). The one-tab-stop sync (a scan of every cell) runs when
+ * they change and when the table mounts, not on every render (#1312). Without
+ * them it runs on every render, as before; the length must not change.
+ */
+export function useCellGrid(enabled: boolean, syncKeys?: readonly unknown[]): UseCellGrid {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const handles = useRef(new Map<string, CellHandle>());
   const active = useRef<{ row: string; column: string } | null>(null);
@@ -315,7 +321,10 @@ export function useCellGrid(enabled: boolean): UseCellGrid {
             (cell.querySelector<HTMLAnchorElement>("a[data-cell-open]") ?? cell.querySelector<HTMLAnchorElement>("a[href]"))?.click();
             return;
           }
-          handleOf(cell)?.open();
+          const handle = handleOf(cell);
+          if (handle) handle.open();
+          // The open column (#1311): Enter follows its link.
+          else cell.querySelector<HTMLAnchorElement>("a[data-slot='row-open']")?.click();
           return;
         }
         case "Delete":
@@ -382,10 +391,15 @@ export function useCellGrid(enabled: boolean): UseCellGrid {
     return { grid, sync, onKeyDown, onFocus, cellProps };
   }, [enabled]);
 
-  // Every render of the table: one tab stop, and follow the saved row.
+  // One tab stop, and follow the saved row: when the rows change, or on every render without `syncKeys`.
+  const always = syncKeys === undefined;
   useLayoutEffect(() => {
-    api.sync();
+    if (always) api.sync();
   });
+  useLayoutEffect(() => {
+    if (!always) api.sync();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller's keys are the dependencies
+  }, [api, always, ...(syncKeys ?? [])]);
 
   return {
     rootRef,
