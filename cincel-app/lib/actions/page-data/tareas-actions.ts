@@ -60,7 +60,11 @@ export async function getTareasStartSlotData(
 
 // ── TaskSheet (Query Migration 4b, #956) ─────────────────────────────────────
 
-const TaskSheetInput = z.object({ id: UuidSchema });
+/** `skip`: the catalogs the client already holds fresh, which the sheet then leaves out (#1315). */
+const TaskSheetInput = z.object({
+  id: UuidSchema,
+  skip: z.array(z.enum(["statuses", "workflows"])).max(2).optional(),
+});
 
 /**
  * `qk.tasks.detail(id)` (Query Migration 4b, #956): the task sheet in one

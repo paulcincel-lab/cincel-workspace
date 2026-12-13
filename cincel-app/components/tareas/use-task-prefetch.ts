@@ -6,8 +6,8 @@ import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { taskOpenModeOptions } from "@/lib/query/options/me";
 import { taskSheetOptions } from "@/lib/query/options/tareas";
 
-/** Most tasks the idle pass prefetches after `/tareas` loads (#1306). */
-export const TASK_PREFETCH_IDLE_MAX = 12;
+/** Most tasks the idle pass prefetches after `/tareas` loads (#1306, #1315). */
+export const TASK_PREFETCH_IDLE_MAX = 4;
 
 /** Wait after a load or a filter change before the idle pass looks at the rows. */
 const IDLE_START_MS = 800;
@@ -39,6 +39,14 @@ export function pickPrefetchIds(
     if (!skip(id)) ids.push(id);
   }
   return ids;
+}
+
+/** The query keys whose first successful load means task rows are on screen (`tareas.list`, board, cards, page bundle). */
+const ROW_QUERY_KINDS = new Set(["list", "board", "by-project", "page"]);
+
+/** True when `queryKey` is a Tareas view that carries task rows. */
+export function isTareasRowsKey(queryKey: readonly unknown[]): boolean {
+  return queryKey[0] === "tareas" && typeof queryKey[1] === "string" && ROW_QUERY_KINDS.has(queryKey[1]);
 }
 
 /** True when `id`'s sheet is in the cache and not stale. */
@@ -160,11 +168,12 @@ export function TareasTaskPrefetch(): null {
     document.addEventListener("pointerover", onIntent, { passive: true });
     document.addEventListener("focusin", onIntent);
 
-    // Rows arrive group by group (and again after a filter change): one idle pass after they settle.
-    const observer = new MutationObserver(() => {
-      if (!sheetOpen()) scheduleIdle();
+    // Rows arrive group by group (and again after a filter change): one idle pass after a list query
+    // succeeds. Not on every DOM mutation, which kept pushing the idle timer back.
+    const unsubscribe = client.getQueryCache().subscribe((event) => {
+      if (event.type !== "updated" || event.action.type !== "success") return;
+      if (isTareasRowsKey(event.query.queryKey) && !sheetOpen()) scheduleIdle();
     });
-    observer.observe(document.body, { childList: true, subtree: true });
 
     const onPopState = () => {
       if (!sheetOpen()) prefetcher.resume();
@@ -173,7 +182,7 @@ export function TareasTaskPrefetch(): null {
 
     return () => {
       idle?.cancel();
-      observer.disconnect();
+      unsubscribe();
       prefetcher.dispose();
       document.removeEventListener("pointerover", onIntent);
       document.removeEventListener("focusin", onIntent);

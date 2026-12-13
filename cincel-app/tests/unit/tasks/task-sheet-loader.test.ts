@@ -9,8 +9,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const repo = vi.hoisted(() => ({
   getTaskSheetDetail: vi.fn(),
-  listAssignableStaffOptions: vi.fn(),
-  listProjectSpacesWithCounts: vi.fn(),
+  listAssignableStaffOptionsForTask: vi.fn(),
+  listProjectSpacesWithCountsForTask: vi.fn(),
   searchProjectTasks: vi.fn(),
 }));
 const catalog = vi.hoisted(() => ({
@@ -28,6 +28,7 @@ const workflows = vi.hoisted(() => ({
     ],
   })),
 }));
+const importRepo = vi.hoisted(() => ({ getImportData: vi.fn(async () => null as unknown) }));
 const projects = vi.hoisted(() => ({ projectExists: vi.fn(async () => true) }));
 const tasks = vi.hoisted(() => ({ listSubtasks: vi.fn(async () => [{ id: "t-2", title: "Sub" }]) }));
 const deps = vi.hoisted(() => ({ listTaskDependencies: vi.fn(async () => ({ dependsOn: [], blocks: [] })) }));
@@ -35,6 +36,7 @@ const deps = vi.hoisted(() => ({ listTaskDependencies: vi.fn(async () => ({ depe
 vi.mock("@/lib/repositories/task-sheet-repository", () => repo);
 vi.mock("@/lib/loaders/catalog", () => catalog);
 vi.mock("@/lib/repositories/projects-repository", () => projects);
+vi.mock("@/lib/repositories/import-repository", () => importRepo);
 vi.mock("@/lib/repositories/tasks-repository", () => tasks);
 vi.mock("@/lib/repositories/task-dependencies-repository", () => deps);
 vi.mock("@/lib/repositories/workflows-repository", () => workflows);
@@ -64,8 +66,9 @@ function user(access: AuthenticatedUser["access"]): AuthenticatedUser {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  repo.listProjectSpacesWithCounts.mockResolvedValue([]);
-  repo.listAssignableStaffOptions.mockResolvedValue([
+  repo.listProjectSpacesWithCountsForTask.mockResolvedValue([]);
+  importRepo.getImportData.mockResolvedValue(null);
+  repo.listAssignableStaffOptionsForTask.mockResolvedValue([
     { id: "s-1", name: "Ana López", suggested: true, email: "leak@cincel.example", phone: "555" },
   ]);
 });
@@ -76,11 +79,53 @@ describe("loadTaskSheet", () => {
     const data = await loadTaskSheet(user("Administrador"), { id: "t-1" });
     expect(data?.assignable).toEqual([{ id: "s-1", name: "Ana López", suggested: true }]);
     for (const row of data?.assignable ?? []) expect(Object.keys(row).sort()).toEqual(["id", "name", "suggested"]);
-    expect(repo.listAssignableStaffOptions).toHaveBeenCalledWith("w-diseno");
-    expect(repo.listProjectSpacesWithCounts).toHaveBeenCalledWith("p-1");
+    expect(repo.listAssignableStaffOptionsForTask).toHaveBeenCalledWith("t-1");
+    expect(repo.listProjectSpacesWithCountsForTask).toHaveBeenCalledWith("t-1");
     // Subtasks and dependencies ride along, so opening the sheet is one request (#1306).
     expect(data?.subtasks).toEqual([{ id: "t-2", title: "Sub" }]);
     expect(data?.dependencies).toEqual({ dependsOn: [], blocks: [] });
+  });
+
+  it("bundles the monday import data and starts every read in one parallel round (#1315)", async () => {
+    const imported = { source: "monday", importedAt: "2026-10-01T00:00:00.000Z", data: { Estado: "Listo" } };
+    importRepo.getImportData.mockResolvedValue(imported);
+    // The detail read settles last: nothing may wait for it before starting.
+    let releaseDetail: (value: unknown) => void = () => undefined;
+    repo.getTaskSheetDetail.mockReturnValue(new Promise((resolve) => (releaseDetail = resolve)));
+    const pending = loadTaskSheet(user("Administrador"), { id: "t-1" });
+    await Promise.resolve();
+    for (const read of [
+      repo.listAssignableStaffOptionsForTask,
+      repo.listProjectSpacesWithCountsForTask,
+      tasks.listSubtasks,
+      deps.listTaskDependencies,
+      importRepo.getImportData,
+      catalog.loadCatalogTaskStatuses,
+      catalog.loadCatalogWorkflows,
+    ]) {
+      expect(read).toHaveBeenCalledTimes(1);
+    }
+    releaseDetail({ task: makeTask(), phases: [] });
+    const data = await pending;
+    expect(importRepo.getImportData).toHaveBeenCalledWith("task", "t-1");
+    expect(data?.importData).toEqual(imported);
+  });
+
+  it("returns importData null when the task was not imported", async () => {
+    repo.getTaskSheetDetail.mockResolvedValue({ task: makeTask(), phases: [] });
+    expect((await loadTaskSheet(user("Administrador"), { id: "t-1" }))?.importData).toBeNull();
+  });
+
+  it("skips the catalogs the client already holds", async () => {
+    repo.getTaskSheetDetail.mockResolvedValue({ task: makeTask(), phases: [] });
+    const data = await loadTaskSheet(user("Administrador"), { id: "t-1", skip: ["statuses", "workflows"] });
+    expect(catalog.loadCatalogTaskStatuses).not.toHaveBeenCalled();
+    expect(catalog.loadCatalogWorkflows).not.toHaveBeenCalled();
+    expect(data).not.toHaveProperty("statuses");
+    expect(data).not.toHaveProperty("workflows");
+    const full = await loadTaskSheet(user("Administrador"), { id: "t-1" });
+    expect(full?.statuses).toEqual([]);
+    expect(full?.workflows).toEqual([]);
   });
 
   it("strips the client name for a non-admin and keeps it for an administrator", async () => {
@@ -91,23 +136,21 @@ describe("loadTaskSheet", () => {
     expect((await loadTaskSheet(user("Administrador"), { id: "t-1" }))?.task.project.clientName).toBe("Cliente SA");
   });
 
-  it("is null for an admin task and a non-admin viewer, before any catalog of the task is read", async () => {
+  it("is null for an admin task and a non-admin viewer", async () => {
     repo.getTaskSheetDetail.mockResolvedValue({
       task: makeTask({ kind: "admin", workflowId: null, workflow: null, phaseId: null, phase: null }),
       phases: [],
     });
     expect(await loadTaskSheet(user("Colaborador"), { id: "t-1" })).toBeNull();
-    expect(repo.listAssignableStaffOptions).not.toHaveBeenCalled();
   });
 
-  it("an admin task reads no espacios", async () => {
+  it("an admin task returns no espacios", async () => {
     repo.getTaskSheetDetail.mockResolvedValue({
       task: makeTask({ kind: "admin", workflowId: null, workflow: null, phaseId: null, phase: null }),
       phases: [],
     });
     const data = await loadTaskSheet(user("Administrador"), { id: "t-1" });
     expect(data?.spaces).toEqual([]);
-    expect(repo.listProjectSpacesWithCounts).not.toHaveBeenCalled();
   });
 
   it("is null when the task is missing", async () => {

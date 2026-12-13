@@ -259,7 +259,7 @@ export function TaskAttachmentGrid({ task }: { task: Pick<TaskDetail, "id" | "at
           >
             {isImage ? (
               // eslint-disable-next-line @next/next/no-img-element -- arbitrary uploaded content, not an optimizable static asset
-              <img src={href} alt={attachment.fileName} className="h-20 w-full rounded-lg object-cover" />
+              <img src={href} alt={attachment.fileName} loading="lazy" decoding="async" className="h-20 w-full rounded-lg object-cover" />
             ) : (
               <div className="flex h-20 w-full items-center justify-center rounded-lg bg-muted text-2xl" aria-hidden="true">📄</div>
             )}

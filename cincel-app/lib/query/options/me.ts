@@ -45,13 +45,14 @@ export function meProfileOptions(initial?: MyProfile) {
 }
 
 /**
- * "Abrir tareas" (#1301): how `?tarea=` opens a task for the viewer. 5 min
- * stale; Ajustes › Apariencia writes it with `setQueryData` after a save.
+ * "Abrir tareas" (#1301): how `?tarea=` opens a task for the viewer. Seeded
+ * by the staff layout and never stale (#1315); Ajustes › Apariencia writes it
+ * with `setQueryData` after a save.
  */
 export function taskOpenModeOptions() {
   return queryOptions<TaskOpenModeState>({
     queryKey: qk.me.taskOpenMode(),
     queryFn: () => fetchMyTaskOpenModeAction(),
-    staleTime: STALE.meProfile,
+    staleTime: Infinity,
   });
 }

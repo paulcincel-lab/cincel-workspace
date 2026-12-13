@@ -23,8 +23,21 @@ export type ActionLike<V, R> = (vars: V) => Promise<R | WrappedResult<R> | Faile
 export type InvalidateSpec<V, R> = readonly QueryKey[] | ((vars: V, data: R | undefined) => readonly QueryKey[]);
 
 export type ActionMutationOptions<V, R, Snap> = {
-  /** onSettled: `invalidateQueries` per key (prefix match). */
+  /** onSettled: `invalidateQueries` per key (prefix match). Not awaited unless `awaitInvalidate` is set. */
   invalidate?: InvalidateSpec<V, R>;
+  /**
+   * onSettled, after `invalidate`: cache work that is more targeted than a
+   * prefix invalidation (mark stale without refetching, refetch one list).
+   * Never awaited.
+   */
+  refresh?: (qc: QueryClient, vars: V, data: R | undefined) => void;
+  /**
+   * Keeps `isPending` true until the invalidated queries have refetched (the
+   * old behavior). Off by default: the mutation settles as soon as the server
+   * answers, and the refetches run in the background, so the form that fired
+   * it does not stay locked while the views refresh.
+   */
+  awaitInvalidate?: boolean;
   /** onSuccess: write the result into the cache (`setQueryData`). */
   setData?: (qc: QueryClient, data: R, vars: V) => void;
   /** onMutate: patch the cache and return a snapshot; onError: roll it back. */
@@ -108,7 +121,8 @@ export const DEFAULT_STALE_CODES: readonly string[] = ["INVALID", "NOT_FOUND"];
  * - onSuccess: `setData`, the `successToast`, then the `partialFailure` error toast.
  * - onError: rollback, then `onFormError(text)` or `toast.error(text)`, then
  *   `onStaleError` for a stale code.
- * - onSettled: `invalidateQueries` for each `invalidate` key.
+ * - onSettled: `invalidateQueries` for each `invalidate` key, then `refresh`;
+ *   awaited only with `awaitInvalidate`.
  */
 export function useActionMutation<V, R, Snap = unknown>(
   action: ActionLike<V, R>,
@@ -135,9 +149,14 @@ export function useActionMutation<V, R, Snap = unknown>(
         opts.onStaleError();
       }
     },
-    onSettled: async (data, _err, vars) => {
+    onSettled: (data, _err, vars) => {
       const keys = typeof opts.invalidate === "function" ? opts.invalidate(vars, data) : (opts.invalidate ?? []);
-      await Promise.all(keys.map((queryKey) => qc.invalidateQueries({ queryKey })));
+      const pending = Promise.all(keys.map((queryKey) => qc.invalidateQueries({ queryKey })));
+      opts.refresh?.(qc, vars, data);
+      if (opts.awaitInvalidate) return pending.then(() => undefined);
+      // A failed refetch is the query's own error state, never the mutation's.
+      void pending.catch(() => undefined);
+      return undefined;
     },
   });
 }

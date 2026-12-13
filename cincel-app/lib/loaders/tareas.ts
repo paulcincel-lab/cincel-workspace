@@ -17,6 +17,7 @@ import type { TaskKind, TaskStatusOption, ViewerScope, WorkflowRef } from "@/lib
 
 import { loadCatalogProjectSpaces, loadCatalogTaskStatuses, loadCatalogWorkflows } from "@/lib/loaders/catalog";
 import * as projectsRepository from "@/lib/repositories/projects-repository";
+import * as importRepository from "@/lib/repositories/import-repository";
 import * as taskSheetRepository from "@/lib/repositories/task-sheet-repository";
 import * as taskDependenciesRepository from "@/lib/repositories/task-dependencies-repository";
 import type { TaskCellCatalogsData, TaskSheetData } from "@/lib/types/task-sheet";
@@ -129,41 +130,49 @@ export async function loadTareasStartSlot(
 
 /**
  * `tasks.detail(id)` loader (`getTaskSheetData`): the task and the catalogs
- * its sheet needs, in ≤ 5 statements. FORBIDDEN without the Tareas
- * capability. Null when the viewer can't see the task: missing or deleted, in
- * a deleted project, an admin task for a non-admin, or no `canViewProjects`.
- * Admin fields are stripped here (`scopeTaskDto`): the client name reaches
- * administrators only. `assignable` is `{id,name,suggested}`, never `Staff`;
- * an admin task gets no espacios.
+ * its sheet needs, in one parallel database round (#1315): the detail, the
+ * assignable staff and espacios (read by task id), the subtasks, the
+ * dependencies and the monday import data run together, and the parts the
+ * viewer can't see are dropped afterwards. `skip` leaves out the estatus
+ * and etapa catalogs the client already holds (fresh in its cache).
+ * FORBIDDEN without the Tareas capability. Null when the viewer can't see the
+ * task: missing or deleted, in a deleted project, an admin task for a
+ * non-admin, or no `canViewProjects`. Admin fields are stripped here
+ * (`scopeTaskDto`): the client name reaches administrators only. `assignable`
+ * is `{id,name,suggested}`, never `Staff`; an admin task gets no espacios.
  */
-export async function loadTaskSheet(user: AuthenticatedUser, input: { id: string }): Promise<TaskSheetData | null> {
+export async function loadTaskSheet(
+  user: AuthenticatedUser,
+  input: { id: string; skip?: ("statuses" | "workflows")[] },
+): Promise<TaskSheetData | null> {
   if (!resolveActivitiesCapabilities(user).canViewActivities) throw new Error("FORBIDDEN: tareas");
   if (!resolveProjectsCapabilities(user).canViewProjects) return null;
   const viewer = viewerScopeOf(user);
-  const [detail, statuses, workflows] = await Promise.all([
+  const skip = new Set(input.skip ?? []);
+  const [detail, statuses, workflows, assignable, spaces, subtasks, dependencies, importData] = await Promise.all([
     taskSheetRepository.getTaskSheetDetail(input.id),
-    loadCatalogTaskStatuses(user),
-    loadCatalogWorkflows(),
+    skip.has("statuses") ? Promise.resolve(undefined) : loadCatalogTaskStatuses(user),
+    skip.has("workflows") ? Promise.resolve(undefined) : loadCatalogWorkflows(),
+    taskSheetRepository.listAssignableStaffOptionsForTask(input.id),
+    taskSheetRepository.listProjectSpacesWithCountsForTask(input.id),
+    tasksRepository.listSubtasks(input.id, viewer),
+    taskDependenciesRepository.listTaskDependencies(input.id, viewer),
+    // The "Datos de monday" panel rides along: no second request after the sheet opens.
+    importRepository.getImportData("task", input.id),
   ]);
   if (!detail) return null;
   if (detail.task.kind === "admin" && !viewer.isAdmin) return null;
   const task = scopeTaskDto(detail.task, viewer);
-  // The sheet's subtasks and dependencies ride along, so opening a task is one request (#1306).
-  const [assignable, spaces, subtasks, dependencies] = await Promise.all([
-    taskSheetRepository.listAssignableStaffOptions(task.workflowId),
-    task.kind === "admin" ? Promise.resolve([]) : taskSheetRepository.listProjectSpacesWithCounts(task.projectId),
-    tasksRepository.listSubtasks(input.id, viewer),
-    taskDependenciesRepository.listTaskDependencies(input.id, viewer),
-  ]);
   return {
     task,
-    statuses,
-    workflows,
+    ...(statuses ? { statuses } : {}),
+    ...(workflows ? { workflows } : {}),
     assignable: assignable.map(({ id, name, suggested }) => ({ id, name, suggested })),
-    spaces,
+    spaces: task.kind === "admin" ? [] : spaces,
     phases: detail.phases,
     subtasks,
     dependencies,
+    importData,
   };
 }
 

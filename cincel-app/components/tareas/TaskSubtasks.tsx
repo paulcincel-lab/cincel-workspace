@@ -32,7 +32,7 @@ export function subtaskErrorMessage(error: unknown): string {
 
 type Props = {
   parentId: string;
-  /** The parent's project (its Tareas tab refreshes after a create). */
+  /** The parent's project. */
   projectId: string;
   /** Opens a child task in the same drawer. */
   onOpenSubtask: (subtask: TaskRef) => void;
@@ -43,7 +43,7 @@ type Props = {
  * plus "Agregar subtarea" (`createSubtaskAction`, which refreshes the list,
  * the parent's detail and the Tareas views).
  */
-export default function TaskSubtasks({ parentId, projectId, onOpenSubtask }: Props) {
+export default function TaskSubtasks({ parentId, onOpenSubtask }: Props) {
   const query = useQuery(taskSubtasksOptions(parentId));
   const subtasks = query.data ?? null;
   const loadError = query.isError ? "No se pudieron cargar las subtareas." : "";
@@ -57,7 +57,7 @@ export default function TaskSubtasks({ parentId, projectId, onOpenSubtask }: Pro
         // The parent's counts; `exact` leaves its dependencies alone.
         void qc.invalidateQueries({ queryKey: qk.tasks.detail(parentId), exact: true });
       },
-      invalidate: () => subtaskCreateInvalidations(parentId, projectId),
+      invalidate: () => subtaskCreateInvalidations(parentId),
       onFormError: () => undefined,
     },
   );

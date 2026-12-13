@@ -2,7 +2,7 @@
  * `useActionMutation` (plan §4.4): every branch of the contract in #935.
  */
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { QueryClientProvider, QueryObserver, type QueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -132,6 +132,69 @@ describe("useActionMutation", () => {
     });
     expect(invalidate).toHaveBeenCalledWith({ id: "t3" }, undefined);
     expect(qc.getQueryState(["tasks", "t3"])?.isInvalidated).toBe(true);
+  });
+
+  describe("invalidation timing", () => {
+    function slowRefetch() {
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const queryFn = vi.fn(async () => {
+        await gate;
+        return "fresh";
+      });
+      return { queryFn, release };
+    }
+
+    it("settles without waiting for the refetch of an invalidated active query", async () => {
+      const { queryFn, release } = slowRefetch();
+      qc.setQueryData(["tareas", "list"], "old");
+      const unsub = new QueryObserver(qc, { queryKey: ["tareas", "list"], queryFn, staleTime: 60_000 }).subscribe(() => undefined);
+      queryFn.mockClear();
+      const { result } = setup(mockAction(async () => 1), { invalidate: [["tareas"]] });
+      await act(async () => {
+        await result.current.mutateAsync(undefined);
+      });
+      // The refetch started and is still waiting, yet the mutation has settled.
+      expect(queryFn).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(result.current.isPending).toBe(false));
+      release();
+      unsub();
+    });
+
+    it("waits for the refetch with awaitInvalidate", async () => {
+      const { queryFn, release } = slowRefetch();
+      qc.setQueryData(["tareas", "list"], "old");
+      const unsub = new QueryObserver(qc, { queryKey: ["tareas", "list"], queryFn, staleTime: 60_000 }).subscribe(() => undefined);
+      queryFn.mockClear();
+      const { result } = setup(mockAction(async () => 1), { invalidate: [["tareas"]], awaitInvalidate: true });
+      let settled = false;
+      let done: Promise<unknown> = Promise.resolve();
+      act(() => {
+        done = result.current.mutateAsync(undefined).then(() => {
+          settled = true;
+        });
+      });
+      await waitFor(() => expect(queryFn).toHaveBeenCalledTimes(1));
+      await new Promise((r) => setTimeout(r, 20));
+      expect(settled).toBe(false);
+      await act(async () => {
+        release();
+        await done;
+      });
+      expect(settled).toBe(true);
+      unsub();
+    });
+
+    it("runs refresh after invalidate with the variables and the result", async () => {
+      const refresh = vi.fn();
+      const { result } = setup(mockAction(async (n: number) => n + 1), { refresh });
+      await act(async () => {
+        await result.current.mutateAsync(4);
+      });
+      expect(refresh).toHaveBeenCalledWith(qc, 4, 5);
+    });
   });
 
   it("does not call setData or the success toast after an error", async () => {

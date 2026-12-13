@@ -322,7 +322,6 @@ describe("TareasTablero · drag (optimistic on tareas.board(f))", () => {
       expect.arrayContaining([
         JSON.stringify(["tareas", "facets"]),
         JSON.stringify(["tareas", "list"]),
-        JSON.stringify(qk.proyectos.tab("p1", "tareas")),
         JSON.stringify(qk.proyectos.cronograma("p1")),
         JSON.stringify(qk.inicio()),
         JSON.stringify(qk.shell.badges()),

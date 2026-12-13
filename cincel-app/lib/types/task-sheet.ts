@@ -3,14 +3,14 @@
  * 4b, #956). Client-safe: type-only.
  */
 import type { CatalogAssignableStaffOption } from "@/lib/types/catalog";
-import type { ProjectSpace, TaskDetail, TaskRef, TaskStatusOption, WorkflowPhaseRef, WorkflowRef } from "@/lib/types/core";
+import type { ImportData, ProjectSpace, TaskDetail, TaskRef, TaskStatusOption, WorkflowPhaseRef, WorkflowRef } from "@/lib/types/core";
 
 export type TaskSheetData = {
   task: TaskDetail;
-  /** `catalog.taskStatuses`. */
-  statuses: TaskStatusOption[];
-  /** `catalog.workflows`: active etapas (the Etapa select of a task without one). */
-  workflows: WorkflowRef[];
+  /** `catalog.taskStatuses`; absent when the request said the client already holds it (`skip`). */
+  statuses?: TaskStatusOption[];
+  /** `catalog.workflows`: active etapas (the Etapa select of a task without one); absent like `statuses`. */
+  workflows?: WorkflowRef[];
   /** `catalog.assignableStaff(task.workflowId)`: `{id,name,suggested}` only, never `Staff`. */
   assignable: CatalogAssignableStaffOption[];
   /** `catalog.projectSpaces(task.projectId)`; empty for an admin task (not seeded then). */
@@ -21,6 +21,8 @@ export type TaskSheetData = {
   subtasks?: TaskRef[];
   /** `tasks.dependencies(id)`: seeded so opening the sheet is one request (#1306). */
   dependencies?: { dependsOn: TaskRef[]; blocks: TaskRef[] };
+  /** `importData("task", id)`: the "Datos de monday" panel, null when the task wasn't imported (#1315). */
+  importData?: ImportData | null;
 };
 
 /**

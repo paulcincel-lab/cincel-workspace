@@ -1,24 +1,34 @@
 "use client";
 
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import { useRef } from "react";
 
 import { setTaskEstimatedHoursAction } from "@/lib/actions/calendario-actions";
 import * as tasksActions from "@/lib/actions/tasks-actions";
 import { qk } from "@/lib/query/keys";
 import { useActionMutation } from "@/lib/query/mutation";
 import {
+  patchTaskCommentCaches,
+  refreshTareasAfterEdit,
   taskAssignInvalidations,
-  taskCommentInvalidations,
+  taskPatchAffectsCounts,
+  taskPhasesKey,
   taskStatusInvalidations,
   taskUpdateInvalidations,
+  tareasListKeysHolding,
 } from "@/lib/query/options/tareas";
 import type { ParsedStatusValue } from "@/lib/tasks/status-options";
 import type {
+  CatalogAssignableStaffOption,
+} from "@/lib/types/catalog";
+import type {
   HistoryEvent,
+  ProjectSpace,
   TaskAttachment,
   TaskDetail,
   TaskPatch,
   TaskStatusOption,
+  WorkflowPhaseRef,
 } from "@/lib/types/core";
 
 /**
@@ -64,11 +74,76 @@ function refreshDetail(qc: QueryClient, id: string): Promise<void> {
   return qc.invalidateQueries({ queryKey: detailKey(id), exact: true });
 }
 
-/** `updateTaskAction`: the detail from the result; every Tareas view, the project's Tareas tab and Inicio. */
+/**
+ * The cached detail with `patch` applied: the plain fields as they are, and
+ * fase, espacio and responsable looked up in the catalogs the sheet already
+ * seeded. An etapa change is left to the result (its fase and group follow
+ * the server).
+ */
+function detailWithPatch(qc: QueryClient, task: TaskDetail, patch: TaskPatch): TaskDetail {
+  if ("workflowId" in patch) return task;
+  const next: TaskDetail = { ...task, ...(patch as Partial<TaskDetail>) };
+  if ("phaseId" in patch) {
+    const phases = qc.getQueryData<WorkflowPhaseRef[]>(taskPhasesKey(task.workflowId ?? ""));
+    next.phase = patch.phaseId ? (phases?.find((p) => p.id === patch.phaseId) ?? task.phase) : null;
+  }
+  if ("spaceId" in patch) {
+    const spaces = qc.getQueryData<ProjectSpace[]>(qk.catalog.projectSpaces(task.projectId));
+    next.space = patch.spaceId ? (spaces?.find((sp) => sp.id === patch.spaceId) ?? task.space) : null;
+  }
+  if ("managerId" in patch) next.manager = managerOf(qc, task, patch.managerId ?? null);
+  return next;
+}
+
+function managerOf(qc: QueryClient, task: TaskDetail, managerId: string | null): TaskDetail["manager"] {
+  if (!managerId) return null;
+  const staff = qc.getQueryData<CatalogAssignableStaffOption[]>(qk.catalog.assignableStaff(task.workflowId));
+  const person = staff?.find((p) => p.id === managerId);
+  return person ? { id: person.id, name: person.name } : task.manager;
+}
+
+/**
+ * What an edit refreshes in the Tareas views: only the group(s) holding the
+ * row and the summary refetch, the rest is marked stale; the facets refetch
+ * only when a field that feeds the counts changed (#1314).
+ */
+function useTaskEditRefresh(task: TaskSheetTarget) {
+  const holders = useRef<QueryKey[]>([]);
+  return {
+    /** Remember the groups that hold the row now, before an etapa move takes it out of one. */
+    remember: (qc: QueryClient) => {
+      holders.current = tareasListKeysHolding(qc, task.id);
+    },
+    refresh: (qc: QueryClient, countsChanged: boolean) => {
+      refreshTareasAfterEdit(qc, { taskId: task.id, holders: holders.current, countsChanged });
+      holders.current = [];
+    },
+  };
+}
+
+/** The keys an edit invalidates besides the Tareas views (those refresh through `refreshTareasAfterEdit`). */
+function nonViewKeys(keys: QueryKey[]): QueryKey[] {
+  return keys.filter((k) => k[0] !== qk.tareas.all[0]);
+}
+
+/**
+ * `updateTaskAction`: the detail moves to the new values right away (rolled
+ * back on error) and is then replaced by the result; the Tareas views refresh
+ * as little as `refreshTareasAfterEdit` allows.
+ */
 export function useUpdateTaskMutation(task: TaskSheetTarget, options: TaskSheetMutationOptions) {
-  return useActionMutation<TaskPatch, TaskDetail>((patch) => tasksActions.updateTaskAction(task.id, patch), {
+  const edit = useTaskEditRefresh(task);
+  return useActionMutation<TaskPatch, TaskDetail, Snapshot>((patch) => tasksActions.updateTaskAction(task.id, patch), {
+    optimistic: {
+      onMutate: (qc, patch) => {
+        if ("workflowId" in patch) edit.remember(qc);
+        return patchDetail(qc, task.id, (current) => detailWithPatch(qc, current, patch));
+      },
+      rollback: (qc, snap) => restoreDetail(qc, task.id, snap),
+    },
     setData: (qc, result) => setDetail(qc, result),
-    invalidate: () => taskUpdateInvalidations(task.projectId),
+    invalidate: () => nonViewKeys(taskUpdateInvalidations()),
+    refresh: (qc, patch) => edit.refresh(qc, taskPatchAffectsCounts(patch)),
     onFormError: options.onError,
   });
 }
@@ -82,6 +157,7 @@ export function useTaskStatusMutation(
   statuses: readonly TaskStatusOption[],
   options: TaskSheetMutationOptions,
 ) {
+  const edit = useTaskEditRefresh(task);
   return useActionMutation<ParsedStatusValue, TaskDetail, Snapshot>(
     (value) =>
       value.kind === "custom"
@@ -108,30 +184,41 @@ export function useTaskStatusMutation(
         rollback: (qc, snap) => restoreDetail(qc, task.id, snap),
       },
       setData: (qc, result) => setDetail(qc, result),
-      invalidate: () => taskStatusInvalidations(task.projectId),
+      invalidate: () => nonViewKeys(taskStatusInvalidations(task.projectId)),
+      refresh: (qc) => edit.refresh(qc, true),
       onFormError: options.onError,
     },
   );
 }
 
-/** `assignTaskAction`: the detail from the result; every Tareas view, Inicio and the shell badges. */
+/** `assignTaskAction`: the responsable shows at once (rolled back on error); the views refresh as for any edit. */
 export function useAssignTaskMutation(task: TaskSheetTarget, options: TaskSheetMutationOptions) {
-  return useActionMutation<string | null, TaskDetail>((managerId) => tasksActions.assignTaskAction(task.id, managerId), {
+  const edit = useTaskEditRefresh(task);
+  return useActionMutation<string | null, TaskDetail, Snapshot>((managerId) => tasksActions.assignTaskAction(task.id, managerId), {
+    optimistic: {
+      onMutate: (qc, managerId) =>
+        patchDetail(qc, task.id, (current) => ({ ...current, managerId, manager: managerOf(qc, current, managerId) })),
+      rollback: (qc, snap) => restoreDetail(qc, task.id, snap),
+    },
     setData: (qc, result) => setDetail(qc, result),
-    invalidate: () => taskAssignInvalidations(),
+    invalidate: () => nonViewKeys(taskAssignInvalidations()),
+    refresh: (qc) => edit.refresh(qc, true),
     onFormError: options.onError,
   });
 }
 
-/** `addTaskCommentAction`: the new event is added to the detail's history from the result. */
+/**
+ * `addTaskCommentAction`: the new event is added to the detail's history, and
+ * to the Comentarios cell of the loaded rows, from the result (no refetch).
+ */
 export function useAddTaskCommentMutation(task: TaskSheetTarget, options: TaskSheetMutationOptions) {
   return useActionMutation<string, HistoryEvent>((comment) => tasksActions.addTaskCommentAction(task.id, comment), {
     setData: (qc, event) => {
       qc.setQueryData<TaskDetail | null>(detailKey(task.id), (current) =>
         current ? { ...current, history: [event, ...current.history.filter((e) => e.id !== event.id)] } : current,
       );
+      patchTaskCommentCaches(qc, event);
     },
-    invalidate: () => taskCommentInvalidations(),
     onFormError: options.onError,
   });
 }
@@ -169,9 +256,11 @@ export function useAddTaskAttachmentMutation(task: TaskSheetTarget, options: Tas
  * day meters count the hours.
  */
 export function useEstimatedHoursMutation(task: TaskSheetTarget, options: TaskSheetMutationOptions) {
+  const edit = useTaskEditRefresh(task);
   return useActionMutation<number | null, TaskDetail>((hours) => setTaskEstimatedHoursAction(task.id, hours), {
     setData: (qc, result) => setDetail(qc, result),
-    invalidate: () => [...taskUpdateInvalidations(task.projectId), qk.calendario.all],
+    invalidate: () => [...nonViewKeys(taskUpdateInvalidations()), qk.calendario.all],
+    refresh: (qc) => edit.refresh(qc, false),
     onFormError: options.onError,
   });
 }

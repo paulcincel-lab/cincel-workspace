@@ -113,14 +113,13 @@ describe("tareasListInfiniteOptions / tareasBoardColumnOptions", () => {
 });
 
 describe("tableroMoveInvalidations", () => {
-  it("lists the facets, Lista, trend, summary, project tabs, Inicio, badges and my tasks, never the board", () => {
+  it("lists the facets, Lista, trend, summary, resumen, cronograma, Inicio, badges and my tasks, never the board", () => {
     const keys = tableroMoveInvalidations("p1").map((k) => JSON.stringify(k));
     expect(keys).toEqual([
       JSON.stringify(["tareas", "facets"]),
       JSON.stringify(["tareas", "list"]),
       JSON.stringify(["tareas", "trend"]),
       JSON.stringify(["tareas", "summary"]),
-      JSON.stringify(qk.proyectos.tab("p1", "tareas")),
       JSON.stringify(qk.proyectos.resumen("p1")),
       JSON.stringify(qk.proyectos.cronograma("p1")),
       JSON.stringify(qk.inicio()),

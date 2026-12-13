@@ -10,7 +10,14 @@ vi.mock("@/lib/actions/page-data/tareas-actions", () => ({
   getTareasSummary: vi.fn(),
 }));
 
-import { createTaskPrefetcher, isTaskSheetFresh, pickPrefetchIds, taskIdFromHref } from "./use-task-prefetch";
+import {
+  TASK_PREFETCH_IDLE_MAX,
+  createTaskPrefetcher,
+  isTareasRowsKey,
+  isTaskSheetFresh,
+  pickPrefetchIds,
+  taskIdFromHref,
+} from "./use-task-prefetch";
 import { qk } from "@/lib/query/keys";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -52,6 +59,20 @@ describe("pickPrefetchIds", () => {
   });
 });
 
+describe("idle prefetch trigger (#1315)", () => {
+  it("prefetches at most 4 tasks", () => {
+    expect(TASK_PREFETCH_IDLE_MAX).toBe(4);
+  });
+
+  it("starts after a query that carries task rows succeeds, not on other keys", () => {
+    expect(isTareasRowsKey(["tareas", "list", {}])).toBe(true);
+    expect(isTareasRowsKey(["tareas", "board", {}])).toBe(true);
+    expect(isTareasRowsKey(["tareas", "by-project", {}])).toBe(true);
+    expect(isTareasRowsKey(["tareas", "facets", {}])).toBe(false);
+    expect(isTareasRowsKey(["catalog", "workflows"])).toBe(false);
+  });
+});
+
 describe("createTaskPrefetcher", () => {
   let client: QueryClient;
   let resolvers: Array<() => void>;
@@ -77,14 +98,14 @@ describe("createTaskPrefetcher", () => {
     const prefetcher = createTaskPrefetcher(client, () => false);
     prefetcher.queueIdle([A, B]);
     expect(getTaskSheetData).toHaveBeenCalledTimes(1);
-    expect(getTaskSheetData).toHaveBeenLastCalledWith({ id: A });
+    expect(getTaskSheetData).toHaveBeenLastCalledWith(expect.objectContaining({ id: A }));
 
     await finishNext();
     expect(isTaskSheetFresh(client, A)).toBe(true);
     expect(client.getQueryData(qk.tasks.subtasks(A))).toEqual([]);
     expect(client.getQueryData(qk.tasks.dependencies(A))).toEqual({ dependsOn: [], blocks: [] });
     expect(getTaskSheetData).toHaveBeenCalledTimes(2);
-    expect(getTaskSheetData).toHaveBeenLastCalledWith({ id: B });
+    expect(getTaskSheetData).toHaveBeenLastCalledWith(expect.objectContaining({ id: B }));
   });
 
   it("puts a hovered task next in line and skips fresh ones", async () => {
@@ -92,11 +113,11 @@ describe("createTaskPrefetcher", () => {
     prefetcher.queueIdle([A, B]);
     prefetcher.hover(C);
     await finishNext();
-    expect(getTaskSheetData).toHaveBeenLastCalledWith({ id: C });
+    expect(getTaskSheetData).toHaveBeenLastCalledWith(expect.objectContaining({ id: C }));
 
     await finishNext();
     prefetcher.hover(A);
-    expect(getTaskSheetData).toHaveBeenLastCalledWith({ id: B });
+    expect(getTaskSheetData).toHaveBeenLastCalledWith(expect.objectContaining({ id: B }));
     await finishNext();
     expect(getTaskSheetData).toHaveBeenCalledTimes(3);
   });
@@ -111,6 +132,6 @@ describe("createTaskPrefetcher", () => {
 
     open = false;
     prefetcher.resume();
-    expect(getTaskSheetData).toHaveBeenLastCalledWith({ id: B });
+    expect(getTaskSheetData).toHaveBeenLastCalledWith(expect.objectContaining({ id: B }));
   });
 });
