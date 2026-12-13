@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
 
 import { Badge } from "@/components/ui/shadcn/badge";
 import type { TaskLastComment } from "@/lib/types/core";
+import { useTareasLocationOrNull } from "./tareas-location";
 
 /** The Comentarios column of the Tareas tables (#1294, SOL-0001). */
 export const COMMENTS_COLUMN = "comentarios";
@@ -48,9 +48,9 @@ type TaskCommentCellProps = {
  * table, with the comment box focused to reply.
  */
 export function TaskCommentCell({ taskId, last, count }: TaskCommentCellProps) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const href = `${pathname}${taskCommentSearch(searchParams, taskId)}`;
+  // The list's location, not `useSearchParams`: a cell per row must not re-render on every open (#1306).
+  const location = useTareasLocationOrNull();
+  const href = location ? `${location.pathname}${taskCommentSearch(location.listSearch, taskId)}` : taskCommentSearch("", taskId);
   const author = last.authorName ?? NO_AUTHOR;
   return (
     <Link
@@ -59,7 +59,8 @@ export function TaskCommentCell({ taskId, last, count }: TaskCommentCellProps) {
       // Shallow: the sheet opens from the URL and the table under it stays as it is.
       onNavigate={(event) => {
         event.preventDefault();
-        window.history.pushState(null, "", href);
+        // The URL at click time (it can hold params the list ignores, like an open sheet's).
+        window.history.pushState(null, "", `${window.location.pathname}${taskCommentSearch(window.location.search, taskId)}`);
       }}
       title={`${author}: ${last.text}`}
       className="flex max-w-72 min-w-0 items-center gap-2 underline-offset-4 hover:underline"

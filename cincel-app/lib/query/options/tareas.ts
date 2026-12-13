@@ -2,6 +2,7 @@ import { keepPreviousData, queryOptions, type QueryClient, type QueryKey } from 
 
 import {
   getTareasStartSlotData,
+  getTaskCellCatalogs,
   getTaskSheetData,
   searchProjectTasksAction,
 } from "@/lib/actions/page-data/tareas-actions";
@@ -21,7 +22,7 @@ import type {
   WorkflowPhaseRef,
 } from "@/lib/types/core";
 import type { TareasStartSlotData } from "@/lib/types/tareas-start-slot";
-import type { TaskSheetData } from "@/lib/types/task-sheet";
+import type { TaskCellCatalogsData, TaskSheetData } from "@/lib/types/task-sheet";
 import { infiniteQueryOptions, type InfiniteData } from "@tanstack/react-query";
 import {
   getTareasBoard,
@@ -169,6 +170,8 @@ export function seedTaskSheet(client: QueryClient, data: TaskSheetData): void {
   client.setQueryData(qk.catalog.assignableStaff(task.workflowId), data.assignable);
   if (task.kind !== "admin") client.setQueryData(qk.catalog.projectSpaces(task.projectId), data.spaces);
   if (task.workflowId) client.setQueryData(taskPhasesKey(task.workflowId), data.phases);
+  if (data.subtasks) client.setQueryData(qk.tasks.subtasks(task.id), data.subtasks);
+  if (data.dependencies) client.setQueryData(qk.tasks.dependencies(task.id), data.dependencies);
 }
 
 /**
@@ -187,6 +190,33 @@ export function taskSheetOptions(id: string) {
       return data.task;
     },
     staleTime: STALE.screen,
+  });
+}
+
+/** Writes `getTaskCellCatalogs` into the keys the cell editors read. */
+export function seedTaskCellCatalogs(client: QueryClient, data: TaskCellCatalogsData): void {
+  client.setQueryData(qk.catalog.taskStatuses(), data.statuses);
+  for (const [workflowId, phases] of Object.entries(data.phases)) client.setQueryData(taskPhasesKey(workflowId), phases);
+  for (const [projectId, spaces] of Object.entries(data.spaces)) client.setQueryData(qk.catalog.projectSpaces(projectId), spaces);
+}
+
+/**
+ * The editable cells' lists in one request (#1306): the estatus catalog, the
+ * fases of `workflowIds` and the espacios of `projectIds`, seeded into their
+ * own keys (5 min stale). Before, each was its own server action, and server
+ * actions run one after another, so a first hover over the table queued a
+ * request per etapa ahead of the task the user then opened.
+ */
+export function taskCellCatalogsOptions(workflowIds: readonly string[], projectIds: readonly string[]) {
+  const wf = [...new Set(workflowIds)].sort();
+  const pj = [...new Set(projectIds)].sort();
+  return queryOptions<boolean>({
+    queryKey: ["catalog", "task-cell-catalogs", wf, pj] as const,
+    queryFn: async ({ client }) => {
+      seedTaskCellCatalogs(client, await getTaskCellCatalogs({ workflowIds: wf, projectIds: pj }));
+      return true;
+    },
+    staleTime: STALE.catalog,
   });
 }
 

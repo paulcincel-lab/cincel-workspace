@@ -15,10 +15,11 @@ import {
 } from "@/lib/tareas/page-data";
 import type { TaskKind, TaskStatusOption, ViewerScope, WorkflowRef } from "@/lib/types/core";
 
-import { loadCatalogTaskStatuses, loadCatalogWorkflows } from "@/lib/loaders/catalog";
+import { loadCatalogProjectSpaces, loadCatalogTaskStatuses, loadCatalogWorkflows } from "@/lib/loaders/catalog";
 import * as projectsRepository from "@/lib/repositories/projects-repository";
 import * as taskSheetRepository from "@/lib/repositories/task-sheet-repository";
-import type { TaskSheetData } from "@/lib/types/task-sheet";
+import * as taskDependenciesRepository from "@/lib/repositories/task-dependencies-repository";
+import type { TaskCellCatalogsData, TaskSheetData } from "@/lib/types/task-sheet";
 
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 
@@ -29,7 +30,7 @@ import { etapaBoard } from "@/lib/project-flow/readiness";
 import type { StartSlotCandidate, TareasStartSlotData } from "@/lib/types/tareas-start-slot";
 
 import type { AuthenticatedUser } from "@/lib/auth/auth-service";
-import { resolveActivitiesCapabilities, resolveProjectsCapabilities } from "@/lib/auth/permissions";
+import { resolveActivitiesCapabilities, resolveProjectsCapabilities, resolveWorkflowsCapabilities } from "@/lib/auth/permissions";
 import { scopeTaskDto, viewerScopeOf } from "@/lib/auth/viewer-scope";
 import type { TareasListFilters } from "@/lib/query/keys";
 import * as tasksRepository from "@/lib/repositories/tasks-repository";
@@ -147,9 +148,12 @@ export async function loadTaskSheet(user: AuthenticatedUser, input: { id: string
   if (!detail) return null;
   if (detail.task.kind === "admin" && !viewer.isAdmin) return null;
   const task = scopeTaskDto(detail.task, viewer);
-  const [assignable, spaces] = await Promise.all([
+  // The sheet's subtasks and dependencies ride along, so opening a task is one request (#1306).
+  const [assignable, spaces, subtasks, dependencies] = await Promise.all([
     taskSheetRepository.listAssignableStaffOptions(task.workflowId),
     task.kind === "admin" ? Promise.resolve([]) : taskSheetRepository.listProjectSpacesWithCounts(task.projectId),
+    tasksRepository.listSubtasks(input.id, viewer),
+    taskDependenciesRepository.listTaskDependencies(input.id, viewer),
   ]);
   return {
     task,
@@ -158,6 +162,42 @@ export async function loadTaskSheet(user: AuthenticatedUser, input: { id: string
     assignable: assignable.map(({ id, name, suggested }) => ({ id, name, suggested })),
     spaces,
     phases: detail.phases,
+    subtasks,
+    dependencies,
+  };
+}
+
+/**
+ * `getTaskCellCatalogs` loader (#1306): the estatus catalog, the active fases
+ * of each etapa and the espacios of each project, read in parallel in one
+ * request. Fases need `canViewWorkflows` (else empty, like
+ * `fetchWorkflowAction`); espacios follow `loadCatalogProjectSpaces`.
+ */
+export async function loadTaskCellCatalogs(
+  user: AuthenticatedUser,
+  input: { workflowIds: string[]; projectIds: string[] },
+): Promise<TaskCellCatalogsData> {
+  if (!resolveActivitiesCapabilities(user).canViewActivities) throw new Error("FORBIDDEN: tareas");
+  const canViewWorkflows = resolveWorkflowsCapabilities(user).canViewWorkflows;
+  const workflowIds = [...new Set(input.workflowIds)];
+  const projectIds = [...new Set(input.projectIds)];
+  const [statuses, workflows, spaces] = await Promise.all([
+    loadCatalogTaskStatuses(user),
+    Promise.all(workflowIds.map((id) => (canViewWorkflows ? workflowsRepository.getWorkflow(id) : Promise.resolve(null)))),
+    Promise.all(projectIds.map((projectId) => loadCatalogProjectSpaces(user, { projectId }))),
+  ]);
+  return {
+    statuses,
+    phases: Object.fromEntries(
+      workflowIds.map((id, i) => [
+        id,
+        (workflows[i]?.phases ?? [])
+          .filter((p) => p.active)
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .map(({ id: phaseId, name, sortOrder }) => ({ id: phaseId, name, sortOrder })),
+      ]),
+    ),
+    spaces: Object.fromEntries(projectIds.map((id, i) => [id, spaces[i]])),
   };
 }
 

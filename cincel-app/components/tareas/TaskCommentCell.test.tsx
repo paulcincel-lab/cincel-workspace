@@ -1,13 +1,15 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+const nav = vi.hoisted(() => ({ search: "vista=lista" }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/tareas",
-  useSearchParams: () => new URLSearchParams("vista=lista"),
+  useSearchParams: () => new URLSearchParams(nav.search),
 }));
 
 import { TaskCommentCell, commentCountLabel, taskCommentSearch } from "./TaskCommentCell";
 import { taskSheetSearch } from "./TaskSheet";
+import { TareasLocationProvider, listSearchOf } from "./tareas-location";
 
 const LAST = { text: "Ojo con el modelo antes de mandarlo al cliente", at: "2026-12-07T10:00:00.000Z", authorName: "Ana Ruiz" };
 
@@ -22,8 +24,27 @@ describe("TaskCommentCell (#1294)", () => {
   });
 
   it("opens the task sheet on its comment box, keeping the other params", () => {
-    render(<TaskCommentCell taskId="t1" last={LAST} count={1} />);
+    render(
+      <TareasLocationProvider>
+        <TaskCommentCell taskId="t1" last={LAST} count={1} />
+      </TareasLocationProvider>,
+    );
     expect(screen.getByRole("link").getAttribute("href")).toBe("/tareas?vista=lista&tarea=t1&comentar=1");
+  });
+
+  it("links from the list's location, not from an open sheet's (#1306)", () => {
+    nav.search = "vista=lista&tarea=t0&comentar=1";
+    try {
+      render(
+        <TareasLocationProvider>
+          <TaskCommentCell taskId="t1" last={LAST} count={1} />
+        </TareasLocationProvider>,
+      );
+      expect(screen.getByRole("link").getAttribute("href")).toBe("/tareas?vista=lista&tarea=t1&comentar=1");
+    } finally {
+      nav.search = "vista=lista";
+    }
+    expect(listSearchOf("a=1&tarea=x&b=2&comentar=1")).toBe("a=1&b=2");
   });
 
   it("counts in Spanish", () => {
@@ -45,7 +66,7 @@ describe("Tareas · Analítico Comentarios cell (#1294)", () => {
     const base = { id: "t9", title: "Tarea", subtaskCount: 0, subtaskDone: 0, priority: "media", status: "pendiente", workflow: null, phase: null, manager: null, support: [], estimatedHours: null, commitmentDate: null, deliveryDate: null, customStatus: null, parentTaskId: null } as never;
     const withComment = analiticoRow({ ...(base as object), commentCount: 2, lastComment: LAST } as never, "2026-12-07");
     expect(withComment.comentarios).toBe(`Ana Ruiz: ${LAST.text}`);
-    render(<>{renderAnaliticoTaskCell("comentarios", withComment)}</>);
+    render(<TareasLocationProvider>{renderAnaliticoTaskCell("comentarios", withComment)}</TareasLocationProvider>);
     expect(screen.getByRole("link").getAttribute("href")).toBe("/tareas?vista=lista&tarea=t9&comentar=1");
     const none = analiticoRow({ ...(base as object), commentCount: 0, lastComment: null } as never, "2026-12-07");
     expect(none.comentarios).toBe("—");

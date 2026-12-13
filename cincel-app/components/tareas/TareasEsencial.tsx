@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { TareasLocationProvider, useTareasLocation, useTareasLocationOrNull } from "./tareas-location";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus, UserRound } from "lucide-react";
 
@@ -319,7 +319,18 @@ export type TareasEsencialProps = {
   startSlot?: ReactNode;
 };
 
-export function TareasEsencial({ startSlot }: TareasEsencialProps = {}) {
+export function TareasEsencial(props: TareasEsencialProps = {}) {
+  // `TareasClient` provides the location; a standalone mount reads its own.
+  return useTareasLocationOrNull() ? (
+    <TareasEsencialMemo {...props} />
+  ) : (
+    <TareasLocationProvider>
+      <TareasEsencialMemo {...props} />
+    </TareasLocationProvider>
+  );
+}
+
+function TareasEsencialView({ startSlot }: TareasEsencialProps) {
   const query = useTareasQuery();
   // "Ocultar completadas" is for the tables: Esencial lists open work with its own "N completadas".
   const listQuery = useMemo(() => ({ ...query, completadas: true }), [query]);
@@ -341,10 +352,9 @@ export function TareasEsencial({ startSlot }: TareasEsencialProps = {}) {
   const firstName = firstNameOf(user?.member.name);
   const openNewTask = useNewTaskUi((s) => s.openNewTask);
 
-  const pathname = usePathname() ?? "/tareas";
-  const searchParams = useSearchParams();
-  const search = searchParams?.toString() ?? "";
-  const estilo = searchParams?.get(ESTILO_PARAM) ?? null;
+  // The list's location, not `useSearchParams`: opening a task doesn't re-render the cards (#1306).
+  const { pathname, listSearch: search } = useTareasLocation();
+  const estilo = useMemo(() => new URLSearchParams(search).get(ESTILO_PARAM), [search]);
   const today = localIsoDate();
 
   /** A Tareas href for `patch`, keeping a `?estilo=` preview. */
@@ -508,3 +518,5 @@ export function TareasEsencial({ startSlot }: TareasEsencialProps = {}) {
     </div>
   );
 }
+
+const TareasEsencialMemo = memo(TareasEsencialView);
