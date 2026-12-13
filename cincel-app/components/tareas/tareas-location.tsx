@@ -29,9 +29,8 @@ export type TareasLocation = {
   /** The `/tareas` query parsed from `listSearch`. */
   query: TareasQuery;
   /**
-   * The current presentation style. `useStyle` reads `useSearchParams` (for
-   * `?estilo=`), so a view calling it re-renders on every URL change; the
-   * views read it here instead (#1306).
+   * The current presentation style, read once here for the views (`useStyle`
+   * itself re-renders only when `?estilo=` changes).
    */
   style: PresentationStyle;
 };

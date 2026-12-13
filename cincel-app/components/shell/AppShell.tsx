@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 
 import { AssistantLauncher } from "@/components/asistente/AssistantLauncher";
+import { EstiloOverrideProvider } from "@/components/shell/StyleProvider";
 import { bandejaBadgeSlot } from "@/lib/shell/sidebar-slots/bandeja-badge";
 import type { SidebarSlotNodes } from "@/lib/shell/sidebar-slots";
 import { timeClockSlot } from "@/lib/shell/sidebar-slots/time-clock";
@@ -57,7 +58,7 @@ export function renderSidebarSlots(today: TodayStatus | null): SidebarSlotNodes 
 
 export function AppShell({ children, session, nav, today, hideAssistant }: AppShellProps) {
   return (
-    <>
+    <EstiloOverrideProvider>
       <AppShellClient
         nav={toClientNavModel(nav)}
         session={session}
@@ -71,6 +72,6 @@ export function AppShell({ children, session, nav, today, hideAssistant }: AppSh
         <AssistantLauncher hidden={hideAssistant} />
       </Suspense>
       {today ? <ClockInPrompt now={new Date()} name={session.name} /> : null}
-    </>
+    </EstiloOverrideProvider>
   );
 }

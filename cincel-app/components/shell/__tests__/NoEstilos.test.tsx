@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
 
 import ProyectosLayout from "@/app/(staff)/proyectos/layout";
 import { PageHeader } from "@/components/widgets/PageHeader";
-import { NoEstilosProvider, StyleProvider, useStyle } from "@/components/shell/StyleProvider";
+import { EstiloOverrideProvider, NoEstilosProvider, StyleProvider, useStyle } from "@/components/shell/StyleProvider";
 
 function Probe() {
   const { style, isOverridden, isFixed } = useStyle();
@@ -25,7 +25,7 @@ function Probe() {
 function renderStaff(ui: ReactElement) {
   return render(
     <StyleProvider style="analitico" scope="staff">
-      {ui}
+      <EstiloOverrideProvider>{ui}</EstiloOverrideProvider>
     </StyleProvider>,
   );
 }

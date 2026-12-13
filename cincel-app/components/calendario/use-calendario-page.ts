@@ -37,6 +37,16 @@ export function useCalendarioDefaults(): Required<Pick<CalendarioQueryDefaults, 
   return useMemo(() => ({ vista, today: localDate(new Date()), ocultarCompletadas: hideCompleted }), [vista, hideCompleted]);
 }
 
+/** The params that open a detail over the page; they are not part of what the list shows. */
+const DETAIL_PARAMS = ["evento", "propuesta"] as const;
+
+/** `search` without the detail params, in its original order (no leading `?`). */
+export function listSearchOf(search: string): string {
+  const params = new URLSearchParams(search);
+  for (const name of DETAIL_PARAMS) params.delete(name);
+  return params.toString();
+}
+
 /** The Calendario query of the URL (FE §2.4). A URL without `?ocultar=` follows the viewer's "Ocultar completadas" preference. */
 export function useCalendarioQuery(): CalendarioQuery {
   const searchParams = useSearchParams();
@@ -46,25 +56,44 @@ export function useCalendarioQuery(): CalendarioQuery {
 }
 
 /**
+ * The query of the URL without `?evento=` and `?propuesta=` (both come back
+ * null): what the list shows. Opening a detail leaves it the same object, so
+ * the page and its views do not re-render (#1313). Writes made from it keep
+ * the open detail (`replaceCalendarioUrl`).
+ */
+export function useCalendarioListQuery(): CalendarioQuery {
+  const search = listSearchOf(useSearchParams().toString());
+  const defaults = useCalendarioDefaults();
+  return useMemo(() => parseCalendarioQuery(search, defaults), [search, defaults]);
+}
+
+/**
  * The href a write puts in the address bar. `vista` and `ocultar` are always
  * explicit, so a shared link opens the same view whatever the Estilo and the
  * "Ocultar completadas" preference of whoever opens it; `?estilo=` stays.
  */
-function writeHref(q: CalendarioQuery): string {
-  const url = new URL(calendarioHref(q, { today: localDate(new Date()) }), "http://x");
+function writeHref(q: CalendarioQuery, clearEvento: boolean): string {
+  // A query read without the detail params (`useCalendarioListQuery`) keeps the open detail.
+  const current = parseCalendarioQuery(window.location.search);
+  const merged: CalendarioQuery = {
+    ...q,
+    evento: clearEvento ? null : (q.evento ?? current.evento),
+    propuesta: q.propuesta ?? current.propuesta,
+  };
+  const url = new URL(calendarioHref(merged, { today: localDate(new Date()) }), "http://x");
   if (!url.searchParams.has("vista")) url.searchParams.set("vista", q.vista);
   if (!url.searchParams.has("ocultar")) url.searchParams.set("ocultar", q.filters.ocultarCompletadas ? "1" : "0");
   return withCurrentEstilo(`${url.pathname}?${url.searchParams.toString()}`, window.location.search);
 }
 
 /** Filters and detail write the URL without a server render; `?estilo=` stays. */
-export function replaceCalendarioUrl(q: CalendarioQuery): void {
-  window.history.replaceState(null, "", writeHref(q));
+export function replaceCalendarioUrl(q: CalendarioQuery, opts: { clearEvento?: boolean } = {}): void {
+  window.history.replaceState(null, "", writeHref(q, opts.clearEvento === true));
 }
 
 /** Range navigation adds a history entry, so Back walks through ranges. */
 export function pushCalendarioUrl(q: CalendarioQuery): void {
-  window.history.pushState(null, "", writeHref(q));
+  window.history.pushState(null, "", writeHref(q, false));
 }
 
 /** The range of the query (`qk.calendario.range`); the previous range stays while the next loads. */

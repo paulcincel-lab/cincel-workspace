@@ -1,5 +1,7 @@
 "use client";
 
+import { useCallback, useEffect, useRef } from "react";
+
 import { PageStyleLayout } from "@/components/widgets/PageStyleLayout";
 import { BarraParaPedir } from "@/components/widgets/calendario/BarraParaPedir";
 import { CalendarioAnalitico } from "@/components/widgets/calendario/CalendarioAnalitico";
@@ -20,7 +22,7 @@ import { NewMeetingHost } from "./NewMeetingDialog";
 import { PlanWeekSection } from "./PlanWeekSection";
 import { ResumenSection } from "./ResumenSection";
 import { useCalendarioAssistantContext } from "./use-calendario-assistant-context";
-import { replaceCalendarioUrl, useCalendarioQuery, useCalendarioRange } from "./use-calendario-page";
+import { replaceCalendarioUrl, useCalendarioListQuery, useCalendarioRange } from "./use-calendario-page";
 import { useCompleteCalendarioTask } from "./use-complete-calendario-task";
 import { useGoogleRefresh } from "./use-google-refresh";
 
@@ -31,23 +33,27 @@ import { useGoogleRefresh } from "./use-google-refresh";
  * Estilo.
  */
 export function CalendarioClient() {
-  const query = useCalendarioQuery();
+  const query = useCalendarioListQuery();
   const status = useCalendarioRange(query);
   const { range } = status;
   const current = range ?? emptyCalendarioRange(rangeOf(query.vista, query.fecha), query.fecha);
   const completeTask = useCompleteCalendarioTask(current.items, query.filters.ocultarCompletadas);
   // Once per session when the cache is stale (FE §6.3); only with a loaded range, so the empty fallback never triggers it.
-  const assistantContext = useCalendarioAssistantContext();
   const google = useGoogleRefresh(range ? range.google : { connected: false, eventsGrant: false, syncedAt: null, error: null });
 
   // Items of every view and Estilo open their detail through `?evento=` (FE §5).
-  const openItem = (id: string) => replaceCalendarioUrl({ ...query, evento: id });
+  // Stable: it reads the query from a ref, so the views are not re-rendered by it.
+  const queryRef = useRef(query);
+  useEffect(() => {
+    queryRef.current = query;
+  }, [query]);
+  const openItem = useCallback((id: string) => replaceCalendarioUrl({ ...queryRef.current, evento: id }), []);
 
   const aboveBody = (
     <>
       <NewMeetingHost />
       {range ? <GoogleConnectBanner google={range.google} /> : null}
-      <BarraParaPedir context={assistantContext} examples={barraExamples(recentProjectName(current))} />
+      <BarraHost range={current} />
       <ResumenSection query={query} />
     </>
   );
@@ -87,6 +93,12 @@ export function CalendarioClient() {
       </CalendarioOverlayProvider>
     </CalendarioChrome>
   );
+}
+
+/** The asistente bar; it reads `?evento=` / `?propuesta=` for its context, so only it re-renders when they change. */
+function BarraHost({ range }: { range: CalendarioRange }) {
+  const assistantContext = useCalendarioAssistantContext();
+  return <BarraParaPedir context={assistantContext} examples={barraExamples(recentProjectName(range))} />;
 }
 
 /** "Reuniones" (FE §7.6): under the Analítico table; in Visual and Esencial when Mostrar is Reuniones. */

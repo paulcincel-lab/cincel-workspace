@@ -1,8 +1,8 @@
 "use client";
 
+import { useMiEspacioLocation, withMiEspacioLocation } from "@/components/mi-espacio/mi-espacio-location";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Download, Lock, Zap } from "lucide-react";
-import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 
 import { ChecklistCard } from "@/components/mi-espacio/ChecklistCard";
@@ -277,10 +277,9 @@ function downloadText(text: string, fileName: string): void {
 
 // ── Page ──────────────────────────────────────────────────────────────────
 
-export function MiEspacioAnalitico({ notice, reader }: MiEspacioAnaliticoProps) {
-  const searchParams = useSearchParams();
+function MiEspacioAnaliticoView({ notice, reader }: MiEspacioAnaliticoProps) {
+  const { params: searchParams, search } = useMiEspacioLocation();
   const filters = parseMiEspacioFilters(searchParams);
-  const search = searchParams?.toString() ?? "";
   const q = fold(filters.q.trim());
   const now = new Date();
   const today = useMemo(() => localDate(new Date()), []);
@@ -1433,3 +1432,6 @@ function ChecklistQuickAdd({ projects }: { projects: readonly { id: string; name
     </TableRow>
   );
 }
+
+/** The view under the Mi espacio location: `?tarea=`, `?nota=` and `?correo=` do not re-render it (#1313). */
+export const MiEspacioAnalitico = withMiEspacioLocation(MiEspacioAnaliticoView, "MiEspacioAnalitico");

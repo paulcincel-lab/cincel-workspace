@@ -47,7 +47,7 @@ vi.mock("@/components/widgets/PeopleLoadBoard", () => ({ PeopleLoadBoard: () => 
 vi.mock("@/components/personas/EquipoAnalitico", () => ({ EquipoAnalitico: () => <div data-testid="equipo-analitico" /> }));
 vi.mock("@/components/personas/AvailabilityWeek", () => ({ AvailabilityWeek: () => null }));
 
-import { StyleProvider } from "@/components/shell/StyleProvider";
+import { EstiloOverrideProvider, StyleProvider } from "@/components/shell/StyleProvider";
 import { qk } from "@/lib/query/keys";
 import { createTestQueryClient, renderWithQueryClient } from "@/lib/query/test-utils";
 import { resetSessionStoreForTests } from "@/lib/stores/session-store";
@@ -132,7 +132,9 @@ describe("EquipoView styles", () => {
     m.params = new URLSearchParams("estilo=analitico");
     renderWithQueryClient(
       <StyleProvider style="visual" scope="staff">
-        <EquipoView people={PEOPLE} emails={{}} counts={PERSONAS_COUNTS} canCreate canAssign canCreateTask />
+        <EstiloOverrideProvider>
+          <EquipoView people={PEOPLE} emails={{}} counts={PERSONAS_COUNTS} canCreate canAssign canCreateTask />
+        </EstiloOverrideProvider>
       </StyleProvider>,
     );
     expect(screen.getByTestId("equipo-analitico")).toBeTruthy();

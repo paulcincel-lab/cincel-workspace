@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { memo, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Input } from "@/components/ui/shadcn/input";
@@ -263,7 +263,7 @@ export function SidebarTareasEntry({
   );
 }
 
-function TareasSubmenu({ currentId }: { currentId: string | null }) {
+const TareasSubmenu = memo(function TareasSubmenu({ currentId }: { currentId: string | null }) {
   const { data, isPending } = useQuery(shellProjectsOptions());
   const [query, setQuery] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
@@ -317,4 +317,4 @@ function TareasSubmenu({ currentId }: { currentId: string | null }) {
       </SidebarMenuSub>
     </div>
   );
-}
+});

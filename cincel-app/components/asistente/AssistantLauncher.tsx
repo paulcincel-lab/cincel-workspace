@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { AssistantButton } from "@/components/asistente/AssistantButton";
@@ -20,7 +20,7 @@ export function assistantEntryEnabled(flags: Record<string, boolean> = IMPLEMENT
  * time the assistant opens instead of with every staff page.
  */
 const loadAssistantSheet = () => import("@/components/asistente/AssistantSheet");
-const AssistantSheet = lazy(() => loadAssistantSheet().then((m) => ({ default: m.AssistantSheet })));
+const AssistantSheet = memo(lazy(() => loadAssistantSheet().then((m) => ({ default: m.AssistantSheet }))));
 
 /** Starts fetching the sheet chunk early (hover / focus on the button). */
 export function preloadAssistantSheet(): void {
@@ -59,6 +59,8 @@ export function AssistantLauncher({ hidden = false, enabled = assistantEntryEnab
     return assistantContextFromRoute(pathname, { get: (name) => (name === "tarea" ? tarea : params.get(name)) });
   }, [pathname, tarea, calendarSearch]);
 
+  const openSheet = useCallback(() => setOpen(true), [setOpen]);
+
   const active = enabled && !hidden && !isAssistantPage(pathname);
 
   useEffect(() => {
@@ -83,7 +85,7 @@ export function AssistantLauncher({ hidden = false, enabled = assistantEntryEnab
   return (
     <>
       {bulkBarVisible ? null : (
-        <AssistantButton ref={buttonRef} onOpen={() => setOpen(true)} onIntent={preloadAssistantSheet} />
+        <AssistantButton ref={buttonRef} onOpen={openSheet} onIntent={preloadAssistantSheet} />
       )}
       {sheetMounted ? (
         <Suspense fallback={null}>

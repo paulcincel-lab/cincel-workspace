@@ -113,8 +113,14 @@ function sheet() {
 
 let replaceState: MockInstance<History["replaceState"]>;
 
+/** The URL the slot reads once on mount (`pushState` is not the spied `replaceState`). */
+function setUrl(search: string) {
+  window.history.pushState(null, "", `/tareas?${search}`);
+}
+
 beforeEach(() => {
   nav.search = "estilo=analitico&etapa=diseno";
+  setUrl(nav.search);
   pageData.getTareasStartSlotData.mockReset().mockResolvedValue(slotData());
   sonner.toast.mockReset();
   sheetProps.staff = [];
@@ -166,7 +172,7 @@ describe("TareasStartSlot", () => {
   });
 
   it("opens the sheet once from ?project=X&iniciar=1 and strips both params with history.replaceState on close", async () => {
-    nav.search = "estilo=analitico&etapa=diseno&project=p9&iniciar=1";
+    setUrl("estilo=analitico&etapa=diseno&project=p9&iniciar=1");
     renderSlot();
     await waitFor(() => expect(sheet().getAttribute("data-open")).toBe("true"));
     expect(sheet().getAttribute("data-project")).toBe("p9");
@@ -183,7 +189,7 @@ describe("TareasStartSlot", () => {
   });
 
   it("does not open the sheet for ?project=X without iniciar=1", async () => {
-    nav.search = "estilo=analitico&etapa=diseno&project=p9";
+    setUrl("estilo=analitico&etapa=diseno&project=p9");
     renderSlot();
     await screen.findByText("Listos para iniciar (1)");
     expect(sheet().getAttribute("data-open")).toBe("false");
@@ -191,7 +197,7 @@ describe("TareasStartSlot", () => {
 
   it("without canStart shows a read-only count and ignores iniciar", async () => {
     pageData.getTareasStartSlotData.mockResolvedValue(slotData({ canStart: false }));
-    nav.search = "estilo=analitico&etapa=diseno&project=p9&iniciar=1";
+    setUrl("estilo=analitico&etapa=diseno&project=p9&iniciar=1");
     renderSlot();
     expect(await screen.findByTestId("ready-to-start-count")).toBeTruthy();
     expect(sheet().getAttribute("data-open")).toBe("false");

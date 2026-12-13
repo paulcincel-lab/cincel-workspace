@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }));
 
-import { StyleProvider } from "@/components/shell/StyleProvider";
+import { EstiloOverrideProvider, StyleProvider } from "@/components/shell/StyleProvider";
 import { PageStyleLayout } from "@/components/widgets/PageStyleLayout";
 import type { PresentationStyle } from "@/lib/types/redesign";
 
@@ -26,7 +26,9 @@ function setup(style: PresentationStyle, opts: { fixedByOrg?: boolean } = {}) {
   const fns = branches();
   const result = render(
     <StyleProvider style={style} scope="staff" fixedByOrg={opts.fixedByOrg}>
-      <PageStyleLayout {...fns} />
+      <EstiloOverrideProvider>
+        <PageStyleLayout {...fns} />
+      </EstiloOverrideProvider>
     </StyleProvider>,
   );
   return { ...result, fns };

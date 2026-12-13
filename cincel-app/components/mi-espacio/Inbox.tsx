@@ -1,5 +1,6 @@
 "use client";
 
+import { useMiEspacioLocation, withMiEspacioLocation } from "@/components/mi-espacio/mi-espacio-location";
 import {
   AtSign,
   BadgeCheck,
@@ -15,7 +16,7 @@ import {
 } from "lucide-react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -154,12 +155,11 @@ function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
  * tarea" and "Vincular a proyecto". Every presentation style renders through
  * `RecordTable`.
  */
-export function Inbox({ onOpenThread }: InboxProps) {
+function InboxView({ onOpenThread }: InboxProps) {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const { pathname, search, params } = useMiEspacioLocation();
 
-  const tab = parseInboxTab(searchParams?.get(INBOX_TAB_PARAM));
+  const tab = parseInboxTab(params.get(INBOX_TAB_PARAM));
   const [panel, setPanel] = useState<Panel | null>(null);
 
   const notificationsQuery = useInfiniteQuery({ ...meNotificationsOptions(), enabled: CAN_POLL });
@@ -263,7 +263,7 @@ export function Inbox({ onOpenThread }: InboxProps) {
     replaceMiEspacioParam(INBOX_TAB_PARAM, key === "todo" ? null : key);
   }
 
-  const tabHref = (key: InboxTab) => `${pathname ?? ""}${inboxTabSearch(searchParams?.toString() ?? "", key)}`;
+  const tabHref = (key: InboxTab) => `${pathname ?? ""}${inboxTabSearch(search, key)}`;
 
   const tableData: RecordTableData = {
     columns: INBOX_COLUMNS,
@@ -704,3 +704,6 @@ function ThreadPanel({
     </div>
   );
 }
+
+/** The view under the Mi espacio location: `?tarea=`, `?nota=` and `?correo=` do not re-render it (#1313). */
+export const Inbox = withMiEspacioLocation(InboxView, "Inbox");
