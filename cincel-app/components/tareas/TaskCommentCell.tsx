@@ -53,7 +53,7 @@ export function TaskCommentCell({ taskId, last, count }: TaskCommentCellProps) {
   const href = location ? `${location.pathname}${taskCommentSearch(location.listSearch, taskId)}` : taskCommentSearch("", taskId);
   const author = last.authorName ?? NO_AUTHOR;
   return (
-    <Link
+    <Link prefetch={false}
       href={href}
       scroll={false}
       // Shallow: the sheet opens from the URL and the table under it stays as it is.

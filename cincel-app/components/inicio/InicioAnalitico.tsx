@@ -499,7 +499,7 @@ export function InicioAnalitico({ data, firstName, now }: InicioAnaliticoProps) 
     switch (key) {
       case "persona":
         return row.href ? (
-          <Link href={row.href} title={row.persona} className={`${LONG_TEXT} font-medium underline decoration-border underline-offset-[3px]`}>
+          <Link prefetch={false} href={row.href} title={row.persona} className={`${LONG_TEXT} font-medium underline decoration-border underline-offset-[3px]`}>
             {row.persona}
           </Link>
         ) : (
@@ -574,7 +574,7 @@ export function InicioAnalitico({ data, firstName, now }: InicioAnaliticoProps) 
     switch (key) {
       case "actividad":
         return row.href ? (
-          <Link href={row.href} title={row.actividad} className={`${LONG_TEXT} underline decoration-border underline-offset-[3px]`}>
+          <Link prefetch={false} href={row.href} title={row.actividad} className={`${LONG_TEXT} underline decoration-border underline-offset-[3px]`}>
             {row.actividad}
           </Link>
         ) : (

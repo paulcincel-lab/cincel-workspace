@@ -432,7 +432,7 @@ function RowOpener({ row, onMarkRead, onOpenThread, className }: RowHandlers & {
     const item = row.item;
     if (item.url) {
       return (
-        <Link href={item.url} className={cls} onClick={() => onMarkRead(item)}>
+        <Link prefetch={false} href={item.url} className={cls} onClick={() => onMarkRead(item)}>
           {unreadMark}
           {subject}
         </Link>

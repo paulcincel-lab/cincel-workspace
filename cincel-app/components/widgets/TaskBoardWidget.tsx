@@ -669,7 +669,7 @@ function BoardCard({
     />
   ) : null;
   const titleLink = (className: string) => (
-    <Link
+    <Link prefetch={false}
       href={href}
       scroll={false}
       onNavigate={(e) => {

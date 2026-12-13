@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
 import type { CellContext, ColumnDef, ColumnMeta } from "@tanstack/react-table";
 import { toast } from "sonner";
 
@@ -167,16 +167,23 @@ function RecordCell({ row, column }: CellContext<Row, unknown>): ReactNode {
 function useSelection(rows: Row[]) {
   const [selected, setSelected] = useState<ReadonlySet<string | number>>(new Set());
   const ids = useMemo(() => rows.map((row, index) => rowId(row, index)), [rows]);
-  const toggle = (id: string | number) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const toggleAll = (all: (string | number)[]) =>
-    setSelected((prev) => (all.length > 0 && all.every((id) => prev.has(id)) ? new Set() : new Set(all)));
-  const clear = () => setSelected(new Set());
+  // Stable, so the column defs and the row callbacks of the table stay memoized (#1312).
+  const toggle = useCallback(
+    (id: string | number) =>
+      setSelected((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    [],
+  );
+  const toggleAll = useCallback(
+    (all: (string | number)[]) =>
+      setSelected((prev) => (all.length > 0 && all.every((id) => prev.has(id)) ? new Set() : new Set(all))),
+    [],
+  );
+  const clear = useCallback(() => setSelected(new Set()), []);
   const selectedRows = rows.filter((_, index) => selected.has(ids[index]));
   return { selected, ids, toggle, toggleAll, clear, selectedRows };
 }
@@ -232,23 +239,25 @@ function TableView({
   style,
 }: RecordTableProps & { style: Extract<PresentationStyle, "visual" | "analitico"> }) {
   const analitico = style === "analitico";
-  const columns = visibleColumns(data.columns, style);
-  const byKey = new Map(columns.map((column) => [column.key, column]));
+  const columns = useMemo(() => visibleColumns(data.columns, style), [data.columns, style]);
+  const byKey = useMemo(() => new Map(columns.map((column) => [column.key, column])), [columns]);
   const selection = useSelection(data.rows);
+  const { selected: selectedKeys, toggle: toggleRow, toggleAll: toggleAllRows } = selection;
   const indexOf = useMemo(() => new Map(data.rows.map((row, index) => [row, index])), [data.rows]);
-  const idOf = (row: Row) => rowId(row, indexOf.get(row) ?? 0);
+  const idOf = useCallback((row: Row) => rowId(row, indexOf.get(row) ?? 0), [indexOf]);
   const compact = (density ?? (analitico ? "compacta" : "comoda")) === "compacta";
   const hasActions = Boolean(rowActions && rowActions.length > 0);
   const hasSelection = Boolean(selectable) && selection.selectedRows.length > 0;
 
-  const defs: ColumnDef<Row, unknown>[] = [
+  const defs = useMemo<ColumnDef<Row, unknown>[]>(
+    () => [
     ...(selectable
       ? [
           createSelectionColumn<Row>({
             getId: idOf,
-            selectedIds: selection.selected,
-            onToggle: selection.toggle,
-            onToggleAll: selection.toggleAll,
+            selectedIds: selectedKeys,
+            onToggle: toggleRow,
+            onToggleAll: toggleAllRows,
           }),
         ]
       : []),
@@ -277,17 +286,76 @@ function TableView({
       }),
     ),
     ...(hasActions ? [createRowActionsColumn<Row>(() => rowActions ?? [])] : []),
-  ];
+    ],
+    [selectable, idOf, selectedKeys, toggleRow, toggleAllRows, columns, renderCell, data.tableId, hasActions, rowActions],
+  );
 
-  const alignClass = (column: RecordColumn) =>
-    [
-      columnAlign(column) === "right" ? "text-right tabular-nums" : "",
-      columnMono(column, style) ? "font-mono" : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
+  const alignClass = useCallback(
+    (column: RecordColumn) =>
+      [
+        columnAlign(column) === "right" ? "text-right tabular-nums" : "",
+        columnMono(column, style) ? "font-mono" : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    [style],
+  );
 
   const padding = compact ? "py-1" : "py-2.5";
+
+  // Stable callbacks (#1312): DataTable's rows don't see new functions on every render of the table.
+  const getTableRowId = useCallback((row: Row, index: number) => rowId(row, index), []);
+  const rowClassName = useCallback(
+    (row: Row) =>
+      selectable && selectedKeys.has(idOf(row))
+        ? "bg-muted"
+        : row[NESTED_ROW_PARENT]
+          ? "bg-muted/30 text-foreground-soft"
+          : undefined,
+    [selectable, selectedKeys, idOf],
+  );
+  const headerClassName = useCallback(
+    (id: string) => {
+      const column = byKey.get(id);
+      return [column ? alignClass(column) : "", analitico ? "h-8 text-[11.5px] text-muted-foreground" : ""]
+        .filter(Boolean)
+        .join(" ");
+    },
+    [byKey, alignClass, analitico],
+  );
+  const heatRules = data.heat;
+  const cellClassName = useCallback(
+    (id: string, row: Row) => {
+      const column = byKey.get(id);
+      if (!column) return padding;
+      const heat = analitico ? heatLevel(heatRules, column.key, row[column.key]) : null;
+      return [
+        padding,
+        alignClass(column),
+        heat ? HEAT_CELL_CLASS[heat] : "",
+        isNegativeDelta(column, row) ? "text-destructive-ink" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+    },
+    [byKey, padding, analitico, heatRules, alignClass],
+  );
+  const groupBy = useMemo(() => (data.groupBy ? (row: Row) => groupLabel(data, row) : undefined), [data]);
+  const renderGroupHeader = useCallback(
+    (label: string, rows: Row[]) =>
+      analitico ? (
+        <span data-slot="group-header" className="flex items-center gap-2 text-[11.5px] font-semibold">
+          <span>{label}</span>
+          <span className="font-mono text-muted-foreground">{rows.length}</span>
+        </span>
+      ) : (
+        <span data-slot="group-header" className="flex items-center gap-2 text-sm font-semibold">
+          <span>{label}</span>
+          <Badge variant="secondary">{rows.length}</Badge>
+        </span>
+      ),
+    [analitico],
+  );
 
   const totals = analitico ? computeTotals(data, columns) : null;
   const footer = totals ? (
@@ -319,51 +387,16 @@ function TableView({
         tableId={data.tableId}
         resizeColumns={columns}
         data={data.rows}
-        getRowId={(row, index) => rowId(row, index)}
-        rowClassName={(row) =>
-          selectable && selection.selected.has(idOf(row))
-            ? "bg-muted"
-            : row[NESTED_ROW_PARENT]
-              ? "bg-muted/30 text-foreground-soft"
-              : undefined
-        }
-        headerClassName={(id) => {
-          const column = byKey.get(id);
-          return [column ? alignClass(column) : "", analitico ? "h-8 text-[11.5px] text-muted-foreground" : ""]
-            .filter(Boolean)
-            .join(" ");
-        }}
-        cellClassName={(id, row) => {
-          const column = byKey.get(id);
-          if (!column) return padding;
-          const heat = analitico ? heatLevel(data.heat, column.key, row[column.key]) : null;
-          return [
-            padding,
-            alignClass(column),
-            heat ? HEAT_CELL_CLASS[heat] : "",
-            isNegativeDelta(column, row) ? "text-destructive-ink" : "",
-          ]
-            .filter(Boolean)
-            .join(" ");
-        }}
+        getRowId={getTableRowId}
+        rowClassName={rowClassName}
+        headerClassName={headerClassName}
+        cellClassName={cellClassName}
         manualSort={sort}
         tableClassName={analitico ? "text-[12.5px] [&_thead_tr]:bg-muted" : "text-sm"}
         wrapperClassName={wrapper}
         footer={footer}
-        groupBy={data.groupBy ? (row) => groupLabel(data, row) : undefined}
-        renderGroupHeader={(label, rows) =>
-          analitico ? (
-            <span data-slot="group-header" className="flex items-center gap-2 text-[11.5px] font-semibold">
-              <span>{label}</span>
-              <span className="font-mono text-muted-foreground">{rows.length}</span>
-            </span>
-          ) : (
-            <span data-slot="group-header" className="flex items-center gap-2 text-sm font-semibold">
-              <span>{label}</span>
-              <Badge variant="secondary">{rows.length}</Badge>
-            </span>
-          )
-        }
+        groupBy={groupBy}
+        renderGroupHeader={renderGroupHeader}
         emptyMessage={RECORD_TABLE_EMPTY_TITLE}
         rowActions={rowMenu?.rowActions}
         onRowDelete={rowMenu?.onRowDelete}

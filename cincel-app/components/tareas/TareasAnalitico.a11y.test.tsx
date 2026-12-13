@@ -153,7 +153,7 @@ describe("TareasAnalitico accessibility", () => {
     const table = within(lomas).getByRole("grid");
     const headers = within(table)
       .getAllByRole("columnheader")
-      .filter((h) => h.dataset.slot !== "row-actions-head" && h.dataset.slot !== "row-select-head");
+      .filter((h) => h.dataset.slot !== "row-actions-head" && h.dataset.slot !== "row-open-head" && h.dataset.slot !== "row-select-head");
     expect(headers.map((h) => h.textContent)).toEqual([
       "Tarea",
       "Comentarios",

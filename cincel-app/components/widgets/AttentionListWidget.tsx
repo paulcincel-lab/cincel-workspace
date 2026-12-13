@@ -126,7 +126,7 @@ function VisualRows({ items }: { items: AttentionItem[] }) {
           style={{ borderLeftColor: item.etapa ? etapaColorVar(item.etapa) : "var(--border)" }}
         >
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <Link href={item.href} className="truncate text-sm font-medium text-foreground hover:underline">
+            <Link prefetch={false} href={item.href} className="truncate text-sm font-medium text-foreground hover:underline">
               {item.title}
             </Link>
             <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
@@ -157,7 +157,7 @@ function EsencialRows({ items }: { items: AttentionItem[] }) {
     <ul className="flex flex-col divide-y">
       {items.map((item) => (
         <li key={item.id} data-slot="attention-row" className="flex flex-col gap-0.5 py-2.5 first:pt-0 last:pb-0">
-          <Link href={item.href} className="text-[15px] text-foreground hover:underline">
+          <Link prefetch={false} href={item.href} className="text-[15px] text-foreground hover:underline">
             {item.title}
           </Link>
           <span data-slot="attention-meta" className="text-[13px] text-muted-foreground">
