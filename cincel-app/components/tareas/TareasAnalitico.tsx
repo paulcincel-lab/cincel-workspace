@@ -2,7 +2,6 @@
 
 import {
   useCallback,
-  memo,
   useEffect,
   useId,
   useMemo,
@@ -46,7 +45,7 @@ import {
   type TareasQuery,
 } from "@/lib/tareas/query";
 import { taskSheetHref } from "./TaskSheet";
-import { useTareasLocationOrNull } from "./tareas-location";
+import { useTareasLocationOrNull, withTareasLocation } from "./tareas-location";
 import { EMPTY_TAREAS_SUMMARY, summaryEtapaKey, tareasGroupFilters, type TareasSummary } from "@/lib/tareas/summary";
 import { etapaColorVar } from "@/lib/etapas/compat";
 import { TASK_TABLE_SORT_KEYS, describeSort, nextSort, tableSortOf } from "@/lib/tareas/sort";
@@ -631,5 +630,5 @@ function TareasAnaliticoView({
   );
 }
 
-/** Memoized: the shell re-renders on URL changes it ignores (`?tarea=`); the table doesn't (#1306). */
-export const TareasAnalitico = memo(TareasAnaliticoView);
+/** Memoized under the list's location: opening a task (`?tarea=`) doesn't re-render the table (#1306). */
+export const TareasAnalitico = withTareasLocation(TareasAnaliticoView, "TareasAnalitico");

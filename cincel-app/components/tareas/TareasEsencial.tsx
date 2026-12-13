@@ -1,8 +1,8 @@
 "use client";
 
-import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { TareasLocationProvider, useTareasLocation, useTareasLocationOrNull } from "./tareas-location";
+import { useTareasLocation, withTareasLocation } from "./tareas-location";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Plus, UserRound } from "lucide-react";
 
@@ -319,18 +319,7 @@ export type TareasEsencialProps = {
   startSlot?: ReactNode;
 };
 
-export function TareasEsencial(props: TareasEsencialProps = {}) {
-  // `TareasClient` provides the location; a standalone mount reads its own.
-  return useTareasLocationOrNull() ? (
-    <TareasEsencialMemo {...props} />
-  ) : (
-    <TareasLocationProvider>
-      <TareasEsencialMemo {...props} />
-    </TareasLocationProvider>
-  );
-}
-
-function TareasEsencialView({ startSlot }: TareasEsencialProps) {
+function TareasEsencialView({ startSlot }: TareasEsencialProps = {}) {
   const query = useTareasQuery();
   // "Ocultar completadas" is for the tables: Esencial lists open work with its own "N completadas".
   const listQuery = useMemo(() => ({ ...query, completadas: true }), [query]);
@@ -519,4 +508,5 @@ function TareasEsencialView({ startSlot }: TareasEsencialProps) {
   );
 }
 
-const TareasEsencialMemo = memo(TareasEsencialView);
+/** Memoized under the list's location: opening a task (`?tarea=`) doesn't re-render the cards (#1306). */
+export const TareasEsencial = withTareasLocation<TareasEsencialProps>(TareasEsencialView, "TareasEsencial");

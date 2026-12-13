@@ -7,7 +7,6 @@ import { tareasListFiltersOf, tareasPageKeyInputOf, tareasPageOptions } from "@/
 import type { TareasListFilters } from "@/lib/query/keys";
 import { DEFAULT_TAREAS_QUERY, type TareasQuery } from "@/lib/tareas/query";
 import type { TaskSort } from "@/lib/tareas/sort";
-import { useStyle } from "@/components/shell/StyleProvider";
 import { useTareasLocation } from "./tareas-location";
 import { ESTILO_PARAM } from "@/lib/ui/style-override";
 
@@ -59,7 +58,8 @@ export function useTareasSort(query: TareasQuery): TaskSort | null {
  * input object for the same query is the same query).
  */
 export function useTareasPage(query: TareasQuery) {
-  const { style } = useStyle();
+  // Not `useStyle`: it reads `useSearchParams`, so every view calling this re-rendered on `?tarea=` (#1306).
+  const { style } = useTareasLocation();
   return useQuery(tareasPageOptions(tareasPageKeyInputOf(query, style)));
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 
@@ -58,6 +58,7 @@ import {
 } from "./tareas-visual-model";
 import { TaskBulkBar } from "./TaskBulkBar";
 import { useBulkTaskPatch } from "./use-bulk-task-patch";
+import { withTareasLocation } from "./tareas-location";
 import { useTareasFilters, useTareasPage, useTareasPageReady } from "./use-tareas-page";
 import { useTaskSelection } from "./use-task-selection";
 
@@ -445,5 +446,5 @@ function TareasVisualFilters({
   );
 }
 
-/** Memoized: the shell re-renders on URL changes it ignores (`?tarea=`); the board doesn't (#1306). */
-export const TareasVisual = memo(TareasVisualView);
+/** Memoized under the list's location: opening a task (`?tarea=`) doesn't re-render the board (#1306). */
+export const TareasVisual = withTareasLocation(TareasVisualView, "TareasVisual");
