@@ -127,7 +127,7 @@ describe("tableroMoveInvalidations", () => {
       JSON.stringify(qk.me.tasks()),
     ]);
     expect(keys.some((k) => k.includes('"board"'))).toBe(false);
-    expect(tableroMoveInvalidations(null)).toHaveLength(6);
+    expect(tableroMoveInvalidations(null)).toHaveLength(7);
   });
 
   it("tareasListFiltersOf drops nueva", () => {
