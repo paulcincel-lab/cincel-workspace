@@ -14,6 +14,7 @@ import {
   TAREAS_LIST_PREFIX,
   TAREAS_SUMMARY_PREFIX,
   taskAssignInvalidations,
+  taskCellCatalogsCached,
   taskCellCatalogsOptions,
   taskPhasesOptions,
   taskStatusInvalidations,
@@ -240,8 +241,13 @@ export function useTaskCellEdits<Row>(options: UseTaskCellEditsOptions<Row>): Ta
   const spaceIds = useMemo(() => [...new Set(projectIds ?? [])], [projectIds]);
   // One request seeds every list below (#1306); each falls back to its own fetch if it fails.
   const etapaIds = useMemo(() => etapas.map((t) => t.id), [etapas]);
-  const bundle = useQuery({ ...taskCellCatalogsOptions(etapaIds, spaceIds), enabled: primed });
-  const loaded = primed && !bundle.isPending;
+  // Skipped when every list is already cached (a task sheet seeds them): the editors read them right away.
+  const cached = useMemo(
+    () => primed && taskCellCatalogsCached(qc, etapaIds, spaceIds),
+    [primed, qc, etapaIds, spaceIds],
+  );
+  const bundle = useQuery({ ...taskCellCatalogsOptions(etapaIds, spaceIds), enabled: primed && !cached });
+  const loaded = primed && (cached || !bundle.isPending);
   const statuses = useQuery({ ...catalogTaskStatusesOptions(), enabled: loaded }).data ?? NO_STATUSES;
   const phaseData = useQueries({
     queries: etapas.map((t) => ({ ...taskPhasesOptions(t.id), enabled: loaded })),
