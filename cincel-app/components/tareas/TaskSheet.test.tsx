@@ -362,7 +362,7 @@ describe("TaskSheet properties", () => {
     expect(fetchCatalogProjectSpaces).not.toHaveBeenCalled();
   });
 
-  it("saving the fase writes the result into tasks.detail and invalidates the Tareas views, the project tab and Inicio", async () => {
+  it("saving the fase writes the result into tasks.detail and marks the Tareas views stale and invalidates Inicio", async () => {
     const saved = makeTask({ phaseId: "f-ejec", phase: PHASES[1] });
     vi.mocked(updateTaskAction).mockResolvedValue({ ok: true, data: saved });
     const client = seededClient();
@@ -375,11 +375,9 @@ describe("TaskSheet properties", () => {
     await waitFor(() =>
       expect(invalidatedKeys(invalidate)).toEqual(
         expect.arrayContaining([
-          ["tareas", "page"],
           ["tareas", "list"],
           ["tareas", "board"],
           ["tareas", "facets"],
-          qk.proyectos.tab("p-1", "tareas"),
           qk.inicio(),
         ]),
       ),
@@ -407,7 +405,6 @@ describe("TaskSheet properties", () => {
           ["tareas", "list"],
           ["tareas", "board"],
           ["tareas", "facets"],
-          qk.proyectos.tab("p-1", "tareas"),
           qk.proyectos.resumen("p-1"),
           qk.proyectos.cronograma("p-1"),
           qk.inicio(),
@@ -569,5 +566,98 @@ describe("comment composer mentions", () => {
     expect(date.value).toBe("2026-12-05");
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(updateTaskAction).toHaveBeenCalledWith("t-1", { commitmentDate: "2026-12-05" }));
+  });
+});
+
+describe("TaskSheet placeholder from the list row (#1315)", () => {
+  /** A client whose Lista cache holds the row but not the sheet, with a sheet request that never answers. */
+  function rowOnlyClient(): QueryClient {
+    const client = createTestQueryClient();
+    const t = makeTask();
+    const row = { ...t, subtaskDone: 0, commentCount: 0, attachmentCount: 0, checklistTotal: 2, checklistDone: 1, lastComment: null };
+    client.setQueryData(qk.tareas.list({ etapa: null, proyecto: null, responsable: null, estado: null, q: null }), {
+      pages: [{ rows: [row], nextCursor: null, total: 1 }],
+      pageParams: [null],
+    });
+    vi.mocked(getTaskSheetData).mockReturnValue(new Promise(() => undefined));
+    return client;
+  }
+
+  it("shows title, status, responsable and dates at once, with skeletons for the rest", async () => {
+    const client = rowOnlyClient();
+    render(<TaskSheet taskId="t-1" onClose={vi.fn()} />, client);
+    expect(screen.getByDisplayValue("Planos de conjunto")).toBeTruthy();
+    expect(screen.getByText("Ana López")).toBeTruthy();
+    expect(document.querySelectorAll('[data-slot="task-skeleton"]').length).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByText("Cargando tarea…")).toBeNull();
+  });
+
+  it("disables every edit and the save button while it is a placeholder, and loads nothing else", async () => {
+    const client = rowOnlyClient();
+    render(<TaskSheet taskId="t-1" onClose={vi.fn()} />, client);
+    const title = screen.getByDisplayValue("Planos de conjunto") as HTMLInputElement;
+    expect(title.disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Guardar cambios" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("combobox", { name: "Estatus" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Responsable" })).toBeNull();
+    expect(screen.queryByLabelText("Comentario")).toBeNull();
+    expect(getTaskSheetData).toHaveBeenCalledTimes(1);
+    expect(fetchCatalogProjectSpaces).not.toHaveBeenCalled();
+    expect(updateTaskAction).not.toHaveBeenCalled();
+  });
+
+  it("swaps to the editable sheet when the task loads, and the draft starts from the real task", async () => {
+    const client = rowOnlyClient();
+    let resolve: (data: TaskSheetData) => void = () => undefined;
+    vi.mocked(getTaskSheetData).mockReturnValue(new Promise((r) => (resolve = r)));
+    render(<TaskSheet taskId="t-1" onClose={vi.fn()} />, client);
+    await act(async () => resolve(makeSheetData(makeTask({ notes: "Notas reales" }))));
+    const notes = (await screen.findByLabelText("Descripción")) as HTMLTextAreaElement;
+    expect(notes.value).toBe("Notas reales");
+    expect((screen.getByDisplayValue("Planos de conjunto") as HTMLInputElement).disabled).toBe(false);
+    expect(document.querySelectorAll('[data-slot="task-skeleton"]').length).toBe(0);
+  });
+});
+
+describe("TaskSheet history (#1315)", () => {
+  const events = (n: number): HistoryEvent[] =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `h-${i}`,
+      entity: "task",
+      entityId: "t-1",
+      kind: "comentario",
+      actor: { id: "s-9", name: "Juanma" },
+      field: null,
+      beforeValue: null,
+      afterValue: null,
+      comment: `Comentario número ${i}`,
+      eventAt: `2026-11-01T10:${String(i).padStart(2, "0")}:00.000Z`,
+    }));
+
+  it("shows the latest 20 events and loads the older ones with Ver más", async () => {
+    render(<TaskSheet taskId="t-1" onClose={vi.fn()} />, seededClient(makeSheetData(makeTask({ history: events(45) }))));
+    await screen.findByDisplayValue("Planos de conjunto");
+    expect(screen.queryByText("Comentario número 44")).not.toBeNull();
+    expect(screen.queryByText("Comentario número 25")).not.toBeNull();
+    expect(screen.queryByText("Comentario número 24")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ver más (25)" }));
+    expect(screen.queryByText("Comentario número 5")).not.toBeNull();
+    expect(screen.queryByText("Comentario número 4")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ver más (5)" }));
+    expect(screen.queryByText("Comentario número 0")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /Ver más/ })).toBeNull();
+  });
+
+  it("does not lock the fields while an edit is saving", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    vi.mocked(updateTaskAction).mockReturnValue(new Promise((r) => (finish = r)) as never);
+    render(<TaskSheet taskId="t-1" onClose={vi.fn()} />);
+    await screen.findByDisplayValue("Planos de conjunto");
+    fireEvent.click(screen.getByRole("combobox", { name: "Prioridad" }));
+    pressOption(await screen.findByRole("option", { name: "Alta" }));
+    await waitFor(() => expect(updateTaskAction).toHaveBeenCalled());
+    expect((screen.getByLabelText("Fecha compromiso") as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByRole("combobox", { name: "Responsable" }) as HTMLButtonElement).disabled).toBe(false);
+    await act(async () => finish({ ok: true, data: makeTask({ priority: "alta" }) }));
   });
 });

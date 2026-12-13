@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "@/components/shell/AppShell";
+import { fetchMyTaskOpenModeAction } from "@/lib/actions/task-open-mode-actions";
 import { fetchMyTodayAction } from "@/lib/actions/time-tracking-actions";
 import { getSessionAccess } from "@/lib/auth/session";
 import { LOGIN_ROUTE } from "@/lib/auth/public-routes";
@@ -15,6 +16,7 @@ import { prefetch } from "@/lib/query/server";
 import { capabilityUserOf, loadShellBadges } from "@/lib/shell/badges";
 import { getNavVisibility } from "@/lib/shell/nav-visibility-server";
 import { loadShellProjects } from "@/lib/shell/projects";
+import type { TaskOpenModeState } from "@/lib/tareas/task-open-mode";
 import type { TodayStatus } from "@/lib/types/redesign";
 import type { MyProfile } from "@/lib/types/shell";
 import { buildNavModel, type NavModel, type NavSession } from "@/lib/ui/nav";
@@ -48,11 +50,12 @@ export default async function StaffLayout({ children }: { children: ReactNode })
 
   // Its own client, not the request-scoped one, so this boundary carries the shell keys only.
   const qc = makeQueryClient();
-  const [photoUrl, nav, today] = await Promise.all([
+  const [photoUrl, nav, today, openMode] = await Promise.all([
     loadPhotoUrl(user.id),
     // The nav model never reads the photo.
     loadNav({ ...base, photoUrl: null }),
     loadToday(),
+    loadTaskOpenMode(),
     prefetch(qc, shellBadgesOptions(), () => loadShellBadges(capabilityUserOf(user))),
     prefetch(qc, shellProjectsOptions(), () => loadShellProjects(capabilityUserOf(user))),
   ]);
@@ -61,6 +64,8 @@ export default async function StaffLayout({ children }: { children: ReactNode })
   const profile: MyProfile = { id: user.id, name: user.name, photoUrl };
   qc.setQueryData(qk.me.profile(), profile);
   if (today) qc.setQueryData(qk.me.today(), today);
+  // "Abrir tareas": seeded so the first task opens in its layout without a request (#1315).
+  if (openMode) qc.setQueryData(qk.me.taskOpenMode(), openMode);
 
   return (
     <Hydrate qc={qc}>
@@ -90,6 +95,16 @@ async function loadToday(): Promise<TodayStatus | null> {
     return await fetchMyTodayAction();
   } catch (error) {
     console.error("[staff-layout] today status failed", error);
+    return null;
+  }
+}
+
+/** The caller's "Abrir tareas" state, or null on a read failure (the client then fetches it). */
+async function loadTaskOpenMode(): Promise<TaskOpenModeState | null> {
+  try {
+    return await fetchMyTaskOpenModeAction();
+  } catch (error) {
+    console.error("[staff-layout] task open mode failed", error);
     return null;
   }
 }

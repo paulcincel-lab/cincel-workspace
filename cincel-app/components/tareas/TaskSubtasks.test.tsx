@@ -179,8 +179,8 @@ describe("TaskSubtasks", () => {
       expect.arrayContaining([
         qk.tasks.subtasks(PARENT_ID),
         qk.tasks.detail(PARENT_ID),
-        qk.tareas.all,
-        qk.proyectos.tab(parentTask.projectId, "tareas"),
+        ["tareas", "list"],
+        ["tareas", "summary"],
         qk.inicio(),
         qk.shell.badges(),
       ]),

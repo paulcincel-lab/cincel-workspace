@@ -181,24 +181,26 @@ export async function getTaskSheetDetail(id: string): Promise<TaskSheetDetail | 
 }
 
 /**
- * Staff who can take a task, as `catalog.assignableStaff(workflowId)` holds
- * them (`loadCatalogAssignableStaff`): active, live, display name, the ones
- * whose puesto covers the etapa first, then by first name. One statement.
+ * Staff who can take task `taskId`, as `catalog.assignableStaff(workflowId)`
+ * holds them (`loadCatalogAssignableStaff`): active, live, display name, the
+ * ones whose puesto covers the task's etapa first, then by first name. One
+ * statement that reads the etapa from the task itself, so the loader can run
+ * it next to the detail read instead of after it (#1315).
  */
-export async function listAssignableStaffOptions(workflowId: string | null): Promise<CatalogAssignableStaffOption[]> {
+export async function listAssignableStaffOptionsForTask(taskId: string): Promise<CatalogAssignableStaffOption[]> {
+  const taskWorkflow = sql`(select t.workflow_id from core.tasks t where t.id = ${taskId})`;
   const rows = await db
     .select({
       id: staff.id,
       name: staff.name,
       lastName: staff.lastName,
-      suggested: workflowId
-        ? sql<boolean>`exists (select 1 from core.staff_positions sp
+      hasWorkflow: sql<boolean>`${taskWorkflow} is not null`,
+      suggested: sql<boolean>`exists (select 1 from core.staff_positions sp
             join core.positions po on po.id = sp.position_id
             join core.position_phases pp on pp.position_id = po.id
             join core.workflow_phases pw on pw.id = pp.phase_id
-            where sp.staff_id = staff.id and pw.workflow_id = ${workflowId} and pw.active = true
-              and po.deleted_at is null and po.active = true)`
-        : sql<boolean>`false`,
+            where sp.staff_id = staff.id and pw.workflow_id = ${taskWorkflow} and pw.active = true
+              and po.deleted_at is null and po.active = true)`,
     })
     .from(staff)
     .where(and(isNull(staff.deletedAt), eq(staff.active, true)))
@@ -210,14 +212,14 @@ export async function listAssignableStaffOptions(workflowId: string | null): Pro
     suggested: Boolean(r.suggested),
   }));
   // `listAssignableStaff` re-sorts only when there is an etapa.
-  if (workflowId) {
+  if (rows[0]?.hasWorkflow) {
     options.sort((a, b) => Number(b.suggested) - Number(a.suggested) || a.firstName.localeCompare(b.firstName));
   }
   return options.map(({ id, name, suggested }) => ({ id, name, suggested }));
 }
 
-/** A project's espacios by `sortOrder`, with live task counts (`listSpaces`), in one statement. */
-export async function listProjectSpacesWithCounts(projectId: string): Promise<ProjectSpace[]> {
+/** The espacios of task `taskId`'s project by `sortOrder`, with live task counts (`listSpaces`), in one statement. */
+export async function listProjectSpacesWithCountsForTask(taskId: string): Promise<ProjectSpace[]> {
   const rows = await db
     .select({
       id: projectSpaces.id,
@@ -228,7 +230,7 @@ export async function listProjectSpacesWithCounts(projectId: string): Promise<Pr
         where sc.space_id = project_spaces.id and sc.deleted_at is null)`,
     })
     .from(projectSpaces)
-    .where(eq(projectSpaces.projectId, projectId))
+    .where(sql`${projectSpaces.projectId} = (select t.project_id from core.tasks t where t.id = ${taskId})`)
     .orderBy(asc(projectSpaces.sortOrder), asc(projectSpaces.name));
   return rows.map((r) => ({ ...r, taskCount: Number(r.taskCount) }));
 }

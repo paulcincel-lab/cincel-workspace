@@ -239,7 +239,7 @@ describe.skipIf(!url)("task sheet page data (test DB)", async () => {
       // Active fases of the task's etapa, by sortOrder; the inactive one is left out.
       expect(data?.phases.map((p) => p.id)).toEqual([phaseId, expect.any(String)]);
       expect(data?.phases.map((p) => p.id)).not.toContain(inactivePhaseId);
-      expect(data?.workflows.some((w) => w.id === workflowId)).toBe(true);
+      expect(data?.workflows?.some((w) => w.id === workflowId)).toBe(true);
       expect(data?.spaces).toEqual([{ id: spaceId, name: `Depto ${run}`, projectId, sortOrder: 1, taskCount: 1 }]);
       expect(Array.isArray(data?.statuses)).toBe(true);
     });

@@ -13,8 +13,10 @@ import { STALE, qk, type TareasListFilters } from "@/lib/query/keys";
 import { effectiveMostrar, esencialResponsable, responsableFilter, type TareasQuery } from "@/lib/tareas/query";
 import type { PresentationStyle } from "@/lib/types/redesign";
 import type {
+  HistoryEvent,
   StartEtapaPreview,
   TaskDetail,
+  TaskLastComment,
   TaskListRow,
   TaskRef,
   TaskStatus,
@@ -119,11 +121,10 @@ export function tareasListFiltersOf(query: TareasQuery): TareasListFilters {
 
 /**
  * What deleting a task invalidates (plan §3, `deleteTaskAction`): the list,
- * board, facets and first-page keys, the project's
- * Tareas tab, Inicio and the shell badges. The task's own detail is removed
+ * board, facets and first-page keys, Inicio and the shell badges. The task's own detail is removed
  * (`removeQueries(tasks.detail(id))`), not refetched.
  */
-export function taskDeleteInvalidations(projectId: string | null | undefined): QueryKey[] {
+export function taskDeleteInvalidations(_projectId?: string | null): QueryKey[] {
   return [
     [...qk.tareas.all, "list"],
     [...qk.tareas.all, "board"],
@@ -131,7 +132,6 @@ export function taskDeleteInvalidations(projectId: string | null | undefined): Q
     [...qk.tareas.all, "page"],
     [...qk.tareas.all, "by-project"],
     [...qk.tareas.all, "summary"],
-    ...(projectId ? [qk.proyectos.tab(projectId, "tareas")] : []),
     qk.inicio(),
     qk.shell.badges(),
     qk.me.tasks(),
@@ -165,31 +165,101 @@ export function activeWorkflowPhases(workflow: WorkflowDetail | null | undefined
  */
 export function seedTaskSheet(client: QueryClient, data: TaskSheetData): void {
   const { task } = data;
-  client.setQueryData(qk.catalog.taskStatuses(), data.statuses);
-  client.setQueryData(qk.catalog.workflows(), data.workflows);
+  // Absent when the request skipped them: the client already holds them.
+  if (data.statuses) client.setQueryData(qk.catalog.taskStatuses(), data.statuses);
+  if (data.workflows) client.setQueryData(qk.catalog.workflows(), data.workflows);
   client.setQueryData(qk.catalog.assignableStaff(task.workflowId), data.assignable);
   if (task.kind !== "admin") client.setQueryData(qk.catalog.projectSpaces(task.projectId), data.spaces);
   if (task.workflowId) client.setQueryData(taskPhasesKey(task.workflowId), data.phases);
   if (data.subtasks) client.setQueryData(qk.tasks.subtasks(task.id), data.subtasks);
   if (data.dependencies) client.setQueryData(qk.tasks.dependencies(task.id), data.dependencies);
+  if (data.importData !== undefined) client.setQueryData(qk.importData("task", task.id), data.importData);
+}
+
+/** How long a loaded sheet stays fresh: prefetched and reopened sheets are instant (#1315). */
+export const TASK_SHEET_STALE_MS = 3 * 60_000;
+/** How long an unused sheet stays cached. */
+export const TASK_SHEET_GC_MS = 15 * 60_000;
+
+/** True when the catalog under `key` is cached and fresh, so the sheet request can skip it. */
+function catalogFresh(client: QueryClient, key: QueryKey): boolean {
+  const state = client.getQueryState(key);
+  return !!state && state.status === "success" && !state.isInvalidated && Date.now() - state.dataUpdatedAt < STALE.catalog;
+}
+
+/** The catalogs `getTaskSheetData` can leave out because the client holds them fresh. */
+export function taskSheetSkips(client: QueryClient): ("statuses" | "workflows")[] {
+  const skip: ("statuses" | "workflows")[] = [];
+  if (catalogFresh(client, qk.catalog.taskStatuses())) skip.push("statuses");
+  if (catalogFresh(client, qk.catalog.workflows())) skip.push("workflows");
+  return skip;
+}
+
+/** A `TaskDetail` shell from a list row: what a row knows, with the parts only the sheet loads left empty. */
+export function taskDetailFromRow(row: TaskListRow): TaskDetail {
+  return {
+    ...row,
+    notes: null,
+    subtaskDoneCount: row.subtaskDoneCount ?? row.subtaskDone,
+    createdBy: { id: "", name: "" },
+    checklistItems: [],
+    attachments: [],
+    links: [],
+    history: [],
+  } as TaskDetail;
 }
 
 /**
- * The task sheet (`qk.tasks.detail(id)`), 30 s stale: one `getTaskSheetData`
- * call that also seeds the catalog keys (5 min stale), so opening a task is
- * one request and reopening it within the stale time is none. Null when the
- * viewer can't see the task. The query function only reads.
+ * The row of task `id` in any loaded list, board or expanded-children cache,
+ * as a `TaskDetail` shell (`placeholderData` of the sheet). Undefined when
+ * no loaded view holds it.
+ */
+export function findTaskPlaceholder(client: QueryClient, id: string): TaskDetail | undefined {
+  for (const [, data] of client.getQueriesData<TareasListPages>({ queryKey: TAREAS_LIST_PREFIX })) {
+    for (const page of data?.pages ?? []) {
+      const row = page.rows.find((r) => r.id === id);
+      if (row) return taskDetailFromRow(row);
+    }
+  }
+  for (const [, board] of client.getQueriesData<TareasBoardData>({ queryKey: [...qk.tareas.all, "board"] })) {
+    for (const column of Object.values(board?.columns ?? {})) {
+      const row = column.rows.find((r) => r.id === id);
+      if (row) return taskDetailFromRow(row);
+    }
+  }
+  for (const [, rows] of client.getQueriesData<TaskListRow[]>({ predicate: isChildrenKey })) {
+    const row = rows?.find((r) => r.id === id);
+    if (row) return taskDetailFromRow(row);
+  }
+  return undefined;
+}
+
+/** `qk.tasks.children(parentId)` = `["tasks", parentId, "children"]`. */
+function isChildrenKey(query: { queryKey: QueryKey }): boolean {
+  const key = query.queryKey;
+  return key.length === 3 && key[0] === "tasks" && key[2] === "children";
+}
+
+/**
+ * The task sheet (`qk.tasks.detail(id)`), 3 min stale and 15 min in the cache:
+ * one `getTaskSheetData` call that also seeds the catalog keys (5 min stale),
+ * the subtasks, dependencies and import data, so opening a task is one
+ * request and reopening or opening a prefetched one is none. The request
+ * leaves out the catalogs the client already holds. Null when the viewer
+ * can't see the task. The query function only reads.
  */
 export function taskSheetOptions(id: string) {
   return queryOptions<TaskDetail | null>({
     queryKey: qk.tasks.detail(id),
     queryFn: async ({ client }) => {
-      const data = await getTaskSheetData({ id });
+      const skip = taskSheetSkips(client);
+      const data = await getTaskSheetData(skip.length > 0 ? { id, skip } : { id });
       if (!data) return null;
       seedTaskSheet(client, data);
       return data.task;
     },
-    staleTime: STALE.screen,
+    staleTime: TASK_SHEET_STALE_MS,
+    gcTime: TASK_SHEET_GC_MS,
   });
 }
 
@@ -252,6 +322,8 @@ export function taskSubtasksOptions(id: string) {
     queryKey: qk.tasks.subtasks(id),
     queryFn: () => listSubtasksAction(id),
     staleTime: STALE.screen,
+    // The sheet payload seeds it; a mutation invalidates it.
+    refetchOnMount: false,
   });
 }
 
@@ -279,6 +351,8 @@ export function taskDependenciesOptions(id: string) {
     queryKey: qk.tasks.dependencies(id),
     queryFn: () => listTaskDependenciesAction(id),
     staleTime: STALE.screen,
+    // The sheet payload seeds it; a mutation invalidates it.
+    refetchOnMount: false,
   });
 }
 
@@ -301,9 +375,12 @@ export function projectTaskOptions(projectId: string, q: string) {
   });
 }
 
-/** The Tareas views a task edit can change: first page, lista, tablero, facets, trend and summaries. */
+/**
+ * The Tareas views a task edit can change: lista, tablero, facets, trend and
+ * summaries. Not `tareas.page`: it keeps only the facets, etapas and staff
+ * the other keys already cover, and refetching it re-ran every view's loader.
+ */
 const TAREAS_VIEW_KEYS: readonly QueryKey[] = [
-  [...qk.tareas.all, "page"],
   [...qk.tareas.all, "list"],
   [...qk.tareas.all, "board"],
   [...qk.tareas.all, "facets"],
@@ -312,19 +389,18 @@ const TAREAS_VIEW_KEYS: readonly QueryKey[] = [
   [...qk.tareas.all, "summary"],
 ];
 
-/** `updateTaskAction` (plan §3): every Tareas view, the project's Tareas tab and Inicio; the detail is set from the result. */
-export function taskUpdateInvalidations(projectId: string): QueryKey[] {
-  return [...TAREAS_VIEW_KEYS, qk.proyectos.tab(projectId, "tareas"), qk.inicio(), qk.me.tasks()];
+/** `updateTaskAction` (plan §3): every Tareas view, Inicio and Mi espacio's tasks; the detail is set from the result. */
+export function taskUpdateInvalidations(_projectId?: string): QueryKey[] {
+  return [...TAREAS_VIEW_KEYS, qk.inicio(), qk.me.tasks()];
 }
 
 /**
  * `setTaskStatusAction` / `setTaskCustomStatusAction`: every Tareas view, the
- * project's Tareas tab, resumen and cronograma, Inicio and the shell badges.
+ * project's resumen and cronograma, Inicio and the shell badges.
  */
 export function taskStatusInvalidations(projectId: string): QueryKey[] {
   return [
     ...TAREAS_VIEW_KEYS,
-    qk.proyectos.tab(projectId, "tareas"),
     qk.proyectos.resumen(projectId),
     qk.proyectos.cronograma(projectId),
     qk.inicio(),
@@ -333,12 +409,47 @@ export function taskStatusInvalidations(projectId: string): QueryKey[] {
   ];
 }
 
-/** `addTaskCommentAction`: the Lista and Tablero rows, whose Comentarios column shows the newest comment (#1294). */
-export function taskCommentInvalidations(): QueryKey[] {
-  return [
-    [...qk.tareas.all, "list"],
-    [...qk.tareas.all, "board"],
-  ];
+/** The newest-comment text a list row carries (`LAST_COMMENT_CHARS` on the server). */
+const LAST_COMMENT_CHARS = 280;
+
+function withComment<R extends { id: string; commentCount?: number; lastComment?: TaskLastComment | null }>(
+  row: R,
+  taskId: string,
+  last: TaskLastComment,
+): R {
+  return row.id === taskId ? { ...row, lastComment: last, commentCount: (row.commentCount ?? 0) + 1 } : row;
+}
+
+/**
+ * `addTaskCommentAction` (#1294): writes the new comment into the Comentarios
+ * cell of every loaded Lista row, Tablero card and expanded subtask row from
+ * the event the action returned, instead of refetching every list.
+ */
+export function patchTaskCommentCaches(client: QueryClient, event: HistoryEvent): void {
+  if (!event.comment) return;
+  const taskId = event.entityId;
+  const last: TaskLastComment = {
+    text: event.comment.slice(0, LAST_COMMENT_CHARS),
+    at: event.eventAt,
+    authorName: event.actor?.name ?? null,
+  };
+  const hasRow = (rows: readonly { id: string }[]) => rows.some((r) => r.id === taskId);
+  client.setQueriesData<TareasListPages>({ queryKey: TAREAS_LIST_PREFIX }, (data) => {
+    if (!data || !data.pages.some((p) => hasRow(p.rows))) return data;
+    return { ...data, pages: data.pages.map((p) => (hasRow(p.rows) ? { ...p, rows: p.rows.map((r) => withComment(r, taskId, last)) } : p)) };
+  });
+  client.setQueriesData<TareasBoardData>({ queryKey: [...qk.tareas.all, "board"] }, (board) => {
+    if (!board?.columns || !Object.values(board.columns).some((c) => hasRow(c.rows))) return board;
+    return {
+      ...board,
+      columns: Object.fromEntries(
+        Object.entries(board.columns).map(([key, c]) => [key, hasRow(c.rows) ? { ...c, rows: c.rows.map((r) => withComment(r, taskId, last)) } : c]),
+      ),
+    };
+  });
+  client.setQueriesData<TaskListRow[]>({ predicate: isChildrenKey }, (rows) =>
+    rows && hasRow(rows) ? rows.map((r) => withComment(r, taskId, last)) : rows,
+  );
 }
 
 /** `assignTaskAction`: every Tareas view, Inicio (workload), the shell badges and Mi espacio's tasks. */
@@ -346,12 +457,19 @@ export function taskAssignInvalidations(): QueryKey[] {
   return [...TAREAS_VIEW_KEYS, qk.inicio(), qk.shell.badges(), qk.me.tasks()];
 }
 
-/** `createSubtaskAction`: the parent's subtareas, every Tareas key, the project's Tareas tab, Inicio and the badges. */
-export function subtaskCreateInvalidations(parentId: string, projectId: string): QueryKey[] {
+/**
+ * `createSubtaskAction`: the parent's subtareas and the views that count them
+ * (lista, tablero, facets, summaries), Inicio and the badges. Not the first
+ * page bundle, the start slots or the trend.
+ */
+export function subtaskCreateInvalidations(parentId: string): QueryKey[] {
   return [
     qk.tasks.subtasks(parentId),
-    qk.tareas.all,
-    qk.proyectos.tab(projectId, "tareas"),
+    [...qk.tareas.all, "list"],
+    [...qk.tareas.all, "board"],
+    [...qk.tareas.all, "facets"],
+    [...qk.tareas.all, "by-project"],
+    [...qk.tareas.all, "summary"],
     qk.inicio(),
     qk.shell.badges(),
   ];
@@ -567,9 +685,7 @@ export function tableroMoveInvalidations(projectId: string | null): QueryKey[] {
     TAREAS_LIST_PREFIX,
     [...qk.tareas.all, "trend"],
     [...qk.tareas.all, "summary"],
-    ...(projectId
-      ? [qk.proyectos.tab(projectId, "tareas"), qk.proyectos.resumen(projectId), qk.proyectos.cronograma(projectId)]
-      : []),
+    ...(projectId ? [qk.proyectos.resumen(projectId), qk.proyectos.cronograma(projectId)] : []),
     qk.inicio(),
     qk.shell.badges(),
     qk.me.tasks(),
@@ -653,4 +769,56 @@ export function tareasSummaryOptions(f: TareasListFilters) {
     staleTime: STALE.screen,
     placeholderData: keepPreviousData,
   });
+}
+
+// ── Targeted refresh after one task edit (#1314) ─────────────────────────────
+
+/** The list keys (any filters) whose loaded pages hold task `taskId`: its group(s). */
+export function tareasListKeysHolding(client: QueryClient, taskId: string): QueryKey[] {
+  return client
+    .getQueryCache()
+    .findAll({ queryKey: TAREAS_LIST_PREFIX })
+    .filter((q) => (q.state.data as TareasListPages | undefined)?.pages.some((p) => p.rows.some((r) => r.id === taskId)))
+    .map((q) => q.queryKey);
+}
+
+/** True when `patch` changes a field the chip counts and KPIs are made of. */
+const COUNT_FIELDS = ["status", "workflowId", "managerId", "commitmentDate", "deliveryDate", "reviewDate", "archived"] as const;
+export function taskPatchAffectsCounts(patch: Record<string, unknown>): boolean {
+  return COUNT_FIELDS.some((field) => field in patch);
+}
+
+export type TaskEditRefresh = {
+  taskId: string;
+  /** List keys that held the task before the edit: an etapa move leaves its old group. */
+  holders?: readonly QueryKey[];
+  /** The edit changes chip counts and KPIs (status, etapa, responsable, dates). */
+  countsChanged: boolean;
+};
+
+/**
+ * What one task edit refreshes: every view that reads task rows is marked
+ * stale without refetching (it refetches when next shown), and only what is
+ * on screen and holds the task refetches now: the group(s) with its row (both
+ * groups of an etapa move), the board, the Esencial cards and the Analítico
+ * summary. The facets and the trend refetch only when `countsChanged`.
+ * Replaces the invalidation of every list, which cost one request per group.
+ */
+export function refreshTareasAfterEdit(client: QueryClient, edit: TaskEditRefresh): void {
+  const holders = new Map<string, QueryKey>();
+  for (const key of [...(edit.holders ?? []), ...tareasListKeysHolding(client, edit.taskId)]) holders.set(JSON.stringify(key), key);
+  for (const queryKey of [
+    TAREAS_LIST_PREFIX,
+    [...qk.tareas.all, "board"],
+    TAREAS_FACETS_PREFIX,
+    TAREAS_TREND_PREFIX,
+    TAREAS_BY_PROJECT_PREFIX,
+    TAREAS_SUMMARY_PREFIX,
+  ]) {
+    void client.invalidateQueries({ queryKey, refetchType: "none" });
+  }
+  for (const queryKey of holders.values()) void client.refetchQueries({ queryKey, exact: true, type: "active" });
+  const live: QueryKey[] = [[...qk.tareas.all, "board"], TAREAS_BY_PROJECT_PREFIX, TAREAS_SUMMARY_PREFIX];
+  if (edit.countsChanged) live.push(TAREAS_FACETS_PREFIX, TAREAS_TREND_PREFIX);
+  for (const queryKey of live) void client.refetchQueries({ queryKey, type: "active" });
 }

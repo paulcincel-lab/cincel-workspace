@@ -17,7 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/shadcn/table";
 import { getImportDataAction } from "@/lib/actions/import-actions";
-import { qk } from "@/lib/query/keys";
+import { STALE, qk } from "@/lib/query/keys";
 import type { ImportDataEntity } from "@/lib/repositories/import-repository";
 import type { ImportData } from "@/lib/types/core";
 import { formatDateDMY } from "@/lib/utils/date";
@@ -213,6 +213,8 @@ export function useImportData(
     queryKey: qk.importData(entity, rowId ?? ""),
     queryFn: () => getImportDataAction(entity, rowId as string),
     enabled: Boolean(rowId),
+    // A task sheet seeds it with its payload (#1315); a seeded value is not refetched on mount.
+    staleTime: STALE.screen,
   });
   return rowId ? (data ?? null) : null;
 }

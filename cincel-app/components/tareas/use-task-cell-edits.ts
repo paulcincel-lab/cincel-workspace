@@ -10,10 +10,11 @@ import { canSeeAdminData, resolveActivitiesCapabilities } from "@/lib/auth/permi
 import { qk, type TareasListFilters } from "@/lib/query/keys";
 import { catalogProjectSpacesOptions, catalogTaskStatusesOptions } from "@/lib/query/options/catalog";
 import {
-  TAREAS_FACETS_PREFIX,
   TAREAS_LIST_PREFIX,
-  TAREAS_SUMMARY_PREFIX,
+  refreshTareasAfterEdit,
+  tareasListKeysHolding,
   taskAssignInvalidations,
+  taskPatchAffectsCounts,
   taskCellCatalogsCached,
   taskCellCatalogsOptions,
   taskPhasesOptions,
@@ -58,10 +59,12 @@ import {
 } from "./task-cell-edits";
 
 /**
- * The keys the Tareas tables read: `CellCommitProvider` invalidates them
- * after every cell save (the rows, the Analítico counts and the chip counts).
+ * The keys `CellCommitProvider` invalidates after every cell save: none. A
+ * save refreshes the Tareas views itself (`refreshTareasAfterEdit`): the
+ * group that holds the row and the summary refetch, the rest is marked stale,
+ * instead of one request per loaded group (#1314).
  */
-export const TAREAS_CELL_KEYS: QueryKey[] = [TAREAS_LIST_PREFIX, TAREAS_SUMMARY_PREFIX, TAREAS_FACETS_PREFIX];
+export const TAREAS_CELL_KEYS: QueryKey[] = [];
 
 /** The column keys of the Tareas tables that edit in place, and the field each one saves. */
 export const TASK_CELL_COLUMNS: Readonly<Record<string, TaskCellField>> = {
@@ -113,8 +116,11 @@ async function patchTaskCaches(
   moves: boolean,
 ): Promise<Snapshot> {
   const detailKey = qk.tasks.detail(taskId);
+  // Only the lists that hold the row (and, for an etapa move, the lists it joins) can be patched; an
+  // action can't be aborted, so cancelling the other groups' fetches only made them run twice.
+  const holders = tareasListKeysHolding(qc, taskId);
   await Promise.all([
-    qc.cancelQueries({ queryKey: TAREAS_LIST_PREFIX }),
+    ...(moves ? [qc.cancelQueries({ queryKey: TAREAS_LIST_PREFIX })] : holders.map((queryKey) => qc.cancelQueries({ queryKey, exact: true }))),
     qc.cancelQueries({ queryKey: detailKey, exact: true }),
   ]);
   const snapshot: Snapshot = [];
@@ -172,7 +178,7 @@ function runAction(taskId: string, action: Exclude<TaskCellAction, { kind: "none
   }
 }
 
-/** What else an action changes besides the tables (`TAREAS_CELL_KEYS` are the provider's). */
+/** What else an action changes besides the Tareas tables. */
 function extraInvalidations(projectId: string, action: TaskCellAction): QueryKey[] {
   const keys =
     action.kind === "assign"
@@ -182,8 +188,8 @@ function extraInvalidations(projectId: string, action: TaskCellAction): QueryKey
         : action.kind === "hours"
           ? [...taskUpdateInvalidations(projectId), qk.calendario.all]
           : taskStatusInvalidations(projectId);
-  const own = new Set(TAREAS_CELL_KEYS.map((k) => JSON.stringify(k)));
-  return keys.filter((k) => !own.has(JSON.stringify(k)));
+  // The Tareas views refresh through `refreshTareasAfterEdit`.
+  return keys.filter((k) => k[0] !== qk.tareas.all[0]);
 }
 
 /** A column without its editor (any table's `RecordColumn`). */
@@ -292,10 +298,13 @@ export function useTaskCellEdits<Row>(options: UseTaskCellEditsOptions<Row>): Ta
       if (action.kind === "none") return { ok: true, data: null };
       const moves = field === "etapa";
       const patch = <R extends TaskCellTask>(r: R): R => taskWithChange(r, field, value, catalogs);
+      // The group(s) the row sits in now: an etapa move takes it out of one, and that one refetches too.
+      const holders = tareasListKeysHolding(qc, task.id);
       const snapshot = await patchTaskCaches(qc, task.id, patch, moves);
       const restore = () => {
         for (const [key, data] of snapshot) qc.setQueryData(key, data);
       };
+      const countsChanged = action.kind !== "update" || taskPatchAffectsCounts(action.patch);
       let result: ActionResult<TaskDetail>;
       try {
         result = await runAction(task.id, action);
@@ -310,6 +319,7 @@ export function useTaskCellEdits<Row>(options: UseTaskCellEditsOptions<Row>): Ta
       const detailKey = qk.tasks.detail(task.id);
       if (qc.getQueryData(detailKey)) qc.setQueryData(detailKey, result.data);
       for (const queryKey of extraInvalidations(task.projectId, action)) void qc.invalidateQueries({ queryKey });
+      refreshTareasAfterEdit(qc, { taskId: task.id, holders, countsChanged });
       // A subtask's parent list re-reads it (its order follows the due date).
       for (const [queryKey] of snapshot) if (isChildrenQuery({ queryKey })) void qc.invalidateQueries({ queryKey, exact: true });
       // The task moved to an etapa its fase isn't in: pick the new fase next.
@@ -401,6 +411,7 @@ export function useTaskCellEdits<Row>(options: UseTaskCellEditsOptions<Row>): Ta
       for (const queryKey of extraInvalidations(task.projectId, { kind: "assign", managerId: task.managerId })) {
         void qc.invalidateQueries({ queryKey });
       }
+      refreshTareasAfterEdit(qc, { taskId: task.id, countsChanged: false });
       return result;
     },
     [qc, staff],
