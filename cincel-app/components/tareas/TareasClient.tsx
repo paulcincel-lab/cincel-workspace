@@ -26,6 +26,7 @@ import { TareasAnalitico } from "./TareasAnalitico";
 import { TareasStartSlot, startSlotEtapa } from "./TareasStartSlot";
 import { TaskSheetRoute } from "./TaskSheet";
 import { TareasLocationProvider } from "./tareas-location";
+import { StableScrollbarGutter } from "./StableScrollbarGutter";
 import { TareasTaskPrefetch } from "./use-task-prefetch";
 import {
   replaceTareasUrl,
@@ -60,6 +61,8 @@ const NO_FACETS: TareasFacets = { total: 0, byEtapa: {}, projects: [] };
 export function TareasClient() {
   return (
     <TareasLocationProvider>
+      {/* Opening a task locks the page scroll; a reserved gutter keeps that from re-laying out the tables. */}
+      <StableScrollbarGutter />
       <TareasPage />
       {/* `?tarea=<id>` opens the task sheet over the view, which stays mounted (and doesn't re-render, #1306). */}
       <TaskSheetRoute />
